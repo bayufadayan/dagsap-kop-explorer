@@ -3,9 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
 import helmet from 'helmet';
-import path from 'path';
 import cookieParser from 'cookie-parser';
-import sequelize from '#config/db.config';
 import sequelize from '#config/db.config';
 import { corsOptions } from '#config/cors.config';
 import { errorHandler, notFoundHandler } from '#middlewares/error.middleware';
@@ -24,7 +22,7 @@ app.use(cookieParser());
 app.get('/api', (req, res) => {
   return res.status(200).json({
     success: true,
-    message: 'Welcome to Sistem Pengiriman Internal Dagsap Backend',
+    message: 'Welcome to KOP Explorer Dagsap App',
     data: null,
   });
 });
@@ -43,7 +41,7 @@ app.get('/ping', (req, res) => {
   });
 });
 
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRoutes); 
 
 app.use(notFoundHandler);
 app.use(errorHandler);

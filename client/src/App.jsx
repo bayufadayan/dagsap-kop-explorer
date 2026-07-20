@@ -1,10 +1,12 @@
-import { BrowserRouter } from 'react-router-dom';
-import AppRoutes from './routes/index.jsx';
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import GetStarted from "./pages/GetStarted";
 
 function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <Routes>
+        <Route path="/" element={<GetStarted />} />
+      </Routes>
     </BrowserRouter>
   );
 }

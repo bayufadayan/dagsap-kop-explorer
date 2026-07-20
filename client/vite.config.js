@@ -88,6 +88,5 @@ export default defineConfig({
       "bl65c4t2-3000.asse.devtunnels.ms",
       "localhost",
     ],
-    host: true,
   },
 });
