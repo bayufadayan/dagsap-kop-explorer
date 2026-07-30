@@ -1,13 +1,23 @@
+import PropTypes from "prop-types";
 import { UserRound } from "lucide-react";
 
 import AppToolbar from "./AppToolbar";
 import "./MainLayout.css";
 
-function MainLayout({ children }) {
+function MainLayout({
+  activeItem = null,
+  children,
+  onToolbarItemClick = null,
+}) {
   return (
     <div className="main-layout">
       <header className="main-layout__header">
-        <AppToolbar />
+        {onToolbarItemClick && (
+          <AppToolbar
+            activeItem={activeItem}
+            onItemClick={onToolbarItemClick}
+          />
+        )}
 
         <button
           className="profile-button"
@@ -23,5 +33,11 @@ function MainLayout({ children }) {
     </div>
   );
 }
+
+MainLayout.propTypes = {
+  activeItem: PropTypes.string,
+  children: PropTypes.node.isRequired,
+  onToolbarItemClick: PropTypes.func,
+};
 
 export default MainLayout;

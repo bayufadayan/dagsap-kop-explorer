@@ -1,14 +1,11 @@
-import MainLayout from "./components/layout/MainLayout";
-import KopExplorerPage from "./pages/KopExplorerPage";
+import KopExplorerPage from "./pages/KopExplorer/KopExplorerPage";
 
 import "./App.css";
 
 function App() {
   return (
     <div className="kop-app">
-      <MainLayout>
-        <KopExplorerPage />
-      </MainLayout>
+      <KopExplorerPage />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import {
   CalendarDays,
   Layers3,
@@ -16,7 +17,6 @@ const toolbarItems = [
   {
     label: "Import Excel",
     icon: Plus,
-    active: true,
   },
   {
     label: "Pilih tanggal",
@@ -32,23 +32,33 @@ const toolbarItems = [
   },
 ];
 
-function AppToolbar() {
+function AppToolbar({ activeItem = null, onItemClick }) {
   return (
     <nav className="app-toolbar" aria-label="Aksi utama">
-      {toolbarItems.map(({ active = false, icon: Icon, label }) => (
-        <button
-          className={`app-toolbar__button${active ? " app-toolbar__button--active" : ""}`}
-          type="button"
-          aria-label={label}
-          aria-pressed={active}
-          title={label}
-          key={label}
-        >
-          <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
-        </button>
-      ))}
+      {toolbarItems.map(({ icon: Icon, label }) => {
+        const isActive = activeItem === label;
+
+        return (
+          <button
+            className={`app-toolbar__button${isActive ? " app-toolbar__button--active" : ""}`}
+            type="button"
+            aria-label={label}
+            aria-pressed={isActive}
+            title={label}
+            key={label}
+            onClick={() => onItemClick(label)}
+          >
+            <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
+          </button>
+        );
+      })}
     </nav>
   );
 }
+
+AppToolbar.propTypes = {
+  activeItem: PropTypes.string,
+  onItemClick: PropTypes.func.isRequired,
+};
 
 export default AppToolbar;
