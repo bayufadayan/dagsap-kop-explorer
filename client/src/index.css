@@ -1,74 +1,50 @@
+:root {
+  font-family:
+    Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #17221c;
+  background: #fbfdfb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --color-ink: #17221c;
+  --color-muted: #748078;
+  --color-green: #117a42;
+  --color-green-dark: #0b6234;
+  --color-green-soft: #eaf6ee;
+  --color-border: #e1e8e3;
+  --color-surface: rgba(255, 255, 255, 0.9);
+  --shadow-soft:
+    0 1px 2px rgba(18, 42, 27, 0.04),
+    0 8px 24px rgba(18, 42, 27, 0.07);
+}
+
 * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: #fbfdfb;
 }
 
 body {
-    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  min-width: 320px;
+  min-height: 100dvh;
+  margin: 0;
 }
 
-html,
-body,
-#root {
-    height: 100%;
-}
-
-#root {
-    display: flex;
-    flex-direction: column;
-}
-
-a {
-    color: #0d6efd;
-    text-decoration: none;
-    transition: color 0.3s ease;
-}
-
-a:hover {
-    color: #0dcaf0;
+button,
+input {
+  font: inherit;
 }
 
 button {
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.3s ease;
+  border: 0;
 }
 
-button:focus {
-    outline: none;
-}
-
-code {
-    background-color: #f8f9fa;
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-family: 'Courier New', monospace;
-}
-
-/* Scrollbar Styling */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-::-webkit-scrollbar-track {
-    background: #f1f1f1;
-}
-
-::-webkit-scrollbar-thumb {
-    background: #0d6efd;
-    border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: #0dcaf0;
-}
-
-/* Selection */
-::selection {
-    background-color: #0d6efd;
-    color: white;
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(17, 122, 66, 0.22);
+  outline-offset: 3px;
 }

@@ -1,13 +1,15 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import GetStarted from "./pages/GetStarted";
+import MainLayout from "./components/layout/MainLayout";
+import KopExplorerPage from "./pages/KopExplorerPage";
+
+import "./App.css";
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<GetStarted />} />
-      </Routes>
-    </BrowserRouter>
+    <div className="kop-app">
+      <MainLayout>
+        <KopExplorerPage />
+      </MainLayout>
+    </div>
   );
 }
 
