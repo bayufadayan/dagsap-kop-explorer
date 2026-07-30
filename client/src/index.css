@@ -20,6 +20,15 @@
   --color-toolbar-active-border: #a7ddbf;
   --color-toolbar-border: #d9e1dd;
   --color-control-border: #e7ece9;
+  --color-data-border: #dde6e1;
+  --color-data-grid: #e9efec;
+  --color-data-header: #f6f9f7;
+  --color-data-text: #66756d;
+  --color-data-placeholder: #8a9790;
+  --color-data-badge: #f1f6f3;
+  --color-data-chip-background: #eaf7f0;
+  --color-data-chip-border: #b9ddc9;
+  --color-data-chip-text: #076d3d;
   --color-surface: rgba(255, 255, 255, 0.9);
   --color-surface-solid: #fff;
   --shadow-soft:

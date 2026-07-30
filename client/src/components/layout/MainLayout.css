@@ -2,7 +2,7 @@
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
-  overflow: hidden;
+  overflow-x: hidden;
   background-color: #fbfdfb;
   background-image:
     radial-gradient(circle at 1px 1px, rgba(24, 74, 45, 0.12) 1px, transparent 0),
@@ -46,11 +46,26 @@
   min-height: 100dvh;
 }
 
+.main-layout__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.main-layout__title {
+  color: var(--color-ink);
+  font-size: 1.5rem;
+  font-weight: 760;
+  letter-spacing: -0.035em;
+  line-height: 42px;
+  white-space: nowrap;
+}
+
 .profile-button {
   display: grid;
   width: 42px;
   height: 42px;
-  margin-left: auto;
   place-items: center;
   border: 1px solid var(--color-border);
   border-radius: 50%;
@@ -85,5 +100,10 @@
   .profile-button {
     width: 40px;
     height: 40px;
+  }
+
+  .main-layout__title {
+    font-size: 1.125rem;
+    line-height: 40px;
   }
 }
