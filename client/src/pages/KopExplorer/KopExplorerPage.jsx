@@ -11,13 +11,14 @@ import useFileImport from "./hooks/useFileImport";
 import "./KopExplorerPage.css";
 
 function KopExplorerPage() {
-  const [activeItem, setActiveItem] = useState("Import Excel");
+  const [activeToolbarItem, setActiveToolbarItem] = useState(null);
   const { fileInputRef, handleFileChange, openFilePicker } = useFileImport();
 
   return (
     <MainLayout
-      activeItem={activeItem}
-      onToolbarItemClick={setActiveItem}
+      activeItem={activeToolbarItem}
+      onImportExcel={openFilePicker}
+      onToolbarItemClick={setActiveToolbarItem}
     >
       <section className="kop-empty-state" aria-labelledby="kop-title">
         <div className="kop-empty-state__content">

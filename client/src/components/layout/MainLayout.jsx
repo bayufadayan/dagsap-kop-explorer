@@ -7,6 +7,7 @@ import "./MainLayout.css";
 function MainLayout({
   activeItem = null,
   children,
+  onImportExcel = null,
   onToolbarItemClick = null,
 }) {
   return (
@@ -15,6 +16,7 @@ function MainLayout({
         {onToolbarItemClick && (
           <AppToolbar
             activeItem={activeItem}
+            onImportExcel={onImportExcel}
             onItemClick={onToolbarItemClick}
           />
         )}
@@ -37,6 +39,7 @@ function MainLayout({
 MainLayout.propTypes = {
   activeItem: PropTypes.string,
   children: PropTypes.node.isRequired,
+  onImportExcel: PropTypes.func,
   onToolbarItemClick: PropTypes.func,
 };
 
