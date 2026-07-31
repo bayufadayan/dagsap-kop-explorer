@@ -15,9 +15,9 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
-        name: "Nama Aplikasi",
-        short_name: "Dagsap App",
-        description: "Sistem Dagsap",
+        name: "KOP Explorer",
+        short_name: "KOP",
+        description: "Untuk mengeksplorasi data KOP pada perusahaan",
         start_url: "/",
         display: "standalone",
         background_color: "#FFFFFF",
@@ -59,7 +59,7 @@ export default defineConfig({
             },
             handler: "NetworkFirst",
             options: {
-              cacheName: "spid-api-cache",
+              cacheName: "kop-api-cache",
               networkTimeoutSeconds: 5,
               cacheableResponse: {
                 statuses: [0, 200],
@@ -77,14 +77,11 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@components": path.resolve(__dirname, "./src/components"),
-      "@utils": path.resolve(__dirname, "./src/utils"),
     },
   },
   server: {
     allowedHosts: [
       "vicontiel-uncomprehensive-zora.ngrok-free.dev",
-      "spid-woad.vercel.app",
       "bl65c4t2-3000.asse.devtunnels.ms",
       "localhost",
     ],

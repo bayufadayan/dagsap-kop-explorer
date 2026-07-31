@@ -6,12 +6,6 @@
             "@/*": [
                 "src/*"
             ],
-            "@components/*": [
-                "src/components/*"
-            ],
-            "@utils/*": [
-                "src/lib/*"
-            ]
         },
         "jsx": "react-jsx"
     },
