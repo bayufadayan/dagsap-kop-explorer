@@ -1,26 +1,13 @@
 import PropTypes from "prop-types";
 import { UserRound } from "lucide-react";
 
-import AppToolbar from "./AppToolbar";
 import "./MainLayout.css";
 
-function MainLayout({
-  activeItem = null,
-  children,
-  headerTitle = null,
-  onImportExcel = null,
-  onToolbarItemClick = null,
-}) {
+function MainLayout({ children, headerTitle = null, toolbar = null }) {
   return (
     <div className="main-layout">
       <header className="main-layout__header">
-        {onToolbarItemClick && (
-          <AppToolbar
-            activeItem={activeItem}
-            onImportExcel={onImportExcel}
-            onItemClick={onToolbarItemClick}
-          />
-        )}
+        {toolbar}
 
         <div className="main-layout__account">
           {headerTitle && (
@@ -44,11 +31,9 @@ function MainLayout({
 }
 
 MainLayout.propTypes = {
-  activeItem: PropTypes.string,
   children: PropTypes.node.isRequired,
   headerTitle: PropTypes.string,
-  onImportExcel: PropTypes.func,
-  onToolbarItemClick: PropTypes.func,
+  toolbar: PropTypes.node,
 };
 
 export default MainLayout;

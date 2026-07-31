@@ -1,4 +1,4 @@
-import KopExplorerPage from "./pages/KopExplorer/KopExplorerPage";
+import KopExplorerPage from "./features/kop/pages/KopExplorerPage";
 
 import "./App.css";
 

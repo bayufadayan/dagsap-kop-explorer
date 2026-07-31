@@ -1,29 +1,34 @@
 import { useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
 
-import MainLayout from "../../components/layout/MainLayout";
-import Button from "../../components/ui/Button";
+import MainLayout from "../../../layouts/MainLayout";
+import Button from "../../../components/ui/Button";
+import AppToolbar from "../components/AppToolbar";
+import KopDataView from "../components/KopDataView";
 import {
   ALLOWED_EXTENSIONS,
   MAX_FILE_SIZE_MB,
-} from "../../constants/fileValidation";
-import { kopDummyData } from "../../data/kopDummyData";
-import KopDataView from "./components/KopDataView";
-import useFileImport from "./hooks/useFileImport";
+} from "../constants/fileValidation";
+import { kopDummyData } from "../data/kopDummyData";
+import useFileImport from "../hooks/useFileImport";
 import "./KopExplorerPage.css";
 
 function KopExplorerPage() {
   const [activeToolbarItem, setActiveToolbarItem] = useState(null);
   // Ubah menjadi false untuk melihat empty state.
-  const [hasData] = useState(true);
+  const [hasData] = useState(false);
   const { fileInputRef, handleFileChange, openFilePicker } = useFileImport();
 
   return (
     <MainLayout
-      activeItem={activeToolbarItem}
       headerTitle={hasData ? "KOP Explorer" : null}
-      onImportExcel={openFilePicker}
-      onToolbarItemClick={setActiveToolbarItem}
+      toolbar={
+        <AppToolbar
+          activeItem={activeToolbarItem}
+          onImportExcel={openFilePicker}
+          onItemClick={setActiveToolbarItem}
+        />
+      }
     >
       <input
         ref={fileInputRef}
