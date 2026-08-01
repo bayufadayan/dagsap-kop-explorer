@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "nodemon src/app.js",
     "start": "node src/app.js",
-    "test": "jest --coverage",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "test:fixtures": "node src/tests/fixtures/generate-kop-fixtures.js",
+    "verify:kop": "node src/tests/verify-kop-workflow.js",
+    "lint": "eslint src --no-warn-ignored",
     "format": "prettier --write .",
     "db:create": "sequelize-cli db:create",
     "db:migrate": "sequelize-cli db:migrate",
@@ -44,15 +47,18 @@
     "nodemailer": "^8.0.7",
     "sequelize": "^6.37.8",
     "uuid": "^14.0.1",
+    "xlsx": "^0.18.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.3.0",
     "globals": "^17.6.0",
+    "jest": "^30.4.2",
     "nodemon": "^3.1.14",
     "prettier": "^3.8.3",
-    "sequelize-cli": "^6.6.5"
+    "sequelize-cli": "^6.6.5",
+    "supertest": "^7.2.2"
   },
   "imports": {
     "#config/*": "./src/config/*.js",

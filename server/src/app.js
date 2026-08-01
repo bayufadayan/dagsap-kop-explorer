@@ -4,11 +4,14 @@ import cors from 'cors';
 import morgan from 'morgan';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { fileURLToPath } from 'node:url';
 import sequelize from '#config/db.config';
 import { corsOptions } from '#config/cors.config';
 import { errorHandler, notFoundHandler } from '#middlewares/error.middleware';
 
 import authRoutes from '#routes/auth.routes';
+import kopImportRoutes from '#routes/kop-import.routes';
+import kopRecordRoutes from '#routes/kop-record.routes';
 
 const app = express();
 const PORT = process.env.PORT;
@@ -41,12 +44,14 @@ app.get('/ping', (req, res) => {
   });
 });
 
-app.use('/api/auth', authRoutes); 
+app.use('/api/auth', authRoutes);
+app.use('/api/kop-imports', kopImportRoutes);
+app.use('/api/kop-records', kopRecordRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const startServer = async () => {
+export const startServer = async () => {
   try {
     await sequelize.authenticate();
 
@@ -61,4 +66,7 @@ const startServer = async () => {
   }
 };
 
-startServer();
+const isMainModule = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+if (isMainModule) startServer();
+
+export default app;

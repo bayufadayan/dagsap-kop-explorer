@@ -1,4 +1,5 @@
 import { AppError } from '#errors/app.error';
+import multer from 'multer';
 
 export const notFoundHandler = (req, res, next) => {
   next(new AppError('Route not found', 404));
@@ -8,9 +9,16 @@ export const notFoundHandler = (req, res, next) => {
 export const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal Server Error';
-  let data = null;
+  let data = err.data ?? null;
 
-  if (err.name === 'ZodError') {
+  if (err instanceof multer.MulterError) {
+    statusCode = 400;
+    message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'File terlalu besar. Maksimal 5 MB.'
+        : 'Upload file tidak valid.';
+    data = { code: err.code, field: err.field || null };
+  } else if (err.name === 'ZodError') {
     statusCode = 400;
     message = 'Validation Error';
     data = err.issues.map((e) => ({
@@ -26,6 +34,16 @@ export const errorHandler = (err, req, res, next) => {
       field: e.path,
       message: e.message,
     }));
+  } else if (
+    err.name === 'SequelizeValidationError' ||
+    err.name === 'SequelizeForeignKeyConstraintError'
+  ) {
+    statusCode = err.name === 'SequelizeForeignKeyConstraintError' ? 409 : 400;
+    message =
+      err.name === 'SequelizeForeignKeyConstraintError'
+        ? 'Data terkait tidak valid'
+        : 'Validasi database gagal';
+    data = (err.errors || []).map((e) => ({ field: e.path, message: e.message }));
   }
 
   if (process.env.NODE_ENV === 'development' || statusCode === 500) {
