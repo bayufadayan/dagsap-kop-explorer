@@ -1,12 +1,14 @@
-import KopExplorerPage from "./features/kop/pages/KopExplorerPage";
-
+import AppProviders from "./app/providers";
+import AppRoutes from "./app/routes";
 import "./App.css";
 
 function App() {
   return (
-    <div className="kop-app">
-      <KopExplorerPage />
-    </div>
+    <AppProviders>
+      <div className="kop-app">
+        <AppRoutes />
+      </div>
+    </AppProviders>
   );
 }
 
