@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-function useFileImport() {
+function useFileImport({ onFileSelected = null } = {}) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
 
@@ -17,6 +17,9 @@ function useFileImport() {
       return;
     }
 
+    onFileSelected?.(selectedFile);
+    event.target.value = "";
+
     if (import.meta.env.DEV) {
       console.log("Selected file:", {
         name: selectedFile.name,
@@ -25,12 +28,7 @@ function useFileImport() {
       });
     }
 
-    // TODO: Validasi 1 - File Compatibility Check
-    // 1. Extension check (.xlsx/.xls)
-    // 2. MIME type check
-    // 3. SheetJS parsing attempt
-    // 4. File size check
-    // Setiap failure routing ke modal error yang berbeda
+    // Parsing dan validasi backend sengaja belum diintegrasikan.
   };
 
   return {

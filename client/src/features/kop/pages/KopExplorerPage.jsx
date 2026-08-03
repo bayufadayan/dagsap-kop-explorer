@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, FlaskConical } from "lucide-react";
 
 import MainLayout from "../../../layouts/MainLayout";
 import Button from "../../../components/ui/Button";
 import AppToolbar from "../components/AppToolbar";
+import ImportValidationModal from "../components/import-validation/ImportValidationModal";
 import KopDataView from "../components/KopDataView";
 import {
   ALLOWED_EXTENSIONS,
@@ -15,9 +16,30 @@ import "./KopExplorerPage.css";
 
 function KopExplorerPage() {
   const [activeToolbarItem, setActiveToolbarItem] = useState(null);
-  // Ubah menjadi false untuk melihat empty state.
-  const [hasData] = useState(false);
-  const { fileInputRef, handleFileChange, openFilePicker } = useFileImport();
+  const [hasData, setHasData] = useState(false);
+  const [importSession, setImportSession] = useState(null);
+
+  const handleFileSelected = (selectedFile) => {
+    setImportSession({
+      fileName: selectedFile.name,
+      scenario: "valid",
+    });
+  };
+
+  const { fileInputRef, handleFileChange, openFilePicker } = useFileImport({
+    onFileSelected: handleFileSelected,
+  });
+
+  const handleChangeFile = () => {
+    openFilePicker();
+    setImportSession(null);
+  };
+
+  const handleImportComplete = () => {
+    setHasData(true);
+    setImportSession(null);
+    setActiveToolbarItem(null);
+  };
 
   return (
     <MainLayout
@@ -66,6 +88,20 @@ function KopExplorerPage() {
                 Import Excel
               </Button>
 
+              <button
+                className="kop-empty-state__demo"
+                type="button"
+                onClick={() =>
+                  setImportSession({
+                    fileName: "KOP Format Tidak Dikenali.xlsx",
+                    scenario: "format-error",
+                  })
+                }
+              >
+                <FlaskConical aria-hidden="true" size={15} strokeWidth={1.8} />
+                Demo file bermasalah
+              </button>
+
               <p className="kop-empty-state__hint">
                 Mendukung file {ALLOWED_EXTENSIONS.join(" dan ")}
                 <span aria-hidden="true">•</span>
@@ -74,6 +110,16 @@ function KopExplorerPage() {
             </div>
           </div>
         </section>
+      )}
+
+      {importSession && (
+        <ImportValidationModal
+          fileName={importSession.fileName}
+          initialScenario={importSession.scenario}
+          onChooseFile={handleChangeFile}
+          onClose={() => setImportSession(null)}
+          onComplete={handleImportComplete}
+        />
       )}
     </MainLayout>
   );
