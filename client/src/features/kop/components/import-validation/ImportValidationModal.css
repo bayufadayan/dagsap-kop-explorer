@@ -52,6 +52,45 @@
   background: var(--color-green-soft);
 }
 
+.import-modal__request-error {
+  position: absolute;
+  z-index: 5;
+  top: 18px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 150px);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #f0aaa5;
+  border-radius: 10px;
+  color: #9f2722;
+  background: #fff4f3;
+  box-shadow: 0 5px 16px rgba(100, 23, 19, 0.1);
+  font-size: 0.75rem;
+  transform: translateX(-50%);
+}
+
+.import-modal__request-error button {
+  flex: 0 0 auto;
+  color: #87201c;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.import-modal__busy-bar {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  width: 34%;
+  height: 3px;
+  border-radius: 999px;
+  background: #107c41;
+  animation: import-busy 1.1s ease-in-out infinite;
+}
+
 .import-modal__body {
   display: flex;
   height: 100%;
@@ -633,6 +672,26 @@
   background: #11824a;
 }
 
+.manual-workspace__end-row {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  color: #526159;
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.manual-workspace__end-row input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #b8c6bf;
+  border-radius: 8px;
+  color: #34413b;
+  background: #fff;
+}
+
 .manual-sheet {
   display: flex;
   min-width: 0;
@@ -725,6 +784,46 @@
 .manual-sheet tr.is-range > * { background: #f5fbf7; }
 .manual-sheet tr.is-last > * { border-bottom: 2px solid #d18a33; background: #fff8ee; }
 
+.manual-mapping {
+  padding: 10px;
+  border: 1px solid #d8e0dc;
+  border-radius: 11px;
+  background: #fafbfa;
+}
+
+.manual-mapping > p {
+  margin: 0 0 8px;
+  color: #617068;
+  font-size: 0.7rem;
+}
+
+.manual-mapping > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.manual-mapping label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  color: #526159;
+  font-size: 0.65rem;
+  font-weight: 650;
+}
+
+.manual-mapping select {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid #cdd8d2;
+  border-radius: 8px;
+  color: #34413b;
+  background: #fff;
+  font-size: 0.7rem;
+}
+
 .manual-summary {
   grid-template-columns: repeat(5, 1fr);
 }
@@ -783,15 +882,23 @@
 }
 
 .validation-table table {
-  width: 1260px;
+  width: 1680px;
+}
+
+.validation-table th:nth-last-child(2),
+.validation-table td:nth-last-child(2) {
+  position: sticky;
+  right: 96px;
+  width: 260px;
+  background: #fff8f7;
 }
 
 .validation-table th:last-child,
 .validation-table td:last-child {
   position: sticky;
   right: 0;
-  width: 210px;
-  background: #fff8f7;
+  width: 96px;
+  background: #fff;
 }
 
 .validation-table tr.is-resolved td {
@@ -799,17 +906,45 @@
   background: #fbfdfb;
 }
 
-.validation-table__invalid-cell {
+.validation-table__invalid-input {
   width: calc(100% + 20px);
   height: 46px;
   margin: 0 -10px;
   padding: 0 9px;
   border: 1px solid #ef4d47;
-  color: #c62d27;
+  color: #7d211d;
   background: #fff0ef;
   font-size: 0.7rem;
   text-align: left;
+}
+
+.validation-table__invalid-input:focus {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid rgba(198, 45, 39, 0.2);
+}
+
+.validation-table__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.validation-table__actions button {
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid #cad7d0;
+  border-radius: 7px;
+  color: #355046;
+  background: #fff;
+  font-size: 0.65rem;
+  font-weight: 650;
   cursor: pointer;
+}
+
+.validation-table__actions button:last-child {
+  color: #b72924;
 }
 
 .validation-table__problem,
@@ -933,15 +1068,16 @@
 }
 
 .classification-table table {
-  width: 1120px;
+  width: 1320px;
 }
 
 .classification-table th:nth-child(8),
 .classification-table td:nth-child(8) { width: 250px; }
 .classification-table th:last-child,
-.classification-table td:last-child { width: 132px; text-align: center; }
+.classification-table td:last-child { width: 300px; text-align: center; }
 
-.classification-table td:last-child button {
+.classification-table td:last-child > button,
+.classification-resolution button {
   min-width: 90px;
   min-height: 28px;
   border-radius: 8px;
@@ -952,18 +1088,44 @@
   cursor: pointer;
 }
 
+.classification-resolution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.classification-resolution select {
+  min-width: 104px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #cbd7d1;
+  border-radius: 7px;
+  color: #45534c;
+  background: #fff;
+  font-size: 0.65rem;
+}
+
+.classification-resolution button:disabled {
+  color: #819089;
+  background: #dce6e1;
+  cursor: not-allowed;
+}
+
 .classification-badge {
   padding: 5px 9px;
 }
 
 .classification-badge--revision,
+.classification-badge--revision_candidate,
 .final-action--revision {
   border-color: #efbd78;
   color: #a65d03;
   background: #fff3e2;
 }
 
-.classification-badge--ambiguous {
+.classification-badge--ambiguous,
+.classification-badge--ambiguous_candidate {
   border-color: #d8b5e6;
   color: #79458d;
   background: #f9effd;
@@ -1067,6 +1229,12 @@
   to { transform: rotate(360deg); }
 }
 
+@keyframes import-busy {
+  0% { transform: translateX(-110%); }
+  50% { transform: translateX(100%); }
+  100% { transform: translateX(310%); }
+}
+
 @media (max-width: 900px) {
   .import-modal { padding: 16px; }
   .import-modal__dialog,
@@ -1082,6 +1250,7 @@
   .classification-stats > div:last-child { grid-column: span 2; }
   .manual-workspace { grid-template-columns: 190px minmax(0, 1fr); }
   .manual-summary { grid-template-columns: repeat(3, 1fr); }
+  .manual-mapping > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .validation-toolbar { align-items: flex-start; flex-direction: column; }
 }
 
@@ -1108,6 +1277,7 @@
   .manual-workspace__steps > p { grid-column: 1 / -1; }
   .manual-workspace__steps > div { min-height: 86px; }
   .manual-summary { grid-template-columns: repeat(2, 1fr); }
+  .manual-mapping > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .validation-counts { flex-direction: column; }
   .validation-notice,
   .final-notice { align-items: flex-start; flex-direction: column; }

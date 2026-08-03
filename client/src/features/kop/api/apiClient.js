@@ -1,0 +1,23 @@
+import axios from "axios";
+
+const apiClient = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api",
+  timeout: 30_000,
+  withCredentials: true,
+});
+
+export const getApiErrorMessage = (error) => {
+  if (error.code === "ECONNABORTED") {
+    return "Server membutuhkan waktu terlalu lama untuk merespons.";
+  }
+
+  if (!error.response) {
+    return "Tidak dapat terhubung ke server. Pastikan backend sedang berjalan.";
+  }
+
+  return error.response.data?.message || "Terjadi kesalahan saat memproses permintaan.";
+};
+
+export const unwrapApiResponse = (response) => response.data.data;
+
+export default apiClient;

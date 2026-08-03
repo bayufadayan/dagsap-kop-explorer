@@ -28,7 +28,7 @@ const activeFilters = [
   "Tanpa Grouping",
 ];
 
-function KopDataView({ data }) {
+function KopDataView({ data, onRefresh }) {
   const totalRecords = data.length;
   const {
     autoSizeColumns,
@@ -46,6 +46,11 @@ function KopDataView({ data }) {
     searchText,
     totalPages,
   } = useKopDataGrid();
+
+  const handleRefresh = async () => {
+    await onRefresh();
+    refreshGrid();
+  };
 
   return (
     <section className="kop-data-view" aria-labelledby="kop-data-title">
@@ -91,7 +96,7 @@ function KopDataView({ data }) {
                 type="button"
                 aria-label="Muat ulang data"
                 title="Muat ulang data"
-                onClick={refreshGrid}
+                onClick={() => void handleRefresh()}
               >
                 <RefreshCw aria-hidden="true" size={16} strokeWidth={1.8} />
               </button>
@@ -181,7 +186,7 @@ function KopDataView({ data }) {
 KopDataView.propTypes = {
   data: PropTypes.arrayOf(
     PropTypes.shape({
-      id: PropTypes.number.isRequired,
+      id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
       date: PropTypes.string.isRequired,
       pic: PropTypes.string.isRequired,
       department: PropTypes.string.isRequired,
@@ -195,6 +200,7 @@ KopDataView.propTypes = {
       period: PropTypes.string.isRequired,
     }),
   ).isRequired,
+  onRefresh: PropTypes.func.isRequired,
 };
 
 export default KopDataView;
