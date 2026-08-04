@@ -7,6 +7,13 @@
   gap: 8px;
 }
 
+.app-toolbar-control__top {
+  display: flex;
+  max-width: calc(100vw - 48px);
+  align-items: center;
+  gap: 10px;
+}
+
 .app-toolbar {
   display: flex;
   width: max-content;
@@ -55,6 +62,38 @@
   border-color: var(--color-toolbar-active-border);
   color: var(--color-toolbar-accent);
   background: var(--color-toolbar-active);
+}
+
+.app-toolbar__period {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px;
+  border: 1px solid var(--color-data-chip-border);
+  border-radius: 18px;
+  color: var(--color-data-chip-text);
+  background: rgba(234, 247, 240, 0.96);
+  box-shadow: var(--shadow-soft);
+  white-space: nowrap;
+}
+
+.app-toolbar__period > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.app-toolbar__period small {
+  color: #628072;
+  font-size: 0.6rem;
+  font-weight: 550;
+}
+
+.app-toolbar__period strong {
+  color: #0d6638;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .app-toolbar-panel {
@@ -117,6 +156,14 @@
   transform: translateY(0);
 }
 
+.app-toolbar-panel__button:disabled {
+  border-color: #e0e6e3;
+  color: #9aa49f;
+  background: #f3f6f4;
+  transform: none;
+  cursor: not-allowed;
+}
+
 .app-toolbar-panel__button--primary {
   color: var(--color-surface-solid);
   background: var(--color-toolbar-action);
@@ -147,7 +194,8 @@
 }
 
 .app-toolbar-panel__field select,
-.app-toolbar-panel__input {
+.app-toolbar-panel__input,
+.app-toolbar-panel__date {
   width: 100%;
   height: 36px;
   border: 1px solid var(--color-control-border);
@@ -156,6 +204,10 @@
   background: var(--color-surface-solid);
   font-size: 0.8125rem;
   font-weight: 400;
+}
+
+.app-toolbar-panel__date {
+  padding: 0 10px;
 }
 
 .app-toolbar-panel__field select {
@@ -279,9 +331,43 @@
   accent-color: var(--color-toolbar-accent);
 }
 
+.app-toolbar-panel__notice,
+.app-toolbar-panel__validation {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px;
+  margin: 0;
+  border-radius: 8px;
+  color: #6f7b75;
+  background: #f5f8f6;
+  font-size: 0.65rem;
+  line-height: 1.45;
+}
+
+.app-toolbar-panel__notice svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.app-toolbar-panel__validation {
+  color: #a82a25;
+  background: #fff1f0;
+}
+
 @media (max-width: 640px) {
   .app-toolbar-control {
     max-width: calc(100vw - 32px);
+  }
+
+  .app-toolbar-control__top {
+    max-width: calc(100vw - 32px);
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .app-toolbar__period {
+    min-height: 40px;
   }
 
   .app-toolbar-panel {

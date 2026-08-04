@@ -72,8 +72,10 @@ ToolbarButton.propTypes = {
 
 function AppToolbar({
   activeItem = null,
+  controls,
   onImportExcel = null,
   onItemClick,
+  periodRange = null,
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -95,37 +97,50 @@ function AppToolbar({
   const CollapseIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div className="app-toolbar-control">
-      <nav className="app-toolbar" aria-label="Kontrol data KOP">
-        <button
-          className="app-toolbar__button"
-          type="button"
-          aria-expanded={!isCollapsed}
-          aria-label={isCollapsed ? "Buka toolbar" : "Tutup toolbar"}
-          title={isCollapsed ? "Buka toolbar" : "Tutup toolbar"}
-          onClick={handleCollapseClick}
-        >
-          <CollapseIcon
-            aria-hidden="true"
-            size={TOOLBAR_ICON_SIZE}
-            strokeWidth={TOOLBAR_ICON_STROKE_WIDTH}
-          />
-        </button>
-
-        {!isCollapsed &&
-          toolbarItems.map(({ icon, id, label }) => (
-            <ToolbarButton
-              icon={icon}
-              isActive={activeItem === id}
-              label={label}
-              key={id}
-              onClick={() => handleItemClick(id)}
+      <div className="app-toolbar-control__top">
+        <nav className="app-toolbar" aria-label="Kontrol data KOP">
+          <button
+            className="app-toolbar__button"
+            type="button"
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? "Buka toolbar" : "Tutup toolbar"}
+            title={isCollapsed ? "Buka toolbar" : "Tutup toolbar"}
+            onClick={handleCollapseClick}
+          >
+            <CollapseIcon
+              aria-hidden="true"
+              size={TOOLBAR_ICON_SIZE}
+              strokeWidth={TOOLBAR_ICON_STROKE_WIDTH}
             />
-          ))}
-      </nav>
+          </button>
+
+          {!isCollapsed &&
+            toolbarItems.map(({ icon, id, label }) => (
+              <ToolbarButton
+                icon={icon}
+                isActive={activeItem === id}
+                label={label}
+                key={id}
+                onClick={() => handleItemClick(id)}
+              />
+            ))}
+        </nav>
+
+        {periodRange && (
+          <div className="app-toolbar__period" aria-label={`Periode aktif ${periodRange}`}>
+            <CalendarDays aria-hidden="true" size={16} strokeWidth={1.8} />
+            <span>
+              <small>Periode aktif</small>
+              <strong>{periodRange}</strong>
+            </span>
+          </div>
+        )}
+      </div>
 
       {!isCollapsed && (
         <AppToolbarPanel
           activeItem={activeItem}
+          controls={controls}
           onImportExcel={onImportExcel}
         />
       )}
@@ -135,8 +150,10 @@ function AppToolbar({
 
 AppToolbar.propTypes = {
   activeItem: PropTypes.string,
+  controls: PropTypes.object.isRequired,
   onImportExcel: PropTypes.func,
   onItemClick: PropTypes.func.isRequired,
+  periodRange: PropTypes.string,
 };
 
 export default AppToolbar;

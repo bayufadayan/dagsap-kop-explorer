@@ -11,6 +11,7 @@ import {
   MAX_FILE_SIZE_MB,
 } from "../constants/fileValidation";
 import useFileImport from "../hooks/useFileImport";
+import useKopExplorerControls from "../hooks/useKopExplorerControls";
 import useKopRecords from "../hooks/useKopRecords";
 import "./KopExplorerPage.css";
 
@@ -23,6 +24,7 @@ function KopExplorerPage() {
     isLoading: isLoadingRecords,
     refresh: refreshRecords,
   } = useKopRecords();
+  const controls = useKopExplorerControls(kopData);
   const hasData = kopData.length > 0;
 
   const handleFileSelected = (selectedFile) => {
@@ -50,8 +52,19 @@ function KopExplorerPage() {
       toolbar={
         <AppToolbar
           activeItem={activeToolbarItem}
+          controls={{
+            filters: controls.filters,
+            layers: controls.layers,
+            onApplyFilters: controls.applyFilters,
+            onApplyPeriod: controls.applyPeriod,
+            onToggleLayer: controls.toggleLayer,
+            onViewModeChange: controls.setViewMode,
+            options: controls.options,
+            viewMode: controls.viewMode,
+          }}
           onImportExcel={openFilePicker}
           onItemClick={setActiveToolbarItem}
+          periodRange={controls.periodRange}
         />
       }
     >
@@ -65,7 +78,15 @@ function KopExplorerPage() {
       />
 
       {hasData ? (
-        <KopDataView data={kopData} onRefresh={refreshRecords} />
+        <KopDataView
+          activeFilters={controls.activeFilters}
+          data={controls.filteredData}
+          layers={controls.layers}
+          onClearFilter={controls.clearFilter}
+          onClearFilters={controls.clearAllFilters}
+          onRefresh={refreshRecords}
+          viewMode={controls.viewMode}
+        />
       ) : (
         <section className="kop-empty-state" aria-labelledby="kop-title">
           <div className="kop-empty-state__content">
