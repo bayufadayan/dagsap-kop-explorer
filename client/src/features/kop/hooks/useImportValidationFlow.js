@@ -70,6 +70,18 @@ function useImportValidationFlow(file) {
   const [error, setError] = useState(null);
   const [isBusy, setIsBusy] = useState(false);
 
+  const resetFlow = useCallback(() => {
+    uploadStartedRef.current = false;
+    sessionIdRef.current = null;
+    setState(IMPORT_FLOW_STATES.LOADING);
+    setSession(null);
+    setRows([]);
+    setSummary(null);
+    setStructureAnalysis(null);
+    setError(null);
+    setIsBusy(false);
+  }, []);
+
   const loadRows = useCallback(async (sessionId) => {
     const preview = await getAllKopImportRows(sessionId);
     setRows(preview.rows);
@@ -110,17 +122,26 @@ function useImportValidationFlow(file) {
     }
   }, []);
 
+  const runSessionRequest = useCallback(
+    (request) =>
+      runRequest(async () => {
+        const response = await request();
+        await applySessionResponse(response);
+        return response;
+      }),
+    [applySessionResponse, runRequest],
+  );
+
   const beginUpload = useCallback(async () => {
     setState(IMPORT_FLOW_STATES.LOADING);
     setError(null);
 
     try {
-      const response = await runRequest(() => uploadKopFile(file));
-      await applySessionResponse(response);
+      await runSessionRequest(() => uploadKopFile(file));
     } catch {
       // Error sudah dinormalisasi oleh runRequest dan ditampilkan di modal.
     }
-  }, [applySessionResponse, file, runRequest]);
+  }, [file, runSessionRequest]);
 
   useEffect(() => {
     if (uploadStartedRef.current) return;
@@ -129,35 +150,29 @@ function useImportValidationFlow(file) {
   }, [beginUpload]);
 
   const updateStructure = async (selection) => {
-    const response = await runRequest(() =>
+    return runSessionRequest(() =>
       updateKopImportStructure(sessionIdRef.current, selection),
     );
-    return applySessionResponse(response);
   };
 
   const validateData = async () => {
-    const response = await runRequest(() =>
+    return runSessionRequest(() =>
       validateKopImportData(sessionIdRef.current),
     );
-    return applySessionResponse(response);
   };
 
   const updateRow = async (rowId, changes) => {
-    await runRequest(() =>
-      updateKopImportRow(sessionIdRef.current, rowId, changes),
-    );
-    const response = await runRequest(() =>
-      revalidateKopImport(sessionIdRef.current),
-    );
-    return applySessionResponse(response);
+    return runSessionRequest(async () => {
+      await updateKopImportRow(sessionIdRef.current, rowId, changes);
+      return revalidateKopImport(sessionIdRef.current);
+    });
   };
 
   const removeRow = async (rowId) => {
-    await runRequest(() => removeKopImportRow(sessionIdRef.current, rowId));
-    const response = await runRequest(() =>
-      revalidateKopImport(sessionIdRef.current),
-    );
-    return applySessionResponse(response);
+    return runSessionRequest(async () => {
+      await removeKopImportRow(sessionIdRef.current, rowId);
+      return revalidateKopImport(sessionIdRef.current);
+    });
   };
 
   const removeAllInvalidRows = async () => {
@@ -165,7 +180,7 @@ function useImportValidationFlow(file) {
       (row) => row.classification === "invalid" && !row.isRemoved,
     );
 
-    const response = await runRequest(async () => {
+    return runSessionRequest(async () => {
       for (let index = 0; index < invalidRows.length; index += 1) {
         if (index > 0) {
           await revalidateKopImport(sessionIdRef.current);
@@ -175,27 +190,30 @@ function useImportValidationFlow(file) {
 
       return revalidateKopImport(sessionIdRef.current);
     });
-
-    return applySessionResponse(response);
   };
 
   const resolveRow = async (rowId, resolution) => {
-    const response = await runRequest(() =>
+    return runSessionRequest(() =>
       resolveKopImportRow(sessionIdRef.current, rowId, resolution),
     );
-    return applySessionResponse(response);
   };
 
   const commit = async () =>
     runRequest(() => commitKopImport(sessionIdRef.current));
 
   const cancel = async () => {
-    if (!sessionIdRef.current) return;
+    const sessionId = sessionIdRef.current;
+    sessionIdRef.current = null;
+    setIsBusy(true);
 
     try {
-      await cancelKopImport(sessionIdRef.current);
+      if (sessionId) {
+        await cancelKopImport(sessionId);
+      }
     } catch {
       // Menutup UI tetap diizinkan jika session sudah terminal/kedaluwarsa.
+    } finally {
+      resetFlow();
     }
   };
 

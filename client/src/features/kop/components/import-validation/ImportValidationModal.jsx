@@ -147,6 +147,7 @@ function ModalShell({ children, error, isBusy, onClose, onRetry, wide }) {
           className="import-modal__close"
           type="button"
           aria-label="Tutup validasi impor"
+          disabled={isBusy}
           onClick={onClose}
         >
           <X aria-hidden="true" size={17} strokeWidth={1.8} />
@@ -325,7 +326,14 @@ PreviewContent.propTypes = {
   session: PropTypes.object,
 };
 
-function TableErrorContent({ fileName, isBusy, onCancel, onManualSelection, session }) {
+function TableErrorContent({
+  fileName,
+  isBusy,
+  onCancel,
+  onChangeFile,
+  onManualSelection,
+  session,
+}) {
   const sheetCount = session?.structureAnalysis?.sheets?.length || 0;
 
   return (
@@ -358,6 +366,9 @@ function TableErrorContent({ fileName, isBusy, onCancel, onManualSelection, sess
         </dl>
       </div>
       <footer className="import-modal__footer import-modal__footer--right">
+        <ModalButton disabled={isBusy} onClick={onChangeFile} variant="text">
+          Ganti File
+        </ModalButton>
         <ModalButton disabled={isBusy} onClick={onCancel} variant="secondary">
           Batalkan
         </ModalButton>
@@ -377,11 +388,19 @@ TableErrorContent.propTypes = {
   fileName: PropTypes.string.isRequired,
   isBusy: PropTypes.bool.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onChangeFile: PropTypes.func.isRequired,
   onManualSelection: PropTypes.func.isRequired,
   session: PropTypes.object,
 };
 
-function ManualSelectionContent({ fileName, isBusy, onCancel, onUseStructure, session }) {
+function ManualSelectionContent({
+  fileName,
+  isBusy,
+  onCancel,
+  onChangeFile,
+  onUseStructure,
+  session,
+}) {
   const sheets = session?.structureAnalysis?.sheets || [];
   const initialSheet = session?.selectedSheet || sheets[0]?.name || "";
   const [selectedSheet, setSelectedSheet] = useState(initialSheet);
@@ -573,6 +592,9 @@ function ManualSelectionContent({ fileName, isBusy, onCancel, onUseStructure, se
             Lengkapi pilihan yang ditandai terlebih dahulu.
           </span>
         )}
+        <ModalButton disabled={isBusy} onClick={onChangeFile} variant="text">
+          Ganti File
+        </ModalButton>
         <ModalButton disabled={isBusy} onClick={onCancel} variant="secondary">
           Keluar
         </ModalButton>
@@ -592,6 +614,7 @@ ManualSelectionContent.propTypes = {
   fileName: PropTypes.string.isRequired,
   isBusy: PropTypes.bool.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onChangeFile: PropTypes.func.isRequired,
   onUseStructure: PropTypes.func.isRequired,
   session: PropTypes.object,
 };
@@ -658,7 +681,15 @@ InvalidRow.propTypes = {
   row: PropTypes.object.isRequired,
 };
 
-function InvalidDataContent({ isBusy, onCancel, onRemove, onRemoveAll, onSave, rows }) {
+function InvalidDataContent({
+  isBusy,
+  onCancel,
+  onChangeFile,
+  onRemove,
+  onRemoveAll,
+  onSave,
+  rows,
+}) {
   return (
     <div className="import-modal__body import-modal__body--validation">
       <ValidationProgress currentStep={3} hasError={rows.length > 0} />
@@ -718,6 +749,9 @@ function InvalidDataContent({ isBusy, onCancel, onRemove, onRemoveAll, onSave, r
         <span>Perubahan hanya berlaku pada session import ini.</span>
       </div>
       <footer className="import-modal__footer import-modal__footer--right">
+        <ModalButton disabled={isBusy} onClick={onChangeFile} variant="text">
+          Ganti File
+        </ModalButton>
         <ModalButton disabled={isBusy} onClick={onCancel} variant="secondary">
           Keluar
         </ModalButton>
@@ -732,6 +766,7 @@ function InvalidDataContent({ isBusy, onCancel, onRemove, onRemoveAll, onSave, r
 InvalidDataContent.propTypes = {
   isBusy: PropTypes.bool.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onChangeFile: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
   onRemoveAll: PropTypes.func.isRequired,
   onSave: PropTypes.func.isRequired,
@@ -823,7 +858,15 @@ ResolutionControl.propTypes = {
   row: PropTypes.object.isRequired,
 };
 
-function ClassificationContent({ isBusy, onCancel, onFinal, onResolve, rows, summary }) {
+function ClassificationContent({
+  isBusy,
+  onCancel,
+  onChangeFile,
+  onFinal,
+  onResolve,
+  rows,
+  summary,
+}) {
   const [activeFilter, setActiveFilter] = useState("review");
   const pendingRows = rows.filter(
     (row) =>
@@ -895,6 +938,7 @@ function ClassificationContent({ isBusy, onCancel, onFinal, onResolve, rows, sum
         <span><i style={{ width: `${decisionTotal ? (resolvedTotal / decisionTotal) * 100 : 100}%` }} /></span>
       </div>
       <footer className="import-modal__footer">
+        <ModalButton disabled={isBusy} onClick={onChangeFile} variant="text">Ganti File</ModalButton>
         <ModalButton disabled={isBusy} onClick={onCancel} variant="secondary">Keluar</ModalButton>
         <ModalButton disabled={pendingRows.length > 0 || isBusy} icon={ArrowRight} onClick={onFinal}>Lanjut ke Final Preview</ModalButton>
       </footer>
@@ -905,13 +949,23 @@ function ClassificationContent({ isBusy, onCancel, onFinal, onResolve, rows, sum
 ClassificationContent.propTypes = {
   isBusy: PropTypes.bool.isRequired,
   onCancel: PropTypes.func.isRequired,
+  onChangeFile: PropTypes.func.isRequired,
   onFinal: PropTypes.func.isRequired,
   onResolve: PropTypes.func.isRequired,
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
   summary: PropTypes.object,
 };
 
-function FinalPreviewContent({ fileName, isBusy, onBack, onImport, rows, session, summary }) {
+function FinalPreviewContent({
+  fileName,
+  isBusy,
+  onBack,
+  onChangeFile,
+  onImport,
+  rows,
+  session,
+  summary,
+}) {
   const processedRows = rows.filter(
     (row) => !["ignore", "skip"].includes(row.resolutionAction),
   );
@@ -954,7 +1008,10 @@ function FinalPreviewContent({ fileName, isBusy, onBack, onImport, rows, session
       </div>
       <div className="final-notice"><div><strong>Perubahan yang akan disimpan</strong><span>{newRows} record baru • {revisionRows} revisi • {skippedRows} dilewati</span></div><p><AlertCircle size={15} /> Proses berikutnya benar-benar menyimpan perubahan ke database.</p></div>
       <footer className="import-modal__footer">
-        <ModalButton disabled={isBusy} onClick={onBack} variant="secondary">Kembali ke Hasil Pemeriksaan</ModalButton>
+        <div className="import-modal__footer-group">
+          <ModalButton disabled={isBusy} onClick={onChangeFile} variant="text">Ganti File</ModalButton>
+          <ModalButton disabled={isBusy} onClick={onBack} variant="secondary">Kembali ke Hasil Pemeriksaan</ModalButton>
+        </div>
         <div className="import-modal__footer-group"><span>{processedRows.length} record diproses</span><ModalButton disabled={isBusy} icon={Database} onClick={onImport}>Import {processedRows.length} Record</ModalButton></div>
       </footer>
     </div>
@@ -965,6 +1022,7 @@ FinalPreviewContent.propTypes = {
   fileName: PropTypes.string.isRequired,
   isBusy: PropTypes.bool.isRequired,
   onBack: PropTypes.func.isRequired,
+  onChangeFile: PropTypes.func.isRequired,
   onImport: PropTypes.func.isRequired,
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
   session: PropTypes.object,
@@ -973,6 +1031,8 @@ FinalPreviewContent.propTypes = {
 
 function ImportValidationModal({ file, onChooseFile, onClose, onComplete }) {
   const flow = useImportValidationFlow(file);
+  const [isChangingFile, setIsChangingFile] = useState(false);
+  const isBusy = flow.isBusy || isChangingFile;
   const isWide = flow.state === IMPORT_FLOW_STATES.MANUAL_SELECTION;
 
   const handleClose = () => {
@@ -980,9 +1040,17 @@ function ImportValidationModal({ file, onChooseFile, onClose, onComplete }) {
     onClose();
   };
 
-  const handleChooseFile = () => {
-    void flow.cancel();
-    onChooseFile();
+  const handleChooseFile = async () => {
+    if (isBusy) return;
+
+    setIsChangingFile(true);
+
+    try {
+      await flow.cancel();
+      await onChooseFile();
+    } catch {
+      setIsChangingFile(false);
+    }
   };
 
   const handleCommit = async () => {
@@ -1000,28 +1068,28 @@ function ImportValidationModal({ file, onChooseFile, onClose, onComplete }) {
       content = <LoadingContent />;
       break;
     case IMPORT_FLOW_STATES.TABLE_ERROR:
-      content = <TableErrorContent fileName={file.name} isBusy={flow.isBusy} onCancel={handleClose} onManualSelection={flow.goToManualSelection} session={flow.session} />;
+      content = <TableErrorContent fileName={file.name} isBusy={isBusy} onCancel={handleClose} onChangeFile={handleChooseFile} onManualSelection={flow.goToManualSelection} session={flow.session} />;
       break;
     case IMPORT_FLOW_STATES.MANUAL_SELECTION:
-      content = <ManualSelectionContent fileName={file.name} isBusy={flow.isBusy} onCancel={handleClose} onUseStructure={flow.updateStructure} session={flow.session} />;
+      content = <ManualSelectionContent fileName={file.name} isBusy={isBusy} onCancel={handleClose} onChangeFile={handleChooseFile} onUseStructure={flow.updateStructure} session={flow.session} />;
       break;
     case IMPORT_FLOW_STATES.INVALID_DATA:
-      content = <InvalidDataContent isBusy={flow.isBusy} onCancel={handleClose} onRemove={flow.removeRow} onRemoveAll={flow.removeAllInvalidRows} onSave={flow.updateRow} rows={flow.unresolvedProblems} />;
+      content = <InvalidDataContent isBusy={isBusy} onCancel={handleClose} onChangeFile={handleChooseFile} onRemove={flow.removeRow} onRemoveAll={flow.removeAllInvalidRows} onSave={flow.updateRow} rows={flow.unresolvedProblems} />;
       break;
     case IMPORT_FLOW_STATES.CLASSIFICATION:
-      content = <ClassificationContent isBusy={flow.isBusy} onCancel={handleClose} onFinal={flow.goToFinalPreview} onResolve={flow.resolveRow} rows={flow.rows} summary={flow.summary} />;
+      content = <ClassificationContent isBusy={isBusy} onCancel={handleClose} onChangeFile={handleChooseFile} onFinal={flow.goToFinalPreview} onResolve={flow.resolveRow} rows={flow.rows} summary={flow.summary} />;
       break;
     case IMPORT_FLOW_STATES.FINAL_PREVIEW:
-      content = <FinalPreviewContent fileName={file.name} isBusy={flow.isBusy} onBack={flow.goBackToClassification} onImport={handleCommit} rows={flow.rows} session={flow.session} summary={flow.summary} />;
+      content = <FinalPreviewContent fileName={file.name} isBusy={isBusy} onBack={flow.goBackToClassification} onChangeFile={handleChooseFile} onImport={handleCommit} rows={flow.rows} session={flow.session} summary={flow.summary} />;
       break;
     default:
-      content = <PreviewContent fileName={file.name} isBusy={flow.isBusy} onChangeFile={handleChooseFile} onContinue={flow.validateData} rows={flow.rows} session={flow.session} />;
+      content = <PreviewContent fileName={file.name} isBusy={isBusy} onChangeFile={handleChooseFile} onContinue={flow.validateData} rows={flow.rows} session={flow.session} />;
   }
 
   return (
     <ModalShell
       error={flow.error}
-      isBusy={flow.isBusy}
+      isBusy={isBusy}
       onClose={handleClose}
       onRetry={flow.session ? null : flow.beginUpload}
       wide={isWide}

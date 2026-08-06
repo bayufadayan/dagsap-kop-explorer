@@ -5,11 +5,24 @@ function useFileImport({ onFileSelected = null } = {}) {
   const [file, setFile] = useState(null);
 
   const openFilePicker = () => {
-    fileInputRef.current?.click();
+    if (!fileInputRef.current) return;
+
+    fileInputRef.current.value = "";
+    fileInputRef.current.click();
+  };
+
+  const resetFile = () => {
+    setFile(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   const handleFileChange = (event) => {
     const selectedFile = event.target.files?.[0] ?? null;
+
+    event.target.value = "";
 
     setFile(selectedFile);
 
@@ -18,7 +31,6 @@ function useFileImport({ onFileSelected = null } = {}) {
     }
 
     onFileSelected?.(selectedFile);
-    event.target.value = "";
 
     if (import.meta.env.DEV) {
       console.log("Selected file:", {
@@ -36,6 +48,7 @@ function useFileImport({ onFileSelected = null } = {}) {
     fileInputRef,
     handleFileChange,
     openFilePicker,
+    resetFile,
   };
 }
 

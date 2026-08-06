@@ -31,12 +31,14 @@ function KopExplorerPage() {
     setImportFile(selectedFile);
   };
 
-  const { fileInputRef, handleFileChange, openFilePicker } = useFileImport({
-    onFileSelected: handleFileSelected,
-  });
+  const { fileInputRef, handleFileChange, openFilePicker, resetFile } =
+    useFileImport({
+      onFileSelected: handleFileSelected,
+    });
 
   const handleChangeFile = () => {
     setImportFile(null);
+    resetFile();
     openFilePicker();
   };
 
