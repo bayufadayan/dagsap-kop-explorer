@@ -1,19 +1,19 @@
+// @ts-check
 import { Wrench } from "lucide-react";
+import StatusLayout from "@/layouts/StatusLayout";
 
-import StatusPage from "../../layouts/StatusLayout";
-
-function MaintenancePage() {
+export default function MaintenancePage() {
   return (
-    <StatusPage
+    <StatusLayout
       actionLabel="Coba lagi"
+      code={null}
       description="KOP Explorer sedang menjalani pemeliharaan singkat agar layanan tetap cepat dan andal. Silakan kembali beberapa saat lagi."
-      eyebrow="Pemeliharaan sistem"
       icon={Wrench}
+      isLoading={false}
       onAction={() => window.location.reload()}
-      title="Kami segera kembali"
+      showBackAction={false}
+      title="Sedang dalam pemeliharaan"
       tone="amber"
     />
   );
 }
-
-export default MaintenancePage;

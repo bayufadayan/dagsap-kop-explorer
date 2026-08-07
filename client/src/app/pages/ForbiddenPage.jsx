@@ -1,20 +1,19 @@
+// @ts-check
 import { ShieldX } from "lucide-react";
+import StatusLayout from "@/layouts/StatusLayout";
 
-import StatusPage from "../../layouts/StatusLayout";
-
-function ForbiddenPage() {
+export default function ForbiddenPage() {
   return (
-    <StatusPage
+    <StatusLayout
       actionLabel="Ke beranda"
       code="403"
       description="Akun Anda tidak memiliki izin untuk membuka halaman ini. Hubungi administrator jika Anda merasa seharusnya memiliki akses."
-      eyebrow="Akses ditolak"
       icon={ShieldX}
+      isLoading={false}
+      onAction={null}
       showBackAction
-      title="Area ini terbatas"
+      title="Akses ditolak"
       tone="red"
     />
   );
 }
-
-export default ForbiddenPage;

@@ -1,15 +1,28 @@
-import PropTypes from "prop-types";
 import { ArrowLeft, House } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import MainLayout from "./MainLayout";
 import "./StatusLayout.css";
 
-function StatusPage({
+/**
+ * @typedef {"green" | "amber" | "red" | "blue"} StatusTone
+ * 
+ * @param {{
+ *   actionLabel?: string | null,
+ *   code?: string | null,
+ *   description: string,
+ *   icon: import("react").ElementType,
+ *   isLoading?: boolean,
+ *   onAction?: (() => void) | null,
+ *   showBackAction?: boolean,
+ *   title: string,
+ *   tone?: StatusTone
+ * }} props
+ */
+export default function StatusLayout({
   actionLabel = null,
   code = null,
   description,
-  eyebrow,
   icon: Icon,
   isLoading = false,
   onAction = null,
@@ -42,7 +55,6 @@ function StatusPage({
 
           <p className="status-page__eyebrow">
             {code && <span>{code}</span>}
-            {eyebrow}
           </p>
 
           <h1 className="status-page__title" id="status-page-title">
@@ -82,26 +94,7 @@ function StatusPage({
             </div>
           )}
         </div>
-
-        <p className="status-page__brand" aria-label="KOP Explorer">
-          <span>KOP</span> Explorer
-        </p>
       </section>
     </MainLayout>
   );
 }
-
-StatusPage.propTypes = {
-  actionLabel: PropTypes.string,
-  code: PropTypes.string,
-  description: PropTypes.string.isRequired,
-  eyebrow: PropTypes.string.isRequired,
-  icon: PropTypes.elementType.isRequired,
-  isLoading: PropTypes.bool,
-  onAction: PropTypes.func,
-  showBackAction: PropTypes.bool,
-  title: PropTypes.string.isRequired,
-  tone: PropTypes.oneOf(["green", "amber", "red", "blue"]),
-};
-
-export default StatusPage;

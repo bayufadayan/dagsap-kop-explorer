@@ -1,15 +1,19 @@
+// @ts-check
 import { Sparkles } from "lucide-react";
-
-import StatusPage from "../../layouts/StatusLayout";
+import StatusLayout from "@/layouts/StatusLayout";
 
 function ComingSoonPage() {
   return (
-    <StatusPage
+    <StatusLayout
       actionLabel="Kembali ke beranda"
+      code = {null}
       description="Kami sedang menyiapkan sesuatu yang baru untuk membuat pengalaman eksplorasi data Anda menjadi lebih baik."
-      eyebrow="Segera hadir"
       icon={Sparkles}
+      isLoading={false}
+      onAction={null}
+      showBackAction={false}
       title="Fitur baru sedang disiapkan"
+      tone="green"
     />
   );
 }

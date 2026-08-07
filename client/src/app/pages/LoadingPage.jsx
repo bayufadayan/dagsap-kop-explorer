@@ -1,18 +1,19 @@
+// @ts-check
 import { LoaderCircle } from "lucide-react";
+import StatusLayout from "@/layouts/StatusLayout";
 
-import StatusPage from "../../layouts/StatusLayout";
-
-function LoadingPage() {
+export default function LoadingPage() {
   return (
-    <StatusPage
+    <StatusLayout
+      actionLabel={null}
+      code={null}
       description="Mohon tunggu sebentar. Kami sedang menyiapkan data dan merapikan tampilan untuk Anda."
-      eyebrow="Memuat data"
       icon={LoaderCircle}
-      isLoading
-      title="Menyiapkan ruang kerja Anda"
+      isLoading={true}
+      onAction={null}
+      showBackAction={false}
+      title="Sedang menyiapkan..."
       tone="blue"
     />
   );
 }
-
-export default LoadingPage;

@@ -1,21 +1,19 @@
+// @ts-check
 import { ServerCrash } from "lucide-react";
+import StatusLayout from "../../layouts/StatusLayout";
 
-import StatusPage from "../../layouts/StatusLayout";
-
-function ServerErrorPage() {
+export default function ServerErrorPage() {
   return (
-    <StatusPage
+    <StatusLayout
       actionLabel="Coba lagi"
       code="500"
       description="Terjadi kendala saat server memproses permintaan Anda. Data Anda tetap aman—silakan coba kembali."
-      eyebrow="Gangguan server"
       icon={ServerCrash}
+      isLoading={false}
       onAction={() => window.location.reload()}
-      showBackAction
-      title="Ada sesuatu yang tidak beres"
+      showBackAction={true}
+      title="Server Error"
       tone="red"
     />
   );
 }
-
-export default ServerErrorPage;
