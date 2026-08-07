@@ -10,11 +10,12 @@ import {
 } from "lucide-react";
 
 import AppToolbarPanel from "./AppToolbarPanel";
+import ToolbarButton from "./ToolbarButton";
 import "./AppToolbar.css";
 
+// CONSTANTS
 const TOOLBAR_ICON_SIZE = 16;
 const TOOLBAR_ICON_STROKE_WIDTH = 1.7;
-
 const toolbarItems = [
   {
     id: "add",
@@ -43,26 +44,7 @@ const toolbarItems = [
   },
 ];
 
-function ToolbarButton({ icon: Icon, isActive, label, onClick }) {
-  return (
-    <button
-      className={`app-toolbar__button${isActive ? " app-toolbar__button--active" : ""}`}
-      type="button"
-      aria-label={label}
-      aria-pressed={isActive}
-      title={label}
-      onClick={onClick}
-    >
-      <Icon
-        aria-hidden="true"
-        size={TOOLBAR_ICON_SIZE}
-        strokeWidth={TOOLBAR_ICON_STROKE_WIDTH}
-      />
-    </button>
-  );
-}
-
-function AppToolbar({
+export default function AppToolbar({
   activeItem = null,
   controls,
   onImportExcel = null,
@@ -70,6 +52,7 @@ function AppToolbar({
   periodRange = null,
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const CollapseIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
 
   const handleCollapseClick = () => {
     const willCollapse = !isCollapsed;
@@ -86,7 +69,6 @@ function AppToolbar({
     onItemClick(nextActiveItem);
   };
 
-  const CollapseIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div className="app-toolbar-control">
       <div className="app-toolbar-control__top">
@@ -139,5 +121,3 @@ function AppToolbar({
     </div>
   );
 }
-
-export default AppToolbar;
