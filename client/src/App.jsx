@@ -1,13 +1,11 @@
-import AppProviders from "./app/providers";
-import AppRoutes from "./app/routes";
+import AppProviders from "@/app/providers";
+import AppRoutes from "@/app/routes";
 import "./App.css";
 
 function App() {
   return (
     <AppProviders>
-      <div className="kop-app">
-        <AppRoutes />
-      </div>
+      <AppRoutes />
     </AppProviders>
   );
 }

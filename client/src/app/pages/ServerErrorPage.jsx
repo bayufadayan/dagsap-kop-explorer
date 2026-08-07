@@ -1,6 +1,6 @@
 // @ts-check
 import { ServerCrash } from "lucide-react";
-import StatusLayout from "../../layouts/StatusLayout";
+import StatusLayout from "@/layouts/StatusLayout";
 
 export default function ServerErrorPage() {
   return (

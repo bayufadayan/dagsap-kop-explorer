@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { getApiErrorMessage } from "../api/apiClient";
+import { getApiErrorMessage } from "../../../lib/api/axiosInstance";
 import {
   cancelKopImport,
   commitKopImport,
@@ -52,12 +52,9 @@ const statusToFlowState = (status) => {
 };
 
 const requiresPreview = (status) =>
-  [
-    "structure_validated",
-    "needs_row_correction",
-    "needs_resolution",
-    "ready_to_commit",
-  ].includes(status);
+  ["structure_validated", "needs_row_correction", "needs_resolution", "ready_to_commit"].includes(
+    status,
+  );
 
 function useImportValidationFlow(file) {
   const uploadStartedRef = useRef(false);
@@ -94,9 +91,7 @@ function useImportValidationFlow(file) {
       sessionIdRef.current = response.sessionId;
       setSession(response);
       setSummary(response.summary);
-      setStructureAnalysis((currentAnalysis) =>
-        response.structureAnalysis ?? currentAnalysis,
-      );
+      setStructureAnalysis((currentAnalysis) => response.structureAnalysis ?? currentAnalysis);
       setState(statusToFlowState(response.status));
 
       if (requiresPreview(response.status)) {
@@ -150,15 +145,11 @@ function useImportValidationFlow(file) {
   }, [beginUpload]);
 
   const updateStructure = async (selection) => {
-    return runSessionRequest(() =>
-      updateKopImportStructure(sessionIdRef.current, selection),
-    );
+    return runSessionRequest(() => updateKopImportStructure(sessionIdRef.current, selection));
   };
 
   const validateData = async () => {
-    return runSessionRequest(() =>
-      validateKopImportData(sessionIdRef.current),
-    );
+    return runSessionRequest(() => validateKopImportData(sessionIdRef.current));
   };
 
   const updateRow = async (rowId, changes) => {
@@ -176,9 +167,7 @@ function useImportValidationFlow(file) {
   };
 
   const removeAllInvalidRows = async () => {
-    const invalidRows = rows.filter(
-      (row) => row.classification === "invalid" && !row.isRemoved,
-    );
+    const invalidRows = rows.filter((row) => row.classification === "invalid" && !row.isRemoved);
 
     return runSessionRequest(async () => {
       for (let index = 0; index < invalidRows.length; index += 1) {
@@ -193,13 +182,10 @@ function useImportValidationFlow(file) {
   };
 
   const resolveRow = async (rowId, resolution) => {
-    return runSessionRequest(() =>
-      resolveKopImportRow(sessionIdRef.current, rowId, resolution),
-    );
+    return runSessionRequest(() => resolveKopImportRow(sessionIdRef.current, rowId, resolution));
   };
 
-  const commit = async () =>
-    runRequest(() => commitKopImport(sessionIdRef.current));
+  const commit = async () => runRequest(() => commitKopImport(sessionIdRef.current));
 
   const cancel = async () => {
     const sessionId = sessionIdRef.current;
@@ -218,10 +204,7 @@ function useImportValidationFlow(file) {
   };
 
   const unresolvedProblems = useMemo(
-    () =>
-      rows.filter(
-        (row) => row.classification === "invalid" && !row.isRemoved,
-      ),
+    () => rows.filter((row) => row.classification === "invalid" && !row.isRemoved),
     [rows],
   );
 
@@ -229,11 +212,8 @@ function useImportValidationFlow(file) {
     () =>
       rows.filter(
         (row) =>
-          [
-            "duplicate",
-            "revision_candidate",
-            "ambiguous_candidate",
-          ].includes(row.classification) && !row.resolutionAction,
+          ["duplicate", "revision_candidate", "ambiguous_candidate"].includes(row.classification) &&
+          !row.resolutionAction,
       ),
     [rows],
   );
@@ -245,8 +225,7 @@ function useImportValidationFlow(file) {
     error,
     goBackToClassification: () => setState(IMPORT_FLOW_STATES.CLASSIFICATION),
     goToFinalPreview: () => setState(IMPORT_FLOW_STATES.FINAL_PREVIEW),
-    goToManualSelection: () =>
-      setState(IMPORT_FLOW_STATES.MANUAL_SELECTION),
+    goToManualSelection: () => setState(IMPORT_FLOW_STATES.MANUAL_SELECTION),
     isBusy,
     pendingClassifications,
     removeAllInvalidRows,

@@ -1,9 +1,12 @@
 import axios from "axios";
 
-const apiClient = axios.create({
+export const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api",
   timeout: 30_000,
   withCredentials: true,
+  headers: {
+    "ngrok-skip-browser-warning": "true",
+  },
 });
 
 export const getApiErrorMessage = (error) => {
@@ -19,5 +22,3 @@ export const getApiErrorMessage = (error) => {
 };
 
 export const unwrapApiResponse = (response) => response.data.data;
-
-export default apiClient;

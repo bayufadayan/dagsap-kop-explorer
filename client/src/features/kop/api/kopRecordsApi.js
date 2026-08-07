@@ -1,4 +1,4 @@
-import apiClient, { unwrapApiResponse } from "./apiClient";
+import { axiosInstance, unwrapApiResponse } from "@/lib/api/axiosInstance";
 
 const toNumber = (value) => {
   const parsed = Number(value);
@@ -20,10 +20,13 @@ export const mapKopRecord = (record) => ({
   period: record.periode,
 });
 
-const getKopRecordsPage = async (page = 1, limit = 100) =>
+const getKopRecordsPage = async (page = 1, limit = 100) => {
   unwrapApiResponse(
-    await apiClient.get("/kop-records", { params: { page, limit } }),
+    await axiosInstance.get("/kop-records", {
+      params: { page, limit },
+    }),
   );
+};
 
 export const getAllKopRecords = async () => {
   const firstPage = await getKopRecordsPage();

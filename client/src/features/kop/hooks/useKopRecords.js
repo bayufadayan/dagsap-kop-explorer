@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getApiErrorMessage } from "../api/apiClient";
+import { getApiErrorMessage } from "../../../lib/api/axiosInstance";
 import { getAllKopRecords } from "../api/kopRecordsApi";
 
 function useKopRecords() {
