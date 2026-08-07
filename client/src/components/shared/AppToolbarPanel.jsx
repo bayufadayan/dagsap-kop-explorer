@@ -1,5 +1,4 @@
 import { useState } from "react";
-import PropTypes from "prop-types";
 import { FileSpreadsheet, Info, Plus } from "lucide-react";
 
 function PanelLayout({ children, description, title }) {
@@ -18,12 +17,6 @@ function PanelLayout({ children, description, title }) {
   );
 }
 
-PanelLayout.propTypes = {
-  children: PropTypes.node.isRequired,
-  description: PropTypes.string.isRequired,
-  title: PropTypes.string.isRequired,
-};
-
 function PanelButton({ children, disabled = false, icon: Icon = null, onClick, variant = "primary" }) {
   return (
     <button
@@ -37,14 +30,6 @@ function PanelButton({ children, disabled = false, icon: Icon = null, onClick, v
     </button>
   );
 }
-
-PanelButton.propTypes = {
-  children: PropTypes.node.isRequired,
-  disabled: PropTypes.bool,
-  icon: PropTypes.elementType,
-  onClick: PropTypes.func,
-  variant: PropTypes.oneOf(["primary", "secondary"]),
-};
 
 function AddDataPanel({ onImportExcel }) {
   return (
@@ -62,10 +47,6 @@ function AddDataPanel({ onImportExcel }) {
     </PanelLayout>
   );
 }
-
-AddDataPanel.propTypes = {
-  onImportExcel: PropTypes.func,
-};
 
 function CalendarPanel({ filters, onApply, periodOptions }) {
   const [draft, setDraft] = useState({
@@ -134,12 +115,6 @@ function CalendarPanel({ filters, onApply, periodOptions }) {
   );
 }
 
-CalendarPanel.propTypes = {
-  filters: PropTypes.object.isRequired,
-  onApply: PropTypes.func.isRequired,
-  periodOptions: PropTypes.arrayOf(PropTypes.object).isRequired,
-};
-
 function SelectField({ label, onChange, options, value }) {
   return (
     <label className="app-toolbar-panel__field">
@@ -153,13 +128,6 @@ function SelectField({ label, onChange, options, value }) {
     </label>
   );
 }
-
-SelectField.propTypes = {
-  label: PropTypes.string.isRequired,
-  onChange: PropTypes.func.isRequired,
-  options: PropTypes.arrayOf(PropTypes.string).isRequired,
-  value: PropTypes.string.isRequired,
-};
 
 function FilterPanel({ filters, onApply, options }) {
   const [draft, setDraft] = useState({
@@ -179,12 +147,6 @@ function FilterPanel({ filters, onApply, options }) {
     </PanelLayout>
   );
 }
-
-FilterPanel.propTypes = {
-  filters: PropTypes.object.isRequired,
-  onApply: PropTypes.func.isRequired,
-  options: PropTypes.object.isRequired,
-};
 
 const layerOptions = [
   ["identity", "Identitas & periode"],
@@ -208,11 +170,6 @@ function LayerPanel({ layers, onToggle }) {
     </PanelLayout>
   );
 }
-
-LayerPanel.propTypes = {
-  layers: PropTypes.object.isRequired,
-  onToggle: PropTypes.func.isRequired,
-};
 
 const viewOptions = [
   ["table", "Tabel"],
@@ -241,11 +198,6 @@ function ViewPanel({ onChange, value }) {
   );
 }
 
-ViewPanel.propTypes = {
-  onChange: PropTypes.func.isRequired,
-  value: PropTypes.string.isRequired,
-};
-
 function AppToolbarPanel({ activeItem, controls, onImportExcel }) {
   switch (activeItem) {
     case "add":
@@ -262,11 +214,5 @@ function AppToolbarPanel({ activeItem, controls, onImportExcel }) {
       return null;
   }
 }
-
-AppToolbarPanel.propTypes = {
-  activeItem: PropTypes.string,
-  controls: PropTypes.object.isRequired,
-  onImportExcel: PropTypes.func,
-};
 
 export default AppToolbarPanel;

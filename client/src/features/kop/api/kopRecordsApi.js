@@ -21,7 +21,7 @@ export const mapKopRecord = (record) => ({
 });
 
 const getKopRecordsPage = async (page = 1, limit = 100) => {
-  unwrapApiResponse(
+  return unwrapApiResponse(
     await axiosInstance.get("/kop-records", {
       params: { page, limit },
     }),

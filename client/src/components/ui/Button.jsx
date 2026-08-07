@@ -1,5 +1,3 @@
-import PropTypes from "prop-types";
-
 import "./Button.css";
 
 function Button({ children, icon: Icon, ...props }) {
@@ -10,14 +8,5 @@ function Button({ children, icon: Icon, ...props }) {
     </button>
   );
 }
-
-Button.propTypes = {
-  children: PropTypes.node.isRequired,
-  className: PropTypes.string,
-  disabled: PropTypes.bool,
-  icon: PropTypes.elementType,
-  onClick: PropTypes.func,
-  type: PropTypes.oneOf(["button", "submit", "reset"]),
-};
 
 export default Button;

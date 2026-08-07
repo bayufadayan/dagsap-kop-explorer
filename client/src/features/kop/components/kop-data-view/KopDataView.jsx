@@ -1,5 +1,4 @@
 import { lazy, Suspense, useMemo } from "react";
-import PropTypes from "prop-types";
 import { AgGridProvider, AgGridReact } from "ag-grid-react";
 import {
   ChevronDown,
@@ -289,32 +288,5 @@ function KopDataView({
     </section>
   );
 }
-
-KopDataView.propTypes = {
-  activeFilters: PropTypes.arrayOf(
-    PropTypes.shape({ id: PropTypes.string.isRequired, label: PropTypes.string.isRequired }),
-  ).isRequired,
-  data: PropTypes.arrayOf(
-    PropTypes.shape({
-      id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
-      date: PropTypes.string.isRequired,
-      pic: PropTypes.string.isRequired,
-      department: PropTypes.string.isRequired,
-      accountNumber: PropTypes.string.isRequired,
-      accountName: PropTypes.string.isRequired,
-      description: PropTypes.string.isRequired,
-      referenceNumber: PropTypes.string.isRequired,
-      debit: PropTypes.number.isRequired,
-      credit: PropTypes.number.isRequired,
-      balance: PropTypes.number.isRequired,
-      period: PropTypes.string.isRequired,
-    }),
-  ).isRequired,
-  layers: PropTypes.object.isRequired,
-  onClearFilter: PropTypes.func.isRequired,
-  onClearFilters: PropTypes.func.isRequired,
-  onRefresh: PropTypes.func.isRequired,
-  viewMode: PropTypes.oneOf(["table", "chart", "pivot"]).isRequired,
-};
 
 export default KopDataView;

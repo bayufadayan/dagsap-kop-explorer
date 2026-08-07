@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import PropTypes from "prop-types";
 import {
   BarElement,
   CategoryScale,
@@ -94,9 +93,5 @@ function KopChartView({ data }) {
     </div>
   );
 }
-
-KopChartView.propTypes = {
-  data: PropTypes.arrayOf(PropTypes.object).isRequired,
-};
 
 export default KopChartView;

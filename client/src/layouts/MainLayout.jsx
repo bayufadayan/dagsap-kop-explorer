@@ -1,4 +1,3 @@
-import PropTypes from "prop-types";
 import { UserRound } from "lucide-react";
 
 import "./MainLayout.css";
@@ -29,11 +28,5 @@ function MainLayout({ children, headerTitle = null, toolbar = null }) {
     </div>
   );
 }
-
-MainLayout.propTypes = {
-  children: PropTypes.node.isRequired,
-  headerTitle: PropTypes.string,
-  toolbar: PropTypes.node,
-};
 
 export default MainLayout;

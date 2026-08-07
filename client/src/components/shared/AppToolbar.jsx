@@ -1,5 +1,4 @@
 import { useState } from "react";
-import PropTypes from "prop-types";
 import {
   CalendarDays,
   Layers3,
@@ -62,13 +61,6 @@ function ToolbarButton({ icon: Icon, isActive, label, onClick }) {
     </button>
   );
 }
-
-ToolbarButton.propTypes = {
-  icon: PropTypes.elementType.isRequired,
-  isActive: PropTypes.bool.isRequired,
-  label: PropTypes.string.isRequired,
-  onClick: PropTypes.func.isRequired,
-};
 
 function AppToolbar({
   activeItem = null,
@@ -147,13 +139,5 @@ function AppToolbar({
     </div>
   );
 }
-
-AppToolbar.propTypes = {
-  activeItem: PropTypes.string,
-  controls: PropTypes.object.isRequired,
-  onImportExcel: PropTypes.func,
-  onItemClick: PropTypes.func.isRequired,
-  periodRange: PropTypes.string,
-};
 
 export default AppToolbar;

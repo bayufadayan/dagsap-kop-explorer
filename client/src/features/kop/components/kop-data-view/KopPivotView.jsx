@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import PropTypes from "prop-types";
 
 const currencyFormatter = new Intl.NumberFormat("id-ID", {
   currency: "IDR",
@@ -72,9 +71,5 @@ function KopPivotView({ data }) {
     </div>
   );
 }
-
-KopPivotView.propTypes = {
-  data: PropTypes.arrayOf(PropTypes.object).isRequired,
-};
 
 export default KopPivotView;

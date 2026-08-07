@@ -10,6 +10,10 @@ export const axiosInstance = axios.create({
 });
 
 export const getApiErrorMessage = (error) => {
+  if (!axios.isAxiosError(error)) {
+    return error.message || "Terjadi kesalahan pada aplikasi.";
+  }
+
   if (error.code === "ECONNABORTED") {
     return "Server membutuhkan waktu terlalu lama untuk merespons.";
   }

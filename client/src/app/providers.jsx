@@ -7,11 +7,6 @@ import ServerErrorPage from "./pages/ServerErrorPage";
 
 const modules = [AllCommunityModule];
 
-/**
- * @param {{
- *   children: import("react").ReactNode
- * }} props
- */
 export default function AppProviders({ children }) {
   return (
     <BrowserRouter>

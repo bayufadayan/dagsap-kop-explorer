@@ -1,5 +1,4 @@
 import { useState } from "react";
-import PropTypes from "prop-types";
 import {
   AlertCircle,
   ArrowRight,
@@ -85,14 +84,6 @@ function ModalButton({
   );
 }
 
-ModalButton.propTypes = {
-  children: PropTypes.node.isRequired,
-  disabled: PropTypes.bool,
-  icon: PropTypes.elementType,
-  onClick: PropTypes.func.isRequired,
-  variant: PropTypes.oneOf(["primary", "secondary", "danger", "text"]),
-};
-
 function ValidationProgress({ currentStep, hasError = false }) {
   const steps = ["Validasi File", "Format Tabel", "Validasi Data"];
 
@@ -126,11 +117,6 @@ function ValidationProgress({ currentStep, hasError = false }) {
     </ol>
   );
 }
-
-ValidationProgress.propTypes = {
-  currentStep: PropTypes.number.isRequired,
-  hasError: PropTypes.bool,
-};
 
 function ModalShell({ children, error, isBusy, onClose, onRetry, wide }) {
   return (
@@ -169,15 +155,6 @@ function ModalShell({ children, error, isBusy, onClose, onRetry, wide }) {
     </div>
   );
 }
-
-ModalShell.propTypes = {
-  children: PropTypes.node.isRequired,
-  error: PropTypes.string,
-  isBusy: PropTypes.bool.isRequired,
-  onClose: PropTypes.func.isRequired,
-  onRetry: PropTypes.func,
-  wide: PropTypes.bool.isRequired,
-};
 
 function FileBadge() {
   return (
@@ -237,12 +214,6 @@ function MetadataStrip({ fileName, rows, session }) {
   );
 }
 
-MetadataStrip.propTypes = {
-  fileName: PropTypes.string.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-  session: PropTypes.object,
-};
-
 function PreviewTable({ rows }) {
   const visibleRows = rows.slice(0, 8);
 
@@ -283,10 +254,6 @@ function PreviewTable({ rows }) {
   );
 }
 
-PreviewTable.propTypes = {
-  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-};
-
 function PreviewContent({ fileName, isBusy, onChangeFile, onContinue, rows, session }) {
   return (
     <div className="import-modal__body">
@@ -316,15 +283,6 @@ function PreviewContent({ fileName, isBusy, onChangeFile, onContinue, rows, sess
     </div>
   );
 }
-
-PreviewContent.propTypes = {
-  fileName: PropTypes.string.isRequired,
-  isBusy: PropTypes.bool.isRequired,
-  onChangeFile: PropTypes.func.isRequired,
-  onContinue: PropTypes.func.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-  session: PropTypes.object,
-};
 
 function TableErrorContent({
   fileName,
@@ -383,15 +341,6 @@ function TableErrorContent({
     </div>
   );
 }
-
-TableErrorContent.propTypes = {
-  fileName: PropTypes.string.isRequired,
-  isBusy: PropTypes.bool.isRequired,
-  onCancel: PropTypes.func.isRequired,
-  onChangeFile: PropTypes.func.isRequired,
-  onManualSelection: PropTypes.func.isRequired,
-  session: PropTypes.object,
-};
 
 function ManualSelectionContent({
   fileName,
@@ -610,15 +559,6 @@ function ManualSelectionContent({
   );
 }
 
-ManualSelectionContent.propTypes = {
-  fileName: PropTypes.string.isRequired,
-  isBusy: PropTypes.bool.isRequired,
-  onCancel: PropTypes.func.isRequired,
-  onChangeFile: PropTypes.func.isRequired,
-  onUseStructure: PropTypes.func.isRequired,
-  session: PropTypes.object,
-};
-
 function InvalidRow({ isBusy, onRemove, onSave, row }) {
   const rowData = row.rawData || {};
   const errors = row.validationErrors || [];
@@ -673,13 +613,6 @@ function InvalidRow({ isBusy, onRemove, onSave, row }) {
     </tr>
   );
 }
-
-InvalidRow.propTypes = {
-  isBusy: PropTypes.bool.isRequired,
-  onRemove: PropTypes.func.isRequired,
-  onSave: PropTypes.func.isRequired,
-  row: PropTypes.object.isRequired,
-};
 
 function InvalidDataContent({
   isBusy,
@@ -763,16 +696,6 @@ function InvalidDataContent({
   );
 }
 
-InvalidDataContent.propTypes = {
-  isBusy: PropTypes.bool.isRequired,
-  onCancel: PropTypes.func.isRequired,
-  onChangeFile: PropTypes.func.isRequired,
-  onRemove: PropTypes.func.isRequired,
-  onRemoveAll: PropTypes.func.isRequired,
-  onSave: PropTypes.func.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-};
-
 const getResolution = (row) => {
   if (row.classification === "duplicate") return { action: "ignore" };
   if (row.classification === "revision_candidate") {
@@ -851,12 +774,6 @@ function ResolutionControl({ isBusy, onResolve, row }) {
     </div>
   );
 }
-
-ResolutionControl.propTypes = {
-  isBusy: PropTypes.bool.isRequired,
-  onResolve: PropTypes.func.isRequired,
-  row: PropTypes.object.isRequired,
-};
 
 function ClassificationContent({
   isBusy,
@@ -946,16 +863,6 @@ function ClassificationContent({
   );
 }
 
-ClassificationContent.propTypes = {
-  isBusy: PropTypes.bool.isRequired,
-  onCancel: PropTypes.func.isRequired,
-  onChangeFile: PropTypes.func.isRequired,
-  onFinal: PropTypes.func.isRequired,
-  onResolve: PropTypes.func.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-  summary: PropTypes.object,
-};
-
 function FinalPreviewContent({
   fileName,
   isBusy,
@@ -1017,17 +924,6 @@ function FinalPreviewContent({
     </div>
   );
 }
-
-FinalPreviewContent.propTypes = {
-  fileName: PropTypes.string.isRequired,
-  isBusy: PropTypes.bool.isRequired,
-  onBack: PropTypes.func.isRequired,
-  onChangeFile: PropTypes.func.isRequired,
-  onImport: PropTypes.func.isRequired,
-  rows: PropTypes.arrayOf(PropTypes.object).isRequired,
-  session: PropTypes.object,
-  summary: PropTypes.object,
-};
 
 function ImportValidationModal({ file, onChooseFile, onClose, onComplete }) {
   const flow = useImportValidationFlow(file);
@@ -1098,12 +994,5 @@ function ImportValidationModal({ file, onChooseFile, onClose, onComplete }) {
     </ModalShell>
   );
 }
-
-ImportValidationModal.propTypes = {
-  file: PropTypes.instanceOf(File).isRequired,
-  onChooseFile: PropTypes.func.isRequired,
-  onClose: PropTypes.func.isRequired,
-  onComplete: PropTypes.func.isRequired,
-};
 
 export default ImportValidationModal;

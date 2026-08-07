@@ -14,11 +14,13 @@ export const uploadKopFile = async (file) => {
 };
 
 export const updateKopImportStructure = async (sessionId, selection) => {
-  unwrapApiResponse(await axiosInstance.patch(importPath(sessionId, "/structure"), selection));
+  return unwrapApiResponse(
+    await axiosInstance.patch(importPath(sessionId, "/structure"), selection),
+  );
 };
 
 export const getKopImportPreviewPage = async (sessionId, page = 1, limit = 100) => {
-  unwrapApiResponse(
+  return unwrapApiResponse(
     await axiosInstance.get(importPath(sessionId, "/preview"), {
       params: { page, limit },
     }),
@@ -38,31 +40,41 @@ export const getAllKopImportRows = async (sessionId) => {
 };
 
 export const validateKopImportData = async (sessionId) => {
-  unwrapApiResponse(await axiosInstance.post(importPath(sessionId, "/validate-data")));
+  return unwrapApiResponse(
+    await axiosInstance.post(importPath(sessionId, "/validate-data")),
+  );
 };
 
 export const updateKopImportRow = async (sessionId, rowId, changes) => {
-  unwrapApiResponse(await axiosInstance.patch(importPath(sessionId, `/rows/${rowId}`), changes));
+  return unwrapApiResponse(
+    await axiosInstance.patch(importPath(sessionId, `/rows/${rowId}`), changes),
+  );
 };
 
 export const removeKopImportRow = async (sessionId, rowId) => {
-  unwrapApiResponse(await axiosInstance.delete(importPath(sessionId, `/rows/${rowId}`)));
+  return unwrapApiResponse(
+    await axiosInstance.delete(importPath(sessionId, `/rows/${rowId}`)),
+  );
 };
 
 export const revalidateKopImport = async (sessionId) => {
-  unwrapApiResponse(await axiosInstance.post(importPath(sessionId, "/revalidate")));
+  return unwrapApiResponse(
+    await axiosInstance.post(importPath(sessionId, "/revalidate")),
+  );
 };
 
 export const resolveKopImportRow = async (sessionId, rowId, resolution) => {
-  unwrapApiResponse(
+  return unwrapApiResponse(
     await axiosInstance.patch(importPath(sessionId, `/rows/${rowId}/resolution`), resolution),
   );
 };
 
 export const commitKopImport = async (sessionId) => {
-  unwrapApiResponse(await axiosInstance.post(importPath(sessionId, "/commit")));
+  return unwrapApiResponse(
+    await axiosInstance.post(importPath(sessionId, "/commit")),
+  );
 };
 
 export const cancelKopImport = async (sessionId) => {
-  unwrapApiResponse(await axiosInstance.delete(importPath(sessionId)));
+  return unwrapApiResponse(await axiosInstance.delete(importPath(sessionId)));
 };
