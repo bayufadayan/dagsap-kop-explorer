@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { FileSpreadsheet, RefreshCw } from "lucide-react";
 
-import MainLayout from "../../../layouts/MainLayout";
-import Button from "../../../components/ui/Button";
+import MainLayout from "@/layouts/MainLayout";
+import Button from "@/components/ui/Button";
 import AppToolbar from "@/components/shared/AppToolbar";
+
 import ImportValidationModal from "../components/import-validation/ImportValidationModal";
-import KopDataView from "../components/KopDataView";
-import {
-  ALLOWED_EXTENSIONS,
-  MAX_FILE_SIZE_MB,
-} from "../constants/fileValidation";
+import KopDataView from "../components/kop-data-view/KopDataView";
+import { ALLOWED_EXTENSIONS, MAX_FILE_SIZE_MB } from "../constants/fileValidation";
 import useFileImport from "../hooks/useFileImport";
 import useKopExplorerControls from "../hooks/useKopExplorerControls";
 import useKopRecords from "../hooks/useKopRecords";
+
 import "./KopExplorerPage.css";
 
 function KopExplorerPage() {
@@ -31,10 +30,9 @@ function KopExplorerPage() {
     setImportFile(selectedFile);
   };
 
-  const { fileInputRef, handleFileChange, openFilePicker, resetFile } =
-    useFileImport({
-      onFileSelected: handleFileSelected,
-    });
+  const { fileInputRef, handleFileChange, openFilePicker, resetFile } = useFileImport({
+    onFileSelected: handleFileSelected,
+  });
 
   const handleChangeFile = () => {
     setImportFile(null);

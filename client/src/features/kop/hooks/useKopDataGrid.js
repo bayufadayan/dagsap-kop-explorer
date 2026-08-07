@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
-import { DEFAULT_KOP_PAGE_SIZE } from "../components/kopDataGridConfig";
+import { DEFAULT_KOP_PAGE_SIZE } from "../components/kop-data-view/kopDataGridConfig";
 
 const INITIAL_PAGINATION = {
   currentPage: 1,
@@ -13,51 +13,45 @@ function useKopDataGrid() {
   const [pageSize, setPageSize] = useState(DEFAULT_KOP_PAGE_SIZE);
   const [pagination, setPagination] = useState(INITIAL_PAGINATION);
 
-  const syncPagination = useCallback((api) => {
+  function syncPagination(api) {
     setPagination({
       currentPage: api.paginationGetCurrentPage() + 1,
       totalPages: Math.max(api.paginationGetTotalPages(), 1),
     });
-  }, []);
+  }
 
-  const handleGridReady = useCallback(
-    ({ api }) => {
-      gridApiRef.current = api;
-      syncPagination(api);
-    },
-    [syncPagination],
-  );
+  function handleGridReady(event) {
+    gridApiRef.current = event.api;
+    syncPagination(event.api);
+  }
 
-  const handlePaginationChanged = useCallback(
-    ({ api }) => {
-      syncPagination(api);
-    },
-    [syncPagination],
-  );
+  function handlePaginationChanged(event) {
+    syncPagination(event.api);
+  }
 
-  const handleSearchChange = useCallback((event) => {
+  function handleSearchChange(event) {
     setSearchText(event.target.value);
-  }, []);
+  }
 
-  const handlePageSizeChange = useCallback((event) => {
+  function handlePageSizeChange(event) {
     setPageSize(Number(event.target.value));
-  }, []);
+  }
 
-  const goToPreviousPage = useCallback(() => {
+  function goToPreviousPage() {
     gridApiRef.current?.paginationGoToPreviousPage();
-  }, []);
+  }
 
-  const goToNextPage = useCallback(() => {
+  function goToNextPage() {
     gridApiRef.current?.paginationGoToNextPage();
-  }, []);
+  }
 
-  const refreshGrid = useCallback(() => {
+  function refreshGrid() {
     gridApiRef.current?.refreshCells({ force: true });
-  }, []);
+  }
 
-  const autoSizeColumns = useCallback(() => {
+  function autoSizeColumns() {
     gridApiRef.current?.autoSizeAllColumns();
-  }, []);
+  }
 
   return {
     autoSizeColumns,

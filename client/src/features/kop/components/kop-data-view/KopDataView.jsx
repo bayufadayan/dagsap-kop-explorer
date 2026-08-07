@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 
-import useKopDataGrid from "../hooks/useKopDataGrid";
+import useKopDataGrid from "../../hooks/useKopDataGrid";
 import KopPivotView from "./KopPivotView";
 import "./KopDataView.css";
 import {
@@ -49,6 +49,36 @@ const viewLabels = {
   table: "Tabel",
 };
 
+function getVisibleColumnDefinitions(layers) {
+  const visibleFields = [];
+
+  Object.keys(layers).forEach((layerName) => {
+    if (layers[layerName]) {
+      const fields = layerFields[layerName] || [];
+      visibleFields.push(...fields);
+    }
+  });
+
+  return kopColumnDefinitions.filter((column) => {
+    return visibleFields.includes(column.field);
+  });
+}
+
+function filterKopData(data, searchText) {
+  const searchKeyword = searchText.trim().toLocaleLowerCase("id");
+
+  if (searchKeyword === "") {
+    return data;
+  }
+
+  return data.filter((record) => {
+    return searchableFields.some((field) => {
+      const value = record[field] || "";
+      return String(value).toLocaleLowerCase("id").includes(searchKeyword);
+    });
+  });
+}
+
 function KopDataView({
   activeFilters,
   data,
@@ -75,28 +105,12 @@ function KopDataView({
     totalPages,
   } = useKopDataGrid();
 
-  const visibleColumnFields = useMemo(
-    () =>
-      new Set(
-        Object.entries(layers)
-          .filter(([, isVisible]) => isVisible)
-          .flatMap(([layer]) => layerFields[layer]),
-      ),
-    [layers],
-  );
-  const columnDefinitions = useMemo(
-    () =>
-      kopColumnDefinitions.filter(({ field }) => visibleColumnFields.has(field)),
-    [visibleColumnFields],
-  );
-  const visibleData = useMemo(() => {
-    const query = searchText.trim().toLocaleLowerCase("id");
-    if (!query) return data;
-    return data.filter((record) =>
-      searchableFields.some((field) =>
-        String(record[field] ?? "").toLocaleLowerCase("id").includes(query),
-      ),
-    );
+  const columnDefinitions = useMemo(() => {
+    return getVisibleColumnDefinitions(layers);
+  }, [layers]);
+
+  const filteredData = useMemo(() => {
+    return filterKopData(data, searchText);
   }, [data, searchText]);
 
   const handleRefresh = async () => {
@@ -107,12 +121,20 @@ function KopDataView({
   const renderView = () => {
     if (viewMode === "chart") {
       return (
-        <Suspense fallback={<div className="kop-data-empty-view">Menyiapkan grafik...</div>}>
-          <KopChartView data={visibleData} />
+        <Suspense
+          fallback={
+            <div className="kop-data-empty-view">Menyiapkan grafik...</div>
+          }
+        >
+          <KopChartView data={filteredData} />
         </Suspense>
       );
     }
-    if (viewMode === "pivot") return <KopPivotView data={visibleData} />;
+
+    if (viewMode === "pivot") {
+      return <KopPivotView data={filteredData} />;
+    }
+
     if (columnDefinitions.length === 0) {
       return (
         <div className="kop-data-empty-view">
@@ -134,7 +156,7 @@ function KopDataView({
             pagination
             paginationPageSize={pageSize}
             paginationPageSizeSelector={false}
-            rowData={visibleData}
+            rowData={filteredData}
             suppressPaginationPanel
             suppressScrollOnNewData
             theme={kopGridTheme}
@@ -179,7 +201,7 @@ function KopDataView({
         <header className="kop-data-card__toolbar">
           <div className="kop-data-card__heading">
             <h1 id="kop-data-title">Data KOP</h1>
-            <span>{visibleData.length} record</span>
+            <span>{filteredData.length} record</span>
             <span className="kop-data-card__view-badge">{viewLabels[viewMode]}</span>
           </div>
 
@@ -201,7 +223,7 @@ function KopDataView({
                 type="button"
                 aria-label="Muat ulang data"
                 title="Muat ulang data"
-                onClick={() => void handleRefresh()}
+                onClick={handleRefresh}
               >
                 <RefreshCw aria-hidden="true" size={16} strokeWidth={1.8} />
               </button>

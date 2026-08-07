@@ -69,7 +69,11 @@ const formatRupiah = new Intl.NumberFormat("id-ID", {
 });
 
 function formatAmount({ value }) {
-  return value === 0 ? "—" : formatRupiah.format(value);
+  if (value === 0) {
+    return "-";
+  }
+
+  return formatRupiah.format(value);
 }
 
 function formatBalance({ value }) {
