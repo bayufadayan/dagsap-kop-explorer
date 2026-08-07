@@ -3,7 +3,7 @@ import { FileSpreadsheet, RefreshCw } from "lucide-react";
 
 import MainLayout from "../../../layouts/MainLayout";
 import Button from "../../../components/ui/Button";
-import AppToolbar from "../components/AppToolbar";
+import AppToolbar from "@/components/shared/AppToolbar";
 import ImportValidationModal from "../components/import-validation/ImportValidationModal";
 import KopDataView from "../components/KopDataView";
 import {
