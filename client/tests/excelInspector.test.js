@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chooseSheet, detectHeader, getMapping, inspectRows, parseAmount, parseDate, textValue } from "../src/features/imports/helper/excelInspector.js";
+
+function worksheet(name, values) {
+  const rows = values.map((items) => ({ cellCount: items.length, getCell(index) { return { value: items[index - 1] ?? null }; } }));
+  return { name, rowCount: rows.length, getRow(line) { return rows[line - 1] || { cellCount: 0, getCell() { return { value: null }; } }; } };
+}
+
+const headings = ["Tanggal", "PIC", "Departement", "No Akun", "Nama Akun", "Keterangan", "Reference No.", "Debet", "Kredit", "Saldo", "Periode"];
+const sheet = worksheet("KOP", [
+  ["KOP PERIODE APRIL 2026"], [], [], headings,
+  ["31-Mar-26", "", "", "0", "Saldo Awal", "Saldo Awal", "", 24335000, 0, 24335000, "I"],
+  ["10-Apr-26", "Ririn", "Sales", "6100-5001", "ATK", "Beli amplop", "GW-01", 0, 46000, 24289000, "I"],
+  ["22-Apr-26", "Ririn", "Marketing", "6100-5001", "ATK", "Beli map", "GW-02", "", "33.000", "24.256.000", "II"],
+  ["", "", "", "", "", "TOTAL", "", "0", "79.000", "24.256.000", ""]
+]);
+
+test("tanggal Excel dan Indonesia dibaca tanpa menebak periode", () => {
+  assert.equal(parseDate("31-Mar-26"), "2026-03-31");
+  assert.equal(parseDate("22-Apr-26"), "2026-04-22");
+  assert.equal(parseDate("10-04-2026"), "2026-04-10");
+  assert.equal(parseDate("31-02-2026"), null);
+  assert.equal(parseDate(46122), "2026-04-10");
+});
+
+test("format rupiah, tanpa floating point, maksimal dua desimal", () => {
+  assert.equal(parseAmount("Rp 24.335.000"), "24335000.00");
+  assert.equal(parseAmount("24.335.000,25"), "24335000.25");
+  assert.equal(parseAmount("24,335,000.25"), "24335000.25");
+  assert.equal(parseAmount("100.001"), "100001.00");
+  assert.equal(parseAmount("123,456"), "123456.00");
+  assert.equal(parseAmount("9007199254740991.99"), "9007199254740991.99");
+  assert.equal(parseAmount("1.234,567"), null);
+  assert.equal(parseAmount("ABC"), null);
+  assert.equal(parseAmount({ formula: "SUM(A1:A2)" }), null);
+});
+
+test("formula cached result dan formula kosong tidak disulap jadi 0", () => {
+  assert.equal(textValue({ formula: "A1+A2", result: 1100 }), "1100");
+  assert.equal(textValue({ formula: "A1+A2" }), "");
+});
+
+test("mendeteksi sheet/header/mapping otomatis, tidak menyimpan footer sebagai transaksi", () => {
+  const workbook = { worksheets: [worksheet("Catatan", [["lain"]]), sheet] };
+  const detected = chooseSheet(workbook);
+  assert.equal(detected.sheetName, "KOP");
+  assert.equal(detected.headerRow, 4);
+  assert.equal(detected.mapping.reported_balance, "J");
+  assert.equal(detected.mapping.credit, "I");
+  const preview = inspectRows(sheet, 4, detected.mapping, 2026, 4);
+  assert.equal(preview.rows.length, 3);
+  assert.equal(preview.counts.opening, 1);
+  assert.equal(preview.counts.transactions, 2);
+  assert.equal(preview.counts.invalid, 0);
+  assert.equal(preview.rows[2].credit, "33000.00");
+  assert.equal(preview.rows[2].period, "II");
+  assert.equal(preview.ready, true);
+});
+
+test("baris tidak valid dan mapping ganda ditolak", () => {
+  const broken = worksheet("KOP", [headings, ["31-Feb-26", "A", "Sales", "111", "Akun", "Beli", "R", 0, 123, 0, "I"]]);
+  const mapping = getMapping(broken, 1);
+  const result = inspectRows(broken, 1, mapping, 2026, 4);
+  assert.equal(result.counts.invalid, 1);
+  assert.equal(result.ready, false);
+  const copied = inspectRows(broken, 1, { ...mapping, credit: "H" }, 2026, 4);
+  assert.equal(copied.ready, false);
+  assert.match(copied.warnings[0], /dua field/i);
+});
