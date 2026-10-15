@@ -1,0 +1,38 @@
+import { Router } from "express";
+import { authenticate, authorize } from "../../middlewares/authenticate.js";
+import { success } from "../../shared/http.js";
+import { explorerFiltersSchema, optionsQuerySchema, reportIdSchema, reportQuerySchema, transactionsQuerySchema } from "./explorer.validation.js";
+import { getOptions, getReport, getReports, getSummary, getTransaction, getTransactions } from "./explorer.service.js";
+
+export const explorerRoutes = Router();
+explorerRoutes.use(authenticate, authorize("explorer.view"));
+
+explorerRoutes.get("/reports", async (req, res) => {
+  const data = await getReports(req.actor, reportQuerySchema.parse(req.query));
+  return success(res, data);
+});
+
+explorerRoutes.get("/reports/:id", async (req, res) => {
+  const data = await getReport(req.actor, reportIdSchema.parse(req.params.id));
+  return success(res, data);
+});
+
+explorerRoutes.get("/transactions", async (req, res) => {
+  const result = await getTransactions(req.actor, transactionsQuerySchema.parse(req.query));
+  return res.json({ success: true, message: "Berhasil", data: result.data, meta: { request_id: res.locals.requestId, ...result.pagination } });
+});
+
+explorerRoutes.get("/transactions/:id", async (req, res) => {
+  const data = await getTransaction(req.actor, reportIdSchema.parse(req.params.id));
+  return success(res, data);
+});
+
+explorerRoutes.get("/explorer/summary", async (req, res) => {
+  const data = await getSummary(req.actor, explorerFiltersSchema.parse(req.query));
+  return success(res, data);
+});
+
+explorerRoutes.get("/explorer/options", async (req, res) => {
+  const data = await getOptions(req.actor, optionsQuerySchema.parse(req.query));
+  return success(res, data);
+});

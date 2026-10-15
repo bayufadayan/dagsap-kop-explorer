@@ -7,7 +7,9 @@ import { AppError } from "../../shared/AppError.js";
 import { success } from "../../shared/http.js";
 
 export const permissionRoutes = Router();
-permissionRoutes.use(authenticate, requireLoginAccount, authorize("users.permissions.manage"));
+// Keep the management guard scoped to its own URLs. Other /api/v1 routes
+// (including share-link Explorer reads) must not be intercepted here.
+permissionRoutes.use(["/permissions", "/users"], authenticate, requireLoginAccount, authorize("users.permissions.manage"));
 permissionRoutes.get("/permissions", async (req, res) => {
   const rows = await db.permissions.findAll({ order: [["code", "ASC"]], attributes: ["id", "code", "name", "description", "can_assign_to_share"] });
   return success(res, rows);

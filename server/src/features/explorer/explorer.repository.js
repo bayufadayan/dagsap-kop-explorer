@@ -1,0 +1,62 @@
+import { Op, col, fn } from "sequelize";
+import { db } from "../../config/database.js";
+
+const detailIncludes = [
+  { model: db.reports, as: "report", attributes: ["id", "year", "month"], required: false },
+  { model: db.accounts, as: "account", attributes: ["id", "code", "name"], required: false },
+  { model: db.departments, as: "department", attributes: ["id", "name"], required: false },
+  { model: db.import_batches, as: "origin_import_batch", attributes: ["id", "color", "filename", "committed_at"], required: false }
+];
+
+export function findReports(where = {}) {
+  return db.reports.findAll({ where, attributes: ["id", "year", "month"], order: [["year", "DESC"], ["month", "DESC"]] });
+}
+
+export function findReport(where) {
+  return db.reports.findOne({ where, attributes: ["id", "year", "month", "created_at", "updated_at"] });
+}
+
+export function findTransactions(where, page, limit, sortBy, sortOrder) {
+  return db.transactions.findAndCountAll({
+    where,
+    include: detailIncludes,
+    attributes: { exclude: ["initial_fingerprint", "current_fingerprint", "revision_fingerprint", "fingerprint_scheme"] },
+    order: [[sortBy, sortOrder.toUpperCase()], ["id", "ASC"]],
+    offset: (page - 1) * limit,
+    limit,
+    distinct: true
+  });
+}
+
+export function findTransaction(where) {
+  return db.transactions.findOne({
+    where,
+    include: detailIncludes,
+    attributes: { exclude: ["initial_fingerprint", "current_fingerprint", "revision_fingerprint", "fingerprint_scheme"] }
+  });
+}
+
+export function summarize(where) {
+  return db.transactions.findOne({
+    where: { ...where, record_type: "transaction" },
+    attributes: [
+      [fn("COUNT", col("id")), "transaction_count"],
+      [fn("COALESCE", fn("SUM", col("debit")), "0.00"), "total_debit"],
+      [fn("COALESCE", fn("SUM", col("credit")), "0.00"), "total_credit"]
+    ],
+    raw: true
+  });
+}
+
+export async function findFilterOptions(where) {
+  const [periodRows, departmentRows, accountRows] = await Promise.all([
+    db.transactions.findAll({ where: { ...where, record_type: "transaction" }, attributes: ["period"], group: ["period"], order: [["period", "ASC"]], raw: true }),
+    db.transactions.findAll({ where: { ...where, department_id: { [Op.ne]: null } }, attributes: ["department_id"], group: ["department_id"], raw: true }),
+    db.transactions.findAll({ where: { ...where, account_id: { [Op.ne]: null } }, attributes: ["account_id"], group: ["account_id"], raw: true })
+  ]);
+  const departments = departmentRows.length
+    ? await db.departments.findAll({ where: { id: { [Op.in]: departmentRows.map((row) => row.department_id) } }, attributes: ["id", "name"], order: [["name", "ASC"]], raw: true }) : [];
+  const accounts = accountRows.length
+    ? await db.accounts.findAll({ where: { id: { [Op.in]: accountRows.map((row) => row.account_id) } }, attributes: ["id", "code", "name"], order: [["code", "ASC"]], raw: true }) : [];
+  return { periods: periodRows.map((row) => row.period), departments, accounts };
+}

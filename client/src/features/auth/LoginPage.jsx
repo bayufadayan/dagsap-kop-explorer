@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
-import api from "../../api/client";
+import api, { prepareCsrf } from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import "./LoginPage.css";
 
@@ -16,6 +16,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
+      await prepareCsrf();
       await api.post("/auth/login", { username, password });
       const response = await api.get("/auth/me");
       setUser(response.data.data);

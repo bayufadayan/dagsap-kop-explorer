@@ -1,22 +1,77 @@
 import { useState } from "react";
-import { Database, FileSpreadsheet, Filter, LayoutGrid, LockKeyhole, LogOut, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
+import { getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
+import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
+import ExplorerFilters from "../explorer/components/ExplorerFilters";
+import ExplorerSummary from "../explorer/components/ExplorerSummary";
+import ExplorerTable from "../explorer/components/ExplorerTable";
+import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import "./ExplorerHome.css";
 
 export default function ExplorerHome() {
   const user = useAuthStore((state) => state.user);
   const clear = useAuthStore((state) => state.clear);
+  const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [filters, setFilters] = useState({ year: "", month: "", period: "", department_id: "", account_id: "", date_from: "", date_to: "", record_type: "", q: "" });
+  const [draftSearch, setDraftSearch] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState("transaction_date");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [detailId, setDetailId] = useState(null);
+  const canView = Boolean(user?.permissions?.includes("explorer.view"));
+  const filterParams = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ""));
+  const optionsParams = { ...(filters.year && { year: filters.year }), ...(filters.month && { month: filters.month }) };
+  const reportsQuery = useQuery({ queryKey: ["reports"], queryFn: () => getReports(), enabled: canView });
+  const optionsQuery = useQuery({ queryKey: ["explorer-options", optionsParams], queryFn: () => getExplorerOptions(optionsParams), enabled: canView });
+  const summaryQuery = useQuery({ queryKey: ["explorer-summary", filterParams], queryFn: () => getExplorerSummary(filterParams), enabled: canView });
+  const transactionsQuery = useQuery({ queryKey: ["transactions", filterParams, page, sortBy, sortOrder], queryFn: () => getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }), enabled: canView });
 
   async function handleLogout() {
     setLoggingOut(true);
     try {
       await api.post("/auth/logout");
+      queryClient.clear();
       clear();
     } catch {
       setLoggingOut(false);
     }
+  }
+
+  function changeFilter(name, value) {
+    setFilters((previous) => {
+      const next = { ...previous, [name]: value };
+      if (name === "year" || name === "month") {
+        next.period = "";
+        next.department_id = "";
+        next.account_id = "";
+      }
+      if (name === "year") next.month = "";
+      if (name === "date_from" && next.date_to && value > next.date_to) next.date_to = "";
+      return next;
+    });
+    setPage(1);
+  }
+
+  function handleSearch(event) {
+    event.preventDefault();
+    changeFilter("q", draftSearch.trim());
+  }
+
+  function resetFilters() {
+    setFilters({ year: "", month: "", period: "", department_id: "", account_id: "", date_from: "", date_to: "", record_type: "", q: "" });
+    setDraftSearch("");
+    setPage(1);
+  }
+
+  function handleSort(field) {
+    if (sortBy === field) setSortOrder((current) => current === "asc" ? "desc" : "asc");
+    else { setSortBy(field); setSortOrder("asc"); }
+    setPage(1);
   }
 
   return (
@@ -25,7 +80,7 @@ export default function ExplorerHome() {
         <div className="d-flex align-items-center gap-3">
           <div className="kop-logo">K</div>
           <div className="kop-name">KOP <span>Explorer</span></div>
-          <span className="kop-foundation-chip d-none d-sm-inline-flex">Foundation v1.1</span>
+          <span className="kop-foundation-chip d-none d-sm-inline-flex">Data Explorer</span>
         </div>
         <div className="d-flex align-items-center gap-2">
           <span className="kop-username d-none d-sm-block">{user?.actorLabel || "Pengelola"}</span>
@@ -37,23 +92,22 @@ export default function ExplorerHome() {
           <div><div className="small text-secondary mb-1">Kas Operasional Pusat</div><h1>Data Explorer</h1><p>Telusuri dan analisis laporan KOP dari satu tempat.</p></div>
           <div className="foundation-status"><ShieldCheck size={15}/> Session aktif</div>
         </div>
-        <div className="explorer-empty">
-          <div className="explorer-empty-icon"><Database size={27}/></div>
-          <h2>Fondasi aplikasi sudah disiapkan</h2>
-          <p>Data transaksi belum ditampilkan karena endpoint Explorer dan Import Engine akan dibangun di tahap berikutnya. Tidak ada data perusahaan yang ditanamkan sebagai contoh.</p>
-          <div className="d-flex flex-wrap justify-content-center gap-2 mt-3">
-            <span className="kop-feature-tag"><FileSpreadsheet size={15}/> Import Excel — tahap berikutnya</span>
-            <span className="kop-feature-tag"><Filter size={15}/> Filter & search</span>
-            <span className="kop-feature-tag"><LayoutGrid size={15}/> Chart & Pivot</span>
-          </div>
-        </div>
+        {!canView ? <div className="explorer-access-denied">Akun atau tautan ini tidak memiliki permission untuk melihat Data Explorer.</div> : <>
+          {reportsQuery.isError && <div className="alert alert-danger small">Gagal memuat daftar laporan: {getApiErrorMessage(reportsQuery.error)}</div>}
+          <ExplorerFilters filters={filters} draftSearch={draftSearch} onDraftSearch={setDraftSearch} onSearch={handleSearch} onChange={changeFilter} onReset={resetFilters} reports={reportsQuery.data || []} options={optionsQuery.data || { periods: [], departments: [], accounts: [] }} showAdvanced={showAdvanced} onToggleAdvanced={() => setShowAdvanced(!showAdvanced)} loading={transactionsQuery.isFetching}/>
+          <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending}/>
+          {summaryQuery.isError && <div className="alert alert-warning small">Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}</div>}
+          <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)}/>
+        </>}
       </div>
-      <div className="kop-floating-toolbar" aria-label="Fitur yang akan dikembangkan">
-        <span title="Import, belum tersedia" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>
-        <span title="Filter, belum tersedia" className="kop-tool-disabled"><SlidersHorizontal size={19}/></span>
-        <span title="Settings UI, belum tersedia" className="kop-tool-disabled"><Settings2 size={19}/></span>
+      <div className="kop-floating-toolbar" aria-label="Toolbar Data Explorer">
+        <span title="Import Excel — tahap berikutnya" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>
+        <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => setShowAdvanced(!showAdvanced)}><SlidersHorizontal size={19}/></button>
+        <span title="Grafik & Pivot — tahap berikutnya" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
+        <span title="Settings — tahap berikutnya" className="kop-tool-disabled"><Settings2 size={19}/></span>
       </div>
-      <footer className="kop-footnote"><LockKeyhole size={13}/> Database & permission-based access · KOP Explorer</footer>
+      <footer className="kop-footnote"><LockKeyhole size={13}/> Data langsung dari MySQL · KOP Explorer</footer>
+      {detailId && <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)}/>}
     </main>
   );
 }

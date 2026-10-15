@@ -11,6 +11,7 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 import { authRoutes } from "./features/auth/auth.routes.js";
 import { accessRoutes } from "./features/access/access.routes.js";
 import { permissionRoutes } from "./features/permissions/permissions.routes.js";
+import { explorerRoutes } from "./features/explorer/explorer.routes.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -32,5 +33,7 @@ app.use("/api/v1/access/redeem", loginLimiter);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/access", accessRoutes);
 app.use("/api/v1", permissionRoutes);
+app.use("/api/v1", explorerRoutes);
 app.use((req, res) => res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Endpoint tidak ditemukan" } }));
 app.use(errorHandler);
+
