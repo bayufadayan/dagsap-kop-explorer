@@ -3,6 +3,8 @@ import { authenticate, authorize } from "../../middlewares/authenticate.js";
 import { success } from "../../shared/http.js";
 import { explorerFiltersSchema, optionsQuerySchema, reportIdSchema, reportQuerySchema, transactionsQuerySchema } from "./explorer.validation.js";
 import { getOptions, getReport, getReports, getSummary, getTransaction, getTransactions } from "./explorer.service.js";
+import { editTransaction, getTransactionRevisions } from "./transactionEdit.service.js";
+import { editTransactionSchema, transactionHistoryQuerySchema } from "./transactionEdit.validation.js";
 
 export const explorerRoutes = Router();
 explorerRoutes.use(authenticate, authorize("explorer.view"));
@@ -35,4 +37,14 @@ explorerRoutes.get("/explorer/summary", async (req, res) => {
 explorerRoutes.get("/explorer/options", async (req, res) => {
   const data = await getOptions(req.actor, optionsQuerySchema.parse(req.query));
   return success(res, data);
+});
+
+explorerRoutes.patch("/transactions/:id", authorize("transactions.edit"), async (req, res) => {
+  const result = await editTransaction(req.actor, reportIdSchema.parse(req.params.id), editTransactionSchema.parse(req.body));
+  return success(res, result, result.changed ? "Transaksi berhasil diperbarui" : "Tidak ada perubahan");
+});
+
+explorerRoutes.get("/transactions/:id/revisions", authorize("audit.view"), async (req, res) => {
+  const result = await getTransactionRevisions(req.actor, reportIdSchema.parse(req.params.id), transactionHistoryQuerySchema.parse(req.query));
+  return res.json({ success: true, message: "Berhasil", data: result.rows, meta: { request_id: res.locals.requestId, ...result.pagination } });
 });

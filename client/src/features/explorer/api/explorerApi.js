@@ -24,3 +24,13 @@ export async function getTransactionDetail(id) {
   const response = await api.get(`/transactions/${id}`);
   return response.data.data;
 }
+
+export async function updateTransaction(id, payload) {
+  const response = await api.patch(`/transactions/${id}`, payload);
+  return response.data.data;
+}
+
+export async function getTransactionRevisions(id, params = {}) {
+  const response = await api.get(`/transactions/${id}/revisions`, { params });
+  return { rows: response.data.data, pagination: response.data.meta };
+}
