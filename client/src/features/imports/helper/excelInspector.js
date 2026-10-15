@@ -152,7 +152,11 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
     const text = Object.fromEntries(IMPORT_FIELDS.map((field) => [field.key, textValue(raw[field.key])]));
     if (Object.values(text).every((value) => !value)) { skippedBlank++; continue; }
     const footerText = `${text.description} ${text.account_name}`.trim().toLowerCase();
-    if (!text.transaction_date && /^(?:total|jumlah|saldo akhir|subtotal|grand total|rekap)\b/.test(footerText)) { footerFound = true; break; }
+    const footerHasNoIdentity = !["transaction_date", "pic_name", "department_name", "account_code", "reference_no", "period"].some((field) => text[field]);
+    const footerAmounts = ["debit", "credit", "reported_balance"].filter((field) => text[field]);
+    const labelledFooter = /^(?:total|jumlah|saldo akhir|subtotal|grand total|rekap)\b/.test(footerText) && footerAmounts.length > 0;
+    const numericFooter = !footerText && footerAmounts.length === 3 && footerAmounts.every((field) => parseAmount(raw[field]) !== null);
+    if (rows.length && footerHasNoIdentity && (labelledFooter || numericFooter)) { footerFound = true; break; }
     if (!text.transaction_date && !text.pic_name && !text.account_code && !text.description && rows.length > 0) { skippedBlank++; continue; }
     const date = parseDate(raw.transaction_date);
     const debit = parseAmount(raw.debit);
@@ -171,7 +175,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
     rows.push({ row_number: line, record_type: opening ? "opening_balance" : "transaction", transaction_date: date || text.transaction_date, pic_name: text.pic_name, department_name: text.department_name, account_code: text.account_code, account_name: text.account_name, description: text.description || (opening ? "Saldo Awal" : ""), reference_no: text.reference_no, debit, credit, reported_balance: balance, period: text.period, issues });
   }
   if (worksheet.rowCount > 20000) warnings.push("File melebihi batas 20.000 baris; preview dibatasi.");
-  if (!footerFound) warnings.push("Baris rekap bawah belum dikenali otomatis. Validasi saldo/rekap resmi akan dilakukan pada tahap commit backend.");
+  if (!footerFound) warnings.push("Baris rekap bawah belum dikenali otomatis. Pemeriksaan resmi dilakukan oleh backend.");
   if (skippedBlank) warnings.push(`${skippedBlank} baris kosong dilewati.`);
   const invalid = rows.filter((row) => row.issues.length).length;
   return { rows, warnings, counts: { total: rows.length, transactions: rows.filter((row) => row.record_type === "transaction").length, opening: rows.filter((row) => row.record_type === "opening_balance").length, invalid }, ready: rows.length > 0 && invalid === 0 && !missing.length };

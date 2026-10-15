@@ -68,3 +68,16 @@ test("baris tidak valid dan mapping ganda ditolak", () => {
   assert.equal(copied.ready, false);
   assert.match(copied.warnings[0], /dua field/i);
 });
+
+test("footer angka saja tidak dimasukkan sebagai transaksi di inspector", () => {
+  const ws = worksheet("KOP", [
+    headings,
+    ["31-Mar-26", "Nadia", "Finance", "1101-1003", "Kas", "Saldo Awal", "", 100000, "", 100000, "I"],
+    ["10-Apr-26", "Eva", "Legal", "6200-2009", "Benda Pos", "Kirim", "", "", 25000, 75000, "I"],
+    ["", "", "", "", "", "", "", 100000, 25000, 75000, ""]
+  ]);
+  const result = inspectRows(ws, 1, getMapping(ws, 1), 2026, 4);
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.counts.invalid, 0);
+  assert(!result.warnings.some((message) => message.includes("rekap bawah belum dikenali")));
+});
