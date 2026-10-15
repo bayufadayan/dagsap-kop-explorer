@@ -1,75 +1,30 @@
 {
-  "name": "dagsap-kop-explorer-backend",
-  "version": "1.0.0",
-  "description": "Application for view tables with group and filters about KOP. The Goals are for more effectively see the insight during the report of period. - Backend API",
-  "main": "src/app.js",
-  "scripts": {
-    "dev": "nodemon src/app.js",
-    "start": "node src/app.js",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
-    "test:fixtures": "node src/tests/fixtures/generate-kop-fixtures.js",
-    "verify:kop": "node src/tests/verify-kop-workflow.js",
-    "lint": "eslint src --no-warn-ignored",
-    "format": "prettier --write .",
-    "db:create": "sequelize-cli db:create",
-    "db:migrate": "sequelize-cli db:migrate",
-    "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
-    "db:seed:all": "sequelize-cli db:seed:all",
-    "db:seed:undo:all": "sequelize-cli db:seed:undo:all"
-  },
-  "keywords": [
-    "Node.js",
-    "Express",
-    "Sequelize",
-    "MySQL",
-    "REST",
-    "API"
-  ],
-  "author": {
-    "name": "dagsap-kop-explorer-backend",
-    "email": "bayufadayan@gmail.com",
-    "url": "https://github.com/bayufadayan/dagsap-jnt-internal"
-  },
-  "license": "ISC",
+  "name": "@kop/server",
+  "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "db:migrate": "node src/scripts/migrate.js",
+    "db:seed": "node src/scripts/seedPermissions.js",
+    "db:bootstrap": "node src/scripts/bootstrapAdmin.js",
+    "test": "node --test tests/*.test.js",
+    "check": "node src/scripts/checkSyntax.js",
+    "db:verify": "node src/scripts/verifySchema.js"
+  },
   "dependencies": {
-    "bcryptjs": "^3.0.3",
+    "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "express-rate-limit": "^8.5.2",
-    "helmet": "^8.1.0",
-    "jsonwebtoken": "^9.0.3",
-    "morgan": "^1.10.1",
-    "multer": "^2.1.1",
-    "mysql2": "^3.22.3",
-    "nodemailer": "^8.0.7",
-    "sequelize": "^6.37.8",
-    "uuid": "^14.0.1",
-    "xlsx": "^0.18.5",
-    "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "eslint": "^10.3.0",
-    "globals": "^17.6.0",
-    "jest": "^30.4.2",
-    "nodemon": "^3.1.14",
-    "prettier": "^3.8.3",
-    "sequelize-cli": "^6.6.5",
-    "supertest": "^7.2.2"
-  },
-  "imports": {
-    "#config/*": "./src/config/*.js",
-    "#constants/*": "./src/constants/*.js",
-    "#controllers/*": "./src/controllers/*.js",
-    "#database/*": "./src/database/*.js",
-    "#errors/*": "./src/errors/*.js",
-    "#middlewares/*": "./src/middlewares/*.js",
-    "#routes/*": "./src/routes/*.js",
-    "#services/*": "./src/services/*.js",
-    "#utils/*": "./src/utils/*.js",
-    "#validations/*": "./src/validations/*.js"
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "mysql2": "^3.12.0",
+    "sequelize": "^6.37.7",
+    "zod": "^3.24.0"
   }
 }
