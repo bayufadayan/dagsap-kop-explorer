@@ -31,3 +31,11 @@
 .kop-import-danger{color:#b42318}
 .kop-reconciliation-details{background:#f6f9f6;border:1px solid #dfe9e0;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.7;margin:7px 0 10px}
 .kop-reconciliation-mismatch{background:#fff2f0;border-color:#f7d2ca;color:#9f2923}
+.kop-commit-review{border:1px solid #d8e7dc;background:#fbfdfb;border-radius:11px;padding:15px;margin:14px 0}
+.kop-commit-review h4{font-size:16px;margin-bottom:7px}
+.kop-review-masters{border:1px solid #e2ece4;border-radius:8px;background:#fff;padding:11px;margin:10px 0;font-size:12px}
+.kop-review-masters strong{display:block;margin-bottom:7px}
+.kop-review-master-choice{display:flex;align-items:flex-start;gap:8px;margin:6px 0;font-size:12px;cursor:pointer}
+.kop-review-master-choice input{margin-top:3px;accent-color:#207249}
+.kop-review-master-choice small{color:#819389}
+.kop-commit-review .form-select{min-width:160px;font-size:11px}

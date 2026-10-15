@@ -4,7 +4,8 @@ import { z } from "zod";
 import { authenticate, authorize } from "../../middlewares/authenticate.js";
 import { AppError } from "../../shared/AppError.js";
 import { success } from "../../shared/http.js";
-import { importIdSchema, validatePrepareFields } from "./imports.validation.js";
+import { commitImportSchema, importIdSchema, validatePrepareFields } from "./imports.validation.js";
+import { commitOfficialImport, getImportReview } from "./imports.commit.js";
 import { cancelImportDraft, getImportDraft, getImportDraftRows, prepareOfficialImport } from "./imports.service.js";
 
 export const importsRoutes = Router();
@@ -37,4 +38,13 @@ importsRoutes.get("/:id/rows", authorize("imports.create"), async (req, res) => 
 });
 importsRoutes.post("/:id/cancel", authorize("imports.create"), async (req, res) => {
   return success(res, await cancelImportDraft(req.actor, importIdSchema.parse(req.params.id)), "Draft dibatalkan");
+});
+
+importsRoutes.get("/:id/review", authorize("imports.create"), async (req, res) => {
+  return success(res, await getImportReview(req.actor, importIdSchema.parse(req.params.id)));
+});
+
+importsRoutes.post("/:id/commit", authorize("imports.create"), async (req, res) => {
+  const data = await commitOfficialImport(req.actor, importIdSchema.parse(req.params.id), commitImportSchema.parse(req.body));
+  return success(res, data, "Import berhasil disimpan secara atomik");
 });

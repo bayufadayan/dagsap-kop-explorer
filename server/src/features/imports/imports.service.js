@@ -7,10 +7,18 @@ import { normalizeMasterName } from "../masters/masters.helper.js";
 import { parseOfficialWorkbook, inspectReconciliation } from "./imports.parser.js";
 import { classifyImportRow, normalizeText, transactionFingerprint } from "./imports.fingerprint.js";
 
-function canAccessBatch(actor, batch) {
+export function canMutateBatch(actor, batch) {
   if (actor.scopeType === "report" && batch.report_id !== actor.scopeReportId) return false;
-  if (actor.permissions.includes("imports.history.view")) return true;
   if (actor.accessType === "user") return batch.initiated_by_user_id === actor.userId;
+  return batch.initiated_by_share_link_id === actor.shareLinkId && batch.access_session_id === actor.accessSessionId;
+}
+
+export function canAccessBatch(actor, batch) {
+  if (actor.scopeType === "report" && batch.report_id !== actor.scopeReportId) return false;
+  if (actor.accessType === "user") {
+    return actor.permissions.includes("imports.history.view") || batch.initiated_by_user_id === actor.userId;
+  }
+  // Share links may only access draft sessions they created themselves.
   return batch.initiated_by_share_link_id === actor.shareLinkId && batch.access_session_id === actor.accessSessionId;
 }
 
@@ -154,7 +162,7 @@ export async function getImportDraftRows(actor, id, page, limit) {
 export async function cancelImportDraft(actor, id) {
   return sequelize.transaction(async (transaction) => {
     const batch = await db.import_batches.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!batch || !canAccessBatch(actor, batch)) throw new AppError("Import tidak ditemukan", 404, "IMPORT_NOT_FOUND");
+    if (!batch || !canMutateBatch(actor, batch)) throw new AppError("Import tidak ditemukan", 404, "IMPORT_NOT_FOUND");
     if (batch.status !== "review") throw new AppError("Hanya draft review yang dapat dibatalkan", 409, "IMPORT_NOT_DRAFT");
     await batch.update({ status: "cancelled", updated_at: new Date() }, { transaction });
     return { id, status: "cancelled" };

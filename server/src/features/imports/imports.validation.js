@@ -25,3 +25,24 @@ export function validatePrepareFields(body) {
   if (new Set(Object.values(result)).size !== Object.values(result).length) throw new Error("Kolom Excel tidak boleh digunakan dua kali");
   return { ...parsed, column_mapping: result };
 }
+
+export const commitImportSchema = z.object({
+  review_version: z.number().int().min(1),
+  approved_masters: z.object({
+    accounts: z.array(z.string().trim().min(1).max(40)).max(500).default([]),
+    departments: z.array(z.string().trim().min(1).max(150)).max(500).default([]),
+    pics: z.array(z.string().trim().min(1).max(310)).max(500).default([])
+  }).strict(),
+  account_updates: z.array(z.object({
+    code: z.string().trim().min(1).max(40),
+    name: z.string().trim().min(1).max(180),
+    expected_version: z.number().int().min(1)
+  }).strict()).max(500).default([]),
+  row_decisions: z.array(z.object({
+    row_id: z.string().uuid(),
+    decision: z.enum(["skip", "keep_database", "reject", "insert", "insert_as_new", "overwrite"]),
+    expected_transaction_version: z.number().int().min(1).optional()
+  }).strict()).max(20000).default([]),
+  acknowledge_unverifiable: z.boolean().default(false),
+  override_reason: z.string().trim().max(1000).optional()
+}).strict();

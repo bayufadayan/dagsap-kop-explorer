@@ -10,7 +10,7 @@ test("staged backend import is authenticated and permission protected", async ()
   assert.match(routes, /importsRoutes\.use\(authenticate\)/);
   assert.match(routes, /authorize\("imports\.create"\)/);
   assert.match(routes, /receiveFile/);
-  assert.doesNotMatch(routes, /\.post\("\/:id\/commit"/);
+  assert.match(routes, /importsRoutes\.post\("\/:id\/commit", authorize\("imports\.create"\)/);
 });
 
 test("staging uses DB transaction, no real transaction mutations", async () => {

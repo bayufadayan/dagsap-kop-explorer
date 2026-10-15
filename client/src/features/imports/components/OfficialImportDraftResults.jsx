@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { cancelOfficialImport, getOfficialImportRows } from "../api/importsApi";
+import ImportCommitReviewPanel from "./ImportCommitReviewPanel";
 
-export default function OfficialImportDraftResults({ draft, onReset }) {
+export default function OfficialImportDraftResults({ draft, onReset, onCommitted }) {
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [cancelled, setCancelled] = useState(false);
+  const [showCommitReview, setShowCommitReview] = useState(false);
+  const [committed, setCommitted] = useState(false);
   const reconciliation = draft.reconciliation;
   const balances = reconciliation.balance_checks;
   const totals = reconciliation.totals;
@@ -83,14 +86,16 @@ export default function OfficialImportDraftResults({ draft, onReset }) {
         {balances.mismatches.length > 10 && <div>Masih ada {balances.mismatches.length - 10} selisih lainnya.</div>}
       </div>}
       {balances?.status === "unverifiable" && <div className="kop-import-warning"><AlertTriangle size={14}/><span>Saldo berjalan belum bisa dipastikan: {balances.reason}.</span></div>}
-      {cancelled ? <div className="alert alert-secondary small">Draft telah dibatalkan. <button className="btn btn-link btn-sm" type="button" onClick={onReset}>Inspeksi ulang</button></div> : <>
-        <p className="small text-secondary mt-2">Belum ada transaksi aktif yang disimpan. Ini baru tahap persiapan resmi. Review keputusan dan commit menyusul di TASK 4B2.</p>
+      {committed ? <div className="alert alert-success small">Import resmi sudah tersimpan. Tutup Inspector untuk melihat transaksi di Data Explorer.</div> : cancelled ? <div className="alert alert-secondary small">Draft telah dibatalkan. <button className="btn btn-link btn-sm" type="button" onClick={onReset}>Inspeksi ulang</button></div> : <>
+        <p className="small text-secondary mt-2">Draft belum mengubah transaksi aktif. Gunakan Review & Commit untuk mendaftarkan master yang disetujui dan menyimpan hasilnya.</p>
         {error && <div className="alert alert-danger small">{error}</div>}
         <div className="d-flex gap-2 flex-wrap my-2">
+          <button type="button" className="btn btn-success btn-sm" disabled={busy} onClick={() => setShowCommitReview((value) => !value)}>{showCommitReview ? "Tutup Review" : "Review & Commit"}</button>
           <button type="button" className="btn btn-outline-success btn-sm" disabled={busy} onClick={() => loadRows(1)}>Lihat hasil per baris</button>
           <button type="button" className="btn btn-outline-danger btn-sm" disabled={busy} onClick={cancelDraft}>Batalkan draft</button>
           <button type="button" className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={onReset}>Kembali ke inspector (draft tetap ada)</button>
         </div>
+        {showCommitReview && <ImportCommitReviewPanel batchId={draft.batch_id} onCommitted={(result) => { setCommitted(true); onCommitted?.(result); }}/>}
         {busy && <p className="small text-secondary"><LoaderCircle size={14}/> Memuat...</p>}
         {rows.length > 0 && <div className="kop-import-table-wrap">
           <table className="table table-sm align-middle"><thead><tr><th>Baris</th><th>Tanggal</th><th>Keterangan</th><th>Status</th><th>Validasi</th></tr></thead><tbody>

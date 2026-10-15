@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "lucide-react";
 import { IMPORT_FIELDS, chooseSheet, columnLabel, columnNumber, detectHeader, getMapping, inspectRows, textValue } from "../helper/excelInspector";
 import "./ImportInspectorModal.css";
@@ -6,6 +7,7 @@ import { prepareOfficialImport } from "../api/importsApi";
 import OfficialImportDraftResults from "./OfficialImportDraftResults";
 
 export default function ImportInspectorModal({ onClose }) {
+  const queryClient = useQueryClient();
   const [file, setFile] = useState(null);
   const [workbook, setWorkbook] = useState(null);
   const [sheetName, setSheetName] = useState("");
@@ -114,7 +116,7 @@ export default function ImportInspectorModal({ onClose }) {
             {(result?.rows?.length || 0) > 15 && <button className="btn btn-link btn-sm ps-0" type="button" onClick={() => setShowAll(!showAll)}>{showAll ? "Tampilkan 15 baris" : "Lihat maksimal 100 baris"}</button>}
             {result?.ready && <div className="kop-import-ready"><CheckCircle2 size={18}/> Format lokal terbaca. Gunakan validasi backend untuk pemeriksaan resmi.</div>}
             {result?.ready && !serverDraft && <button type="button" className="btn btn-success btn-sm mt-3" disabled={serverLoading} onClick={handleOfficialPrepare}>{serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}</button>}
-            {serverDraft && <OfficialImportDraftResults draft={serverDraft} onReset={() => { setServerDraft(null); setError(""); }}/>}
+            {serverDraft && <OfficialImportDraftResults draft={serverDraft} onCommitted={() => { queryClient.invalidateQueries({ queryKey: ["reports"] }); queryClient.invalidateQueries({ queryKey: ["explorer-options"] }); queryClient.invalidateQueries({ queryKey: ["explorer-summary"] }); queryClient.invalidateQueries({ queryKey: ["transactions"] }); }} onReset={() => { setServerDraft(null); setError(""); }}/>}
           </>}
         </div>
         <footer className="kop-import-footer"><span>Validasi resmi membuat draft di server. Menutup modal tidak membatalkan draft tersebut.</span><button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose}>Tutup</button></footer>

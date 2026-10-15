@@ -12,12 +12,22 @@ export async function prepareOfficialImport(file, configuration) {
   return response.data.data;
 }
 
-export async function getOfficialImportRows(batchId, page = 1) {
-  const response = await api.get(`/imports/${batchId}/rows`, { params: { page, limit: 50 } });
+export async function getOfficialImportRows(batchId, page = 1, limit = 50) {
+  const response = await api.get(`/imports/${batchId}/rows`, { params: { page, limit } });
   return { rows: response.data.data, pagination: response.data.meta };
 }
 
 export async function cancelOfficialImport(batchId) {
   const response = await api.post(`/imports/${batchId}/cancel`);
+  return response.data.data;
+}
+
+export async function getOfficialImportReview(batchId) {
+  const response = await api.get(`/imports/${batchId}/review`);
+  return response.data.data;
+}
+
+export async function commitOfficialImport(batchId, payload) {
+  const response = await api.post(`/imports/${batchId}/commit`, payload);
   return response.data.data;
 }
