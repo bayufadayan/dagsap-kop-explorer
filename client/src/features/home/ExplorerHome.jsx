@@ -9,6 +9,7 @@ import ExplorerFilters from "../explorer/components/ExplorerFilters";
 import ExplorerSummary from "../explorer/components/ExplorerSummary";
 import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
+import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
 import "./ExplorerHome.css";
 
 export default function ExplorerHome() {
@@ -23,6 +24,7 @@ export default function ExplorerHome() {
   const [sortBy, setSortBy] = useState("transaction_date");
   const [sortOrder, setSortOrder] = useState("desc");
   const [detailId, setDetailId] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
   const canView = Boolean(user?.permissions?.includes("explorer.view"));
   const filterParams = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ""));
   const optionsParams = { ...(filters.year && { year: filters.year }), ...(filters.month && { month: filters.month }) };
@@ -104,10 +106,11 @@ export default function ExplorerHome() {
         <span title="Import Excel — tahap berikutnya" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>
         <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => setShowAdvanced(!showAdvanced)}><SlidersHorizontal size={19}/></button>
         <span title="Grafik & Pivot — tahap berikutnya" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
-        <span title="Settings — tahap berikutnya" className="kop-tool-disabled"><Settings2 size={19}/></span>
+        {user?.permissions?.includes("masters.manage") ? <button type="button" title="Pengaturan Master Data" aria-label="Buka pengaturan Master Data" onClick={() => setShowSettings(true)}><Settings2 size={19}/></button> : <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled"><Settings2 size={19}/></span>}
       </div>
       <footer className="kop-footnote"><LockKeyhole size={13}/> Data langsung dari MySQL · KOP Explorer</footer>
       {detailId && <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)}/>}
+      {showSettings && <MasterSettingsPanel onClose={() => setShowSettings(false)}/>}
     </main>
   );
 }

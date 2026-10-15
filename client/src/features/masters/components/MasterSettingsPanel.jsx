@@ -1,0 +1,99 @@
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { BookUser, Building2, ChevronLeft, ChevronRight, History, Plus, Search, Wallet, X } from "lucide-react";
+import { useAuthStore } from "../../../stores/useAuthStore";
+import { getMasterData } from "../api/mastersApi";
+import MasterEditorForm from "./MasterEditorForm";
+import MasterHistory from "./MasterHistory";
+import "./MasterSettingsPanel.css";
+
+export default function MasterSettingsPanel({ onClose }) {
+  const user = useAuthStore((state) => state.user);
+  const canManage = Boolean(user?.permissions?.includes("masters.manage"));
+  const canAudit = Boolean(user?.permissions?.includes("audit.view"));
+  const [type, setType] = useState("accounts");
+  const [q, setQ] = useState("");
+  const [search, setSearch] = useState("");
+  const [includeInactive, setIncludeInactive] = useState(true);
+  const [page, setPage] = useState(1);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [historyRecord, setHistoryRecord] = useState(null);
+  const [notice, setNotice] = useState("");
+  const query = useQuery({
+    queryKey: ["master-data", type, search, includeInactive, page],
+    queryFn: () => getMasterData(type, { q: search, include_inactive: String(includeInactive), page, limit: 20 }),
+    enabled: canManage
+  });
+  const departments = useQuery({
+    queryKey: ["master-data", "departments", "all", true],
+    queryFn: () => getMasterData("departments", { include_inactive: "true", limit: 100 }),
+    enabled: canManage && type === "pic-mappings"
+  });
+
+  useEffect(() => {
+    function handleKeyDown(event) { if (event.key === "Escape") onClose(); }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  function switchType(next) {
+    setType(next); setQ(""); setSearch(""); setPage(1);
+    setEditing(null); setEditorOpen(false); setHistoryRecord(null); setNotice("");
+  }
+
+  function openEditor(record) { setEditing(record); setEditorOpen(true); setHistoryRecord(null); setNotice(""); }
+  function saved(message) { setEditorOpen(false); setEditing(null); setNotice(message); }
+  const rows = query.data?.rows || [];
+  const meta = query.data?.pagination;
+
+  return (
+    <div className="master-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="master-panel" role="dialog" aria-modal="true" aria-labelledby="master-panel-title">
+        <header className="master-panel-top">
+          <div><span className="master-panel-eyebrow">Settings / Referensi Data</span><h2 id="master-panel-title">Master Data</h2><p>Kelola akun, departemen, dan PIC untuk validasi import Excel.</p></div>
+          <button type="button" className="master-plain-icon" aria-label="Tutup pengaturan" onClick={onClose}><X size={20}/></button>
+        </header>
+        {!canManage ? <div className="alert alert-warning mx-3">Akun tidak memiliki permission masters.manage.</div> : <>
+          <nav className="master-tabs" aria-label="Jenis master data">
+            <button type="button" className={type === "accounts" ? "active" : ""} onClick={() => switchType("accounts")}><Wallet size={17}/> Akun</button>
+            <button type="button" className={type === "departments" ? "active" : ""} onClick={() => switchType("departments")}><Building2 size={17}/> Departemen</button>
+            <button type="button" className={type === "pic-mappings" ? "active" : ""} onClick={() => switchType("pic-mappings")}><BookUser size={17}/> PIC Mapping</button>
+          </nav>
+          <div className="master-panel-body">
+            {notice && <div className="alert alert-success py-2 small" role="status">{notice}</div>}
+            {historyRecord ? <MasterHistory type={type} record={historyRecord} onBack={() => setHistoryRecord(null)}/> : <>
+              <div className="master-tools">
+                <form onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(q.trim()); }} className="master-search">
+                  <Search size={17}/><input aria-label="Cari master" value={q} onChange={(event) => setQ(event.target.value)} placeholder={type === "accounts" ? "Cari kode atau nama akun..." : "Cari nama..."}/><button type="submit">Cari</button>
+                </form>
+                <label className="master-toggle"><input type="checkbox" checked={includeInactive} onChange={(event) => { setIncludeInactive(event.target.checked); setPage(1); }}/> Tampilkan nonaktif</label>
+                <button type="button" className="btn btn-kop btn-sm master-add" onClick={() => openEditor(null)}><Plus size={17}/> Tambah</button>
+              </div>
+              <div className="master-workspace">
+                <div className="master-table-area">
+                  {query.isLoading && <div className="master-message">Memuat master data...</div>}
+                  {query.isError && <div className="alert alert-danger small">Gagal memuat master. <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => query.refetch()}>Coba lagi</button></div>}
+                  {!query.isLoading && !query.isError && rows.length === 0 && <div className="master-message">Belum ada data master. Gunakan tombol Tambah untuk membuat referensi baru.</div>}
+                  {rows.length > 0 && <div className="table-responsive"><table className="table table-sm align-middle master-table">
+                    <thead><tr>{type === "accounts" && <th scope="col">No. Akun</th>}<th scope="col">Nama</th>{type === "pic-mappings" && <th scope="col">Departemen</th>}<th scope="col">Status</th><th scope="col">Versi</th><th scope="col" className="text-end">Aksi</th></tr></thead>
+                    <tbody>{rows.map((row) => <tr key={row.id}>
+                      {type === "accounts" && <td><code>{row.code}</code></td>}
+                      <td className="master-row-name">{row.name}</td>
+                      {type === "pic-mappings" && <td>{row.department?.name || "—"}</td>}
+                      <td><span className={row.is_active ? "master-active" : "master-inactive"}>{row.is_active ? "Aktif" : "Nonaktif"}</span></td>
+                      <td className="text-secondary">{row.version}</td>
+                      <td><div className="master-row-actions"><button type="button" onClick={() => openEditor(row)}>Ubah</button>{canAudit && <button type="button" title="Riwayat master" aria-label={`Riwayat ${row.name}`} onClick={() => { setHistoryRecord(row); setEditorOpen(false); }}><History size={16}/></button>}</div></td>
+                    </tr>)}</tbody>
+                  </table></div>}
+                  {meta && <div className="master-pagination"><span>{meta.total} record</span><div><button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Halaman sebelumnya"><ChevronLeft size={16}/></button><span>{page} / {meta.total_pages || 1}</span><button type="button" disabled={page >= (meta.total_pages || 1)} onClick={() => setPage(page + 1)} aria-label="Halaman berikutnya"><ChevronRight size={16}/></button></div></div>}
+                </div>
+                {editorOpen && <MasterEditorForm key={`${type}:${editing?.id || "new"}`} type={type} initial={editing} departments={departments.data?.rows || []} onClose={() => setEditorOpen(false)} onSaved={saved}/>}
+              </div>
+            </>}
+          </div>
+        </>}
+      </section>
+    </div>
+  );
+}
