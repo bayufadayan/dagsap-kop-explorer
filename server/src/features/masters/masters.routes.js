@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { authenticate, authorize } from "../../middlewares/authenticate.js";
 import { success } from "../../shared/http.js";
+import { AppError } from "../../shared/AppError.js";
 import { createMaster, listMasterRevisions, listMasters, updateMaster } from "./masters.service.js";
 import { masterIdSchema, masterQuerySchema, masterTypeSchema, validateMasterBody } from "./masters.validation.js";
 
@@ -20,7 +21,13 @@ mastersRoutes.get("/revisions", authorize("audit.view"), async (req, res) => {
   return res.json({ success: true, message: "Berhasil", data: result.rows, meta: { request_id: res.locals.requestId, page: result.page, limit: result.limit, total: result.total, total_pages: result.total_pages } });
 });
 
-mastersRoutes.get("/:type", authorize("explorer.view"), async (req, res) => {
+mastersRoutes.get("/:type", authorize("explorer.view"), (req, res, next) => {
+  // Read-only share links use scoped /explorer/options; do not expose global master lists.
+  if (req.actor.accessType === "share" && !req.actor.permissions.some((code) => ["transactions.edit", "imports.create"].includes(code))) {
+    return next(new AppError("Daftar master lengkap tidak tersedia untuk tautan baca", 403, "FORBIDDEN"));
+  }
+  next();
+}, async (req, res) => {
   const type = masterTypeSchema.parse(req.params.type);
   const result = await listMasters(type, req.actor, masterQuerySchema.parse(req.query));
   return res.json({ success: true, message: "Berhasil", data: result.rows, meta: { request_id: res.locals.requestId, page: result.page, limit: result.limit, total: result.total, total_pages: result.total_pages } });

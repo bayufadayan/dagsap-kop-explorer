@@ -1,3 +1,4 @@
+import { getTransaction } from "./explorer.service.js";
 import { randomUUID } from "node:crypto";
 import { db, sequelize } from "../../config/database.js";
 import { AppError } from "../../shared/AppError.js";
@@ -91,6 +92,8 @@ export async function editTransaction(actor, id, input) {
 }
 
 export async function getTransactionRevisions(actor, id, query) {
+  // Share links restricted by Saved View must not bypass that filter via revisions.
+  if (actor.accessType === "share") await getTransaction(actor, id);
   const row = await db.transactions.findByPk(id, { attributes: ["id", "report_id"] });
   if (!row || (actor.scopeType === "report" && actor.scopeReportId !== row.report_id)) throw new AppError("Transaksi tidak ditemukan", 404, "TRANSACTION_NOT_FOUND");
   const result = await db.transaction_revisions.findAndCountAll({

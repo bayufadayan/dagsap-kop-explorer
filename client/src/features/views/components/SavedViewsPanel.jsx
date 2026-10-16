@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, Check, Pencil, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { BookmarkCheck, Check, Pencil, Plus, RefreshCw, Save, Share2, Trash2, X } from "lucide-react";
 import { getApiErrorMessage } from "../../explorer/helper/explorerFormat";
 import { EXPLORER_COLUMNS } from "../helper/viewsColumns";
 import { createSavedView, deleteSavedView, getSavedViews, updateSavedView } from "../api/viewsApi";
 import "./SavedViewsPanel.css";
 
-export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanced, visibleColumns, onVisibleColumnsChange, onApply, onClose }) {
+export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanced, visibleColumns, onVisibleColumnsChange, onApply, onShare, onClose }) {
   const queryClient = useQueryClient();
   const viewsQuery = useQuery({ queryKey: ["saved-views"], queryFn: getSavedViews });
   const [name, setName] = useState("");
@@ -111,6 +111,7 @@ export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanc
                 <span className="saved-view-info">Live View · {view.view_config?.columns?.length || 0} kolom · {view.view_config?.sort_order === "asc" ? "A–Z" : "Z–A"}</span>
                 <div className="saved-view-actions">
                   <button type="button" className="btn btn-sm btn-kop" disabled={busy} onClick={() => { onApply(view.view_config, view.name); onClose(); }}><BookmarkCheck size={14}/> Terapkan</button>
+                  {onShare && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => onShare(view.id)}><Share2 size={14}/> Bagikan</button>}
                   <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => perform(() => updateSavedView(view.id, { expected_version: view.version, view_config: currentConfig() }), "Konfigurasi Saved View berhasil diperbarui.")} title="Ganti konfigurasi tersimpan dengan tampilan sekarang"><Save size={14}/> Perbarui</button>
                   <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => { setRenaming(view.id); setRenameName(view.name); setRenameDescription(view.description || ""); setDeleting(null); }}><Pencil size={14}/> Nama</button>
                   <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => { setDeleting(view.id); setRenaming(null); }}><Trash2 size={14}/> Hapus</button>

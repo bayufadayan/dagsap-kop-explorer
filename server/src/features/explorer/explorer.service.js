@@ -44,6 +44,10 @@ function serializeTransaction(model, actor) {
   };
 }
 
+function viewFilters(actor) {
+  return actor.accessType === "share" ? actor.sharedView?.view_config?.filters || null : null;
+}
+
 async function resolveReportWhere(actor, filters) {
   const reportWhere = {};
   if (actor.scopeType === "report") reportWhere.id = actor.scopeReportId;
@@ -53,14 +57,18 @@ async function resolveReportWhere(actor, filters) {
   }
   if (filters.year) reportWhere.year = filters.year;
   if (filters.month) reportWhere.month = filters.month;
+  const fixed = viewFilters(actor);
+  if (fixed?.year && reportWhere.year && Number(fixed.year) !== Number(reportWhere.year)) return { report_id: { [Op.in]: [] } };
+  if (fixed?.month && reportWhere.month && Number(fixed.month) !== Number(reportWhere.month)) return { report_id: { [Op.in]: [] } };
+  if (fixed?.year) reportWhere.year = Number(fixed.year);
+  if (fixed?.month) reportWhere.month = Number(fixed.month);
   if (Object.keys(reportWhere).length === 0) return {};
   const reports = await explorerRepository.findReports(reportWhere);
   return { report_id: { [Op.in]: reports.map((item) => item.id) } };
 }
 
-async function buildTransactionWhere(actor, filters) {
-  const reportScope = await resolveReportWhere(actor, filters);
-  const where = { deleted_at: null, ...reportScope };
+function filterConditions(filters) {
+  const where = {};
   if (filters.period) where.period = filters.period;
   if (filters.department_id) where.department_id = filters.department_id;
   if (filters.account_id) where.account_id = filters.account_id;
@@ -79,11 +87,24 @@ async function buildTransactionWhere(actor, filters) {
   return where;
 }
 
+async function buildTransactionWhere(actor, filters) {
+  const reportScope = await resolveReportWhere(actor, filters);
+  const conditions = [{ deleted_at: null }, reportScope, filterConditions(filters)];
+  const fixed = viewFilters(actor);
+  if (fixed) conditions.push(filterConditions(fixed));
+  return { [Op.and]: conditions };
+}
+
 export async function getReports(actor, filters) {
+  const fixed = viewFilters(actor);
   const where = {};
   if (actor.scopeType === "report") where.id = actor.scopeReportId;
   if (filters.year) where.year = filters.year;
   if (filters.month) where.month = filters.month;
+  if (fixed?.year && where.year && Number(fixed.year) !== Number(where.year)) return [];
+  if (fixed?.month && where.month && Number(fixed.month) !== Number(where.month)) return [];
+  if (fixed?.year) where.year = Number(fixed.year);
+  if (fixed?.month) where.month = Number(fixed.month);
   return explorerRepository.findReports(where);
 }
 
@@ -91,6 +112,10 @@ export async function getReport(actor, reportId) {
   assertReportScope(actor, reportId);
   const report = await explorerRepository.findReport({ id: reportId });
   if (!report) throw new AppError("Laporan tidak ditemukan", 404, "REPORT_NOT_FOUND");
+  const fixed = viewFilters(actor);
+  if ((fixed?.year && Number(fixed.year) !== report.year) || (fixed?.month && Number(fixed.month) !== report.month)) {
+    throw new AppError("Laporan tidak ditemukan", 404, "REPORT_NOT_FOUND");
+  }
   return report;
 }
 
@@ -104,9 +129,8 @@ export async function getTransactions(actor, filters) {
 }
 
 export async function getTransaction(actor, transactionId) {
-  const where = { id: transactionId, deleted_at: null };
-  if (actor.scopeType === "report") where.report_id = actor.scopeReportId;
-  const transaction = await explorerRepository.findTransaction(where);
+  const conditions = await buildTransactionWhere(actor, {});
+  const transaction = await explorerRepository.findTransaction({ [Op.and]: [conditions, { id: transactionId }] });
   if (!transaction) throw new AppError("Transaksi tidak ditemukan", 404, "TRANSACTION_NOT_FOUND");
   return serializeTransaction(transaction, actor);
 }
@@ -128,6 +152,5 @@ export async function getSummary(actor, filters) {
 }
 
 export async function getOptions(actor, filters) {
-  const reportWhere = await resolveReportWhere(actor, filters);
-  return explorerRepository.findFilterOptions({ deleted_at: null, ...reportWhere });
+  return explorerRepository.findFilterOptions(await buildTransactionWhere(actor, filters));
 }

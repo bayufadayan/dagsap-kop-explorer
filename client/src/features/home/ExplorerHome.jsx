@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Bookmark, Link2, FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
@@ -15,6 +15,8 @@ import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
 import ImportRollbackPanel from "../imports/components/ImportRollbackPanel";
 import SavedViewsPanel from "../views/components/SavedViewsPanel";
 import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
+import ShareLinksPanel from "../shares/components/ShareLinksPanel";
+import { getShareContext } from "../shares/api/sharesApi";
 import "./ExplorerHome.css";
 
 export default function ExplorerHome() {
@@ -34,11 +36,15 @@ export default function ExplorerHome() {
   const [showTrash, setShowTrash] = useState(false);
   const [showRollback, setShowRollback] = useState(false);
   const [showViews, setShowViews] = useState(false);
+  const [showShares, setShowShares] = useState(false);
+  const [shareViewId, setShareViewId] = useState("");
+  const appliedShareView = useRef(false);
   const [visibleColumns, setVisibleColumns] = useState(EXPLORER_COLUMNS.map((column) => column.key));
   const [activeViewName, setActiveViewName] = useState("");
   const canView = Boolean(user?.permissions?.includes("explorer.view"));
   const filterParams = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ""));
   const optionsParams = { ...(filters.year && { year: filters.year }), ...(filters.month && { month: filters.month }) };
+  const shareContextQuery = useQuery({ queryKey: ["share-context", user?.accessSessionId], queryFn: getShareContext, enabled: Boolean(user) });
   const reportsQuery = useQuery({ queryKey: ["reports"], queryFn: () => getReports(), enabled: canView });
   const optionsQuery = useQuery({ queryKey: ["explorer-options", optionsParams], queryFn: () => getExplorerOptions(optionsParams), enabled: canView });
   const summaryQuery = useQuery({ queryKey: ["explorer-summary", filterParams], queryFn: () => getExplorerSummary(filterParams), enabled: canView });
@@ -114,6 +120,19 @@ export default function ExplorerHome() {
     setActiveViewName("");
   }
 
+  useEffect(() => {
+    const shared = shareContextQuery.data?.saved_view;
+    if (!shared || appliedShareView.current) return;
+    appliedShareView.current = true;
+    applySavedView(shared.view_config, shared.name);
+  }, [shareContextQuery.data]);
+
+  function shareSavedView(viewId) {
+    setShareViewId(viewId);
+    setShowViews(false);
+    setShowShares(true);
+  }
+
   return (
     <main className="explorer-page">
       <header className="kop-topbar">
@@ -130,8 +149,9 @@ export default function ExplorerHome() {
       <div className="explorer-content">
         <div className="explorer-heading">
           <div><div className="small text-secondary mb-1">Kas Operasional Pusat</div><h1>Data Explorer</h1><p>Telusuri dan analisis laporan KOP dari satu tempat.</p>{activeViewName && <div className="kop-active-view"><Bookmark size={13}/> View aktif: {activeViewName} <button type="button" onClick={resetAppliedView} aria-label="Reset ke tampilan default" title="Reset ke tampilan default">×</button></div>}</div>
-          <div className="foundation-status"><ShieldCheck size={15}/> Session aktif</div>
+          <div className="foundation-status"><ShieldCheck size={15}/> {user?.accessType === "share" ? "Akses Tautan" : "Session aktif"}</div>
         </div>
+        {user?.accessType === "share" && <div className="alert alert-info small">Akses penerima: {user.actorLabel}. {shareContextQuery.data?.saved_view ? `Live View: ${shareContextQuery.data.saved_view.name}. Filter tidak dapat memperluas cakupan view.` : "Data dibatasi sesuai izin dan cakupan tautan."}</div>}
         {!canView ? <div className="explorer-access-denied">Akun atau tautan ini tidak memiliki permission untuk melihat Data Explorer.</div> : <>
           {reportsQuery.isError && <div className="alert alert-danger small">Gagal memuat daftar laporan: {getApiErrorMessage(reportsQuery.error)}</div>}
           <ExplorerFilters filters={filters} draftSearch={draftSearch} onDraftSearch={setDraftSearch} onSearch={handleSearch} onChange={changeFilter} onReset={resetFilters} reports={reportsQuery.data || []} options={optionsQuery.data || { periods: [], departments: [], accounts: [] }} showAdvanced={showAdvanced} onToggleAdvanced={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }} loading={transactionsQuery.isFetching}/>
@@ -144,6 +164,7 @@ export default function ExplorerHome() {
         {user?.permissions?.includes("imports.create") ? <button type="button" title="Periksa File Excel" aria-label="Buka Excel Inspector" onClick={() => setShowImport(true)}><FileSpreadsheet size={19}/></button> : <span title="Import membutuhkan permission imports.create" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>}
         {user?.permissions?.includes("transactions.restore") ? <button type="button" title="Deleted Transactions" aria-label="Buka Deleted Transactions" onClick={() => setShowTrash(true)}><Trash2 size={19}/></button> : null}
         {user?.permissions?.includes("imports.rollback") ? <button type="button" title="Safe Rollback Import" aria-label="Buka Safe Rollback" onClick={() => setShowRollback(true)}><RotateCcw size={19}/></button> : null}
+        {user?.permissions?.includes("shares.manage") && user?.accessType === "user" ? <button type="button" title="Kelola Share Links" aria-label="Buka Share Links" onClick={() => { setShareViewId(""); setShowShares(true); }}><Link2 size={19}/></button> : null}
         <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }}><SlidersHorizontal size={19}/></button>
         {user?.permissions?.includes("views.manage") ? <button type="button" title="Saved Views & Kolom" aria-label="Buka Saved Views" onClick={() => setShowViews(true)}><Bookmark size={19}/></button> : null}
         <span title="Grafik & Pivot — tahap berikutnya" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
@@ -155,7 +176,8 @@ export default function ExplorerHome() {
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)}/>}
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}
-      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onClose={() => setShowViews(false)}/>}
+      {showShares && <ShareLinksPanel defaultViewId={shareViewId} canManageViews={Boolean(user?.permissions?.includes("views.manage"))} onClose={() => setShowShares(false)}/>}
+      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onShare={user?.permissions?.includes("shares.manage") ? shareSavedView : null} onClose={() => setShowViews(false)}/>}
     </main>
   );
 }

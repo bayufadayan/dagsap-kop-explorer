@@ -59,7 +59,13 @@ export async function getSessionActor(session, allowExpiredAccess = false) {
   const link = await db.share_links.findByPk(session.share_link_id);
   const permissions = await readPermissions("share", session.share_link_id);
   if (!isLinkUsable(link, permissions)) return null;
-  return { accessSessionId: session.id, accessType: "share", shareLinkId: link.id, actorLabel: link.recipient_label, permissions, scopeType: link.scope_type, scopeReportId: link.scope_report_id };
+  let sharedView = null;
+  if (link.saved_view_id) {
+    const view = await db.saved_views.findByPk(link.saved_view_id);
+    if (!view || view.deleted_at) return null;
+    sharedView = { name: view.name, view_config: view.view_config };
+  }
+  return { accessSessionId: session.id, accessType: "share", shareLinkId: link.id, actorLabel: link.recipient_label, permissions, scopeType: link.scope_type, scopeReportId: link.scope_report_id, sharedView };
 }
 export async function refreshSession(req, res) {
   const token = req.cookies?.[REFRESH_COOKIE];

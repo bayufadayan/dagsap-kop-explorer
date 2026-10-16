@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { db } from "../../config/database.js";
 import { Router } from "express";
 import { authenticate, authorize } from "../../middlewares/authenticate.js";
 import { success } from "../../shared/http.js";
@@ -10,6 +12,18 @@ import { deletedTransactionsQuerySchema, transactionTrashActionSchema } from "./
 
 export const explorerRoutes = Router();
 explorerRoutes.use(authenticate, authorize("explorer.view"));
+// Audit each share-link read, including filtered queries and detail requests.
+explorerRoutes.use(async (req, res, next) => {
+  if (req.actor.accessType !== "share" || req.method !== "GET") return next();
+  try {
+    await db.access_audit_logs.create({
+      id: randomUUID(), event_type: "share.read", share_link_id: req.actor.shareLinkId,
+      access_session_id: req.actor.accessSessionId, actor_label_snapshot: req.actor.actorLabel,
+      after_data: { path: req.path }, request_id: res.locals.requestId, created_at: new Date()
+    });
+    next();
+  } catch (error) { next(error); }
+});
 
 explorerRoutes.get("/reports", async (req, res) => {
   const data = await getReports(req.actor, reportQuerySchema.parse(req.query));
