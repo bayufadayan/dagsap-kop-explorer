@@ -7,11 +7,11 @@ test("pivot is a real mode with chart/table navigation and server queries", asyn
   const home = await load("features/home/ExplorerHome.jsx");
   const api = await load("features/explorer/api/explorerApi.js");
   assert.match(home, /viewMode === "pivot"/);
-  assert.match(home, /<ExplorerPivot /);
+  assert.match(home, /<ExplorerPivot\s/);
   assert.match(home, /enabled: canView && viewMode === "pivot"/);
   assert.match(
     home,
-    /getExplorerPivot\(\{ \.\.\.filterParams, row_dimension: pivotRowDimension, column_dimension: pivotColumnDimension \}\)/,
+    /getExplorerPivot\(\{[\s\S]*?\.\.\.filterParams,[\s\S]*?row_dimension: pivotRowDimension,[\s\S]*?column_dimension: pivotColumnDimension,[\s\S]*?\}\)/,
   );
   assert.match(api, /api\.get\("\/explorer\/pivot"/);
 });

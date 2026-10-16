@@ -133,7 +133,7 @@ export default function ExplorerFilters({
               <option value="">Semua Akun</option>
               {options.accounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.code} — {account.name}
+                  {account.code}: {account.name}
                 </option>
               ))}
             </select>

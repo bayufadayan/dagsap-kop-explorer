@@ -166,7 +166,7 @@ export default function ExplorerChart({
                         <div
                           className="kop-chart-line"
                           key={field}
-                          title={`${name} — ${labels[field]}: ${formatMoney(group[field])}`}
+                          title={`${name}: ${labels[field]} ${formatMoney(group[field])}`}
                         >
                           <button
                             type="button"

@@ -18,7 +18,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
   const totals = reconciliation.totals;
 
   function formatRupiah(value) {
-    if (value === null || value === undefined) return "—";
+    if (value === null || value === undefined) return "-";
     const [whole, fraction = "00"] = String(value).split(".");
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     return `Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
@@ -81,7 +81,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
       >
         <AlertTriangle size={16} />
         <span>
-          Rekonsiliasi: <strong>{reconciliation.status}</strong> — {reconciliation.reason}
+          Rekonsiliasi: <strong>{reconciliation.status}</strong>. {reconciliation.reason}
         </span>
       </div>
       {totals?.footer && (
@@ -215,8 +215,8 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                   {rows.map((item) => (
                     <tr key={item.id}>
                       <td>{item.row_number}</td>
-                      <td>{item.data?.transaction_date || "—"}</td>
-                      <td>{item.data?.description || "—"}</td>
+                      <td>{item.data?.transaction_date || "-"}</td>
+                      <td>{item.data?.description || "-"}</td>
                       <td>
                         <span className="badge text-bg-light">{item.match_status}</span>
                       </td>

@@ -1,45 +1,72 @@
 :root {
+  color-scheme: light;
   font-family:
-    Inter,
+    "Segoe UI Variable",
+    "Segoe UI",
+    Aptos,
     system-ui,
     -apple-system,
-    "Segoe UI",
     sans-serif;
-  color: #253b32;
+  color: #17211c;
+  background: #f3f5f1;
   font-synthesis: none;
+  --kop-ink: #17211c;
+  --kop-ink-soft: #425149;
+  --kop-muted: #68776f;
+  --kop-green: #0e8248;
+  --kop-green-dark: #09683a;
+  --kop-green-soft: #e1f1e7;
+  --kop-paper: #ffffff;
+  --kop-canvas: #f3f5f1;
+  --kop-sage: #e9eee9;
+  --kop-line: #d9e0da;
+  --kop-line-strong: #c5cec7;
+  --kop-danger: #a43c32;
+  --kop-warning: #8a5a14;
+  --kop-radius-control: 9px;
+  --kop-radius-surface: 18px;
+  --kop-shadow-dialog: 0 28px 80px rgba(19, 34, 25, 0.2);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  min-width: 320px;
+  background: var(--kop-canvas);
+}
+
 body {
   margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: hidden;
 }
 
 .btn-kop {
-  background: #166647;
+  min-height: 44px;
+  background: var(--kop-green);
   color: #fff;
-  border: 1px solid #166647;
-  padding: 11px 16px;
-  border-radius: 9px;
-  font-weight: 600;
+  border: 1px solid var(--kop-green);
+  padding: 10px 17px;
+  border-radius: var(--kop-radius-control);
+  font-weight: 700;
+  box-shadow: none;
 }
 
-.btn-kop:hover {
-  background: #104e38;
+.btn-kop:hover,
+.btn-kop:active {
+  background: var(--kop-green-dark);
+  border-color: var(--kop-green-dark);
   color: #fff;
-}
-
-/* TASK 8C — consistent keyboard focus, touch targets and comfortable reading. */
-:root {
-  color-scheme: light;
 }
 
 body {
   font-size: 14px;
   line-height: 1.5;
-  background: #f6f9f7;
+  background: var(--kop-canvas);
+  color: var(--kop-ink);
 }
 
 button,
@@ -53,9 +80,53 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.form-control,
+.form-select {
+  border-color: var(--kop-line);
+  border-radius: var(--kop-radius-control);
+  color: var(--kop-ink);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--kop-green);
+  box-shadow: 0 0 0 3px rgba(15, 138, 75, 0.14);
+}
+
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid #23855c !important;
-  outline-offset: 2px;
+  outline: 3px solid var(--kop-green) !important;
+  outline-offset: 3px;
+}
+
+.kop-app-loading {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background-color: var(--kop-canvas);
+  background-image: radial-gradient(circle, #c8d0ca 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--kop-ink-soft);
+}
+
+.kop-app-loading-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--kop-line-strong);
+  border-radius: 14px;
+  background: var(--kop-paper);
+  color: var(--kop-green);
+  font-size: 24px;
+  font-weight: 800;
+  box-shadow: 0 12px 30px rgba(19, 34, 25, 0.09);
+}
+
+.kop-app-loading p {
+  margin: 0;
+  font-weight: 650;
 }
 
 @media (prefers-reduced-motion: reduce) {

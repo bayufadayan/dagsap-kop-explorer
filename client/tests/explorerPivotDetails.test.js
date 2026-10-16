@@ -10,7 +10,7 @@ test("Pivot defaults to daily view and requests inline scoped details", async ()
   const detail = await load("features/pivot/components/ExplorerPivotDetails.jsx");
   const api = await load("features/explorer/api/explorerApi.js");
   assert.match(home, /useState\("date"\)/);
-  assert.match(home, /<ExplorerPivot filters=\{filterParams\}/);
+  assert.match(home, /<ExplorerPivot[\s\S]*?filters=\{filterParams\}/);
   assert.match(pivot, /value: "date", label: "Tanggal transaksi"/);
   assert.match(pivot, /<ExplorerPivotDetails/);
   assert.match(detail, /getExplorerPivotDetails\(params\)/);

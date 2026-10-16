@@ -108,7 +108,7 @@ export default function ImportRollbackPanel({ onClose }) {
               .filter((b) => b.status !== "rolled_back")
               .map((batch) => (
                 <option key={batch.id} value={batch.id}>
-                  {batch.filename} — {batch.status} · {batch.inserted_count} baru,{" "}
+                  {batch.filename}: {batch.status} · {batch.inserted_count} baru,{" "}
                   {batch.updated_count} revisi
                 </option>
               ))}
@@ -186,7 +186,7 @@ export default function ImportRollbackPanel({ onClose }) {
                           <td>Baris {row.row_number}</td>
                           <td>{row.operation || row.decision}</td>
                           <td>{row.state}</td>
-                          <td>{row.reason || "—"}</td>
+                          <td>{row.reason || "-"}</td>
                         </tr>
                       ))}
                       {preview.masters.slice(0, 30).map((row) => (
@@ -194,7 +194,7 @@ export default function ImportRollbackPanel({ onClose }) {
                           <td>Master: {row.name}</td>
                           <td>{row.operation || row.type}</td>
                           <td>{row.state}</td>
-                          <td>{row.reason || "—"}</td>
+                          <td>{row.reason || "-"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -249,7 +249,7 @@ export default function ImportRollbackPanel({ onClose }) {
               <strong>
                 {result.status === "rolled_back"
                   ? "Rollback selesai"
-                  : "Rollback sebagian — perlu review manual"}
+                  : "Rollback sebagian, perlu review manual"}
               </strong>
               <div>
                 {result.summary.reverted_transactions} transaksi dan{" "}

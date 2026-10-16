@@ -43,9 +43,7 @@ export default function ExplorerTable({
               : `${(pagination?.total ?? 0).toLocaleString("id-ID")} record ditemukan`}
           </p>
         </div>
-        <span className="explorer-data-status">
-          <span /> Data Database
-        </span>
+        <span className="explorer-data-status">Sumber: database</span>
       </div>
       {error ? (
         <div className="explorer-table-state" role="alert">
@@ -115,8 +113,6 @@ export default function ExplorerTable({
                 <tr
                   key={row.id}
                   className={row.record_type === "opening_balance" ? "explorer-opening-row" : ""}
-                  onClick={() => onDetail(row.id)}
-                  title="Klik untuk melihat detail transaksi"
                 >
                   <td className="explorer-action-cell">
                     <button
@@ -157,18 +153,18 @@ export default function ExplorerTable({
                       {column.key === "period" && (
                         <span className="explorer-period-badge">{row.period}</span>
                       )}
-                      {column.key === "pic_name" && (row.pic_name || "—")}
-                      {column.key === "department" && (row.department?.name || "—")}
-                      {column.key === "account" && (row.account?.code || "—")}
+                      {column.key === "pic_name" && (row.pic_name || "-")}
+                      {column.key === "department" && (row.department?.name || "-")}
+                      {column.key === "account" && (row.account?.code || "-")}
                       {column.key === "description" && (
                         <>
                           {row.record_type === "opening_balance" && (
                             <span className="explorer-opening-tag">Saldo Awal</span>
                           )}
-                          {row.description || "—"}
+                          {row.description || "-"}
                         </>
                       )}
-                      {column.key === "reference_no" && (row.reference_no || "—")}
+                      {column.key === "reference_no" && (row.reference_no || "-")}
                       {column.key === "debit" && formatMoney(row.debit)}
                       {column.key === "credit" && formatMoney(row.credit)}
                       {column.key === "reported_balance" && formatMoney(row.reported_balance)}

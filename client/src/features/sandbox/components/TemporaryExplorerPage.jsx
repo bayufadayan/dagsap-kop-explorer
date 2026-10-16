@@ -466,14 +466,14 @@ export default function TemporaryExplorerPage({ data, onBack, onChangeFile }) {
                             )
                           ) : ["debit", "credit", "reported_balance"].includes(column.key) ? (
                             row[column.key] === null ? (
-                              "—"
+                              "-"
                             ) : (
                               formatTemporaryMoney(row[column.key])
                             )
                           ) : column.key === "row_number" ? (
                             row.row_number
                           ) : (
-                            row[column.key] || "—"
+                            row[column.key] || "-"
                           )}
                         </td>
                       ))}
@@ -553,9 +553,9 @@ export default function TemporaryExplorerPage({ data, onBack, onChangeFile }) {
                     <strong>
                       {["debit", "credit", "reported_balance"].includes(column.key)
                         ? selectedRow[column.key] === null
-                          ? "—"
+                          ? "-"
                           : formatTemporaryMoney(selectedRow[column.key])
-                        : selectedRow[column.key] || "—"}
+                        : selectedRow[column.key] || "-"}
                     </strong>
                   </div>
                 ))}

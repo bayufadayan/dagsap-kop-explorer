@@ -37,9 +37,12 @@ export default function App() {
 
   if (!ready)
     return (
-      <div className="d-flex align-items-center justify-content-center min-vh-100 text-secondary">
-        Menyiapkan KOP Explorer...
-      </div>
+      <main className="kop-app-loading" aria-live="polite" aria-busy="true">
+        <div className="kop-app-loading-mark" aria-hidden="true">
+          K
+        </div>
+        <p>Menyiapkan ruang kerja KOP Explorer</p>
+      </main>
     );
   return user ? <ExplorerHome /> : <LoginPage />;
 }

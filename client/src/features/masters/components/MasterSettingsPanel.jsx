@@ -240,7 +240,7 @@ export default function MasterSettingsPanel({ onClose }) {
                                   )}
                                   <td className="master-row-name">{row.name}</td>
                                   {type === "pic-mappings" && (
-                                    <td>{row.department?.name || "—"}</td>
+                                    <td>{row.department?.name || "-"}</td>
                                   )}
                                   <td>
                                     <span

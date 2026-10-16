@@ -146,12 +146,12 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             <option value="">Pilih akun</option>
             {selectedAccount && !visibleAccounts.some((item) => item.id === selectedAccount.id) && (
               <option value={selectedAccount.id}>
-                {selectedAccount.code} — {selectedAccount.name}
+                {selectedAccount.code}: {selectedAccount.name}
               </option>
             )}
             {visibleAccounts.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.code} — {item.name}
+                {item.code}: {item.name}
               </option>
             ))}
           </select>

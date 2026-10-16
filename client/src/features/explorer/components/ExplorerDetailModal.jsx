@@ -171,7 +171,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                 <div className="explorer-modal-body">
                   {data.record_type === "opening_balance" && (
                     <div className="explorer-modal-note">
-                      Record Saldo Awal — tidak termasuk total debet atau kredit operasional.
+                      Record Saldo Awal tidak termasuk total debet atau kredit operasional.
                     </div>
                   )}
                   <div className="explorer-detail-grid">
@@ -189,16 +189,16 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                     </div>
                     <div>
                       <span>PIC</span>
-                      <strong>{data.pic_name || "—"}</strong>
+                      <strong>{data.pic_name || "-"}</strong>
                     </div>
                     <div>
                       <span>Departemen</span>
-                      <strong>{data.department?.name || "—"}</strong>
+                      <strong>{data.department?.name || "-"}</strong>
                     </div>
                     <div>
                       <span>Akun</span>
                       <strong>
-                        {data.account ? `${data.account.code} — ${data.account.name}` : "—"}
+                        {data.account ? `${data.account.code}: ${data.account.name}` : "-"}
                       </strong>
                     </div>
                     <div className="explorer-detail-span">
@@ -207,7 +207,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                     </div>
                     <div className="explorer-detail-span">
                       <span>Nomor Referensi</span>
-                      <strong>{data.reference_no || "—"}</strong>
+                      <strong>{data.reference_no || "-"}</strong>
                     </div>
                   </div>
                   <div className="explorer-modal-money">

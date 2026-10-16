@@ -261,7 +261,7 @@
   }
 }
 
-/* TASK 8B.1: expand a Pivot group in place without losing the context of its totals. */
+/* Keep expanded Pivot details in place so their totals remain visible. */
 .kop-pivot-row-toggle {
   border: 0;
   background: transparent;
@@ -412,7 +412,7 @@
   font-size: 12px;
 }
 
-/* TASK 8C — drill-down controls remain visible and useful on narrow screens. */
+/* Keep drill-down controls visible and useful on narrow screens. */
 .kop-pivot {
   margin: 0 0 18px;
   box-shadow: 0 3px 14px #173e2906;

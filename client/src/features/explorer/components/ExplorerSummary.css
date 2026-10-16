@@ -1,91 +1,112 @@
-.explorer-summary-grid {
+.explorer-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 17px;
-}
-
-.explorer-summary-card {
-  background: #fff;
-  border: 1px solid #e1eae4;
-  border-radius: 12px;
-  padding: 14px 15px;
-  min-width: 0;
-}
-
-.explorer-summary-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #718a7c;
-  margin-bottom: 9px;
-}
-
-.explorer-summary-label svg {
-  color: #368363;
-}
-
-.explorer-summary-card strong {
-  display: block;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.6fr);
+  margin-bottom: 18px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 21px;
+  border: 1px solid var(--kop-line);
+  border-radius: var(--kop-radius-surface);
+  background: var(--kop-paper);
+}
+
+.explorer-summary-primary {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 23px 25px;
+  background: var(--kop-ink);
+  color: #fff;
+}
+
+.explorer-summary-primary > span {
+  color: #b9c5bd;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.explorer-summary-primary strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(25px, 3vw, 39px);
   font-weight: 700;
-  letter-spacing: -0.5px;
-  color: #214c38;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.explorer-summary-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.explorer-summary-list > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 17px;
+  padding: 23px 21px;
+  border-right: 1px solid var(--kop-line);
+}
+
+.explorer-summary-list > div:last-child {
+  border-right: 0;
+}
+
+.explorer-summary-list dt {
+  color: var(--kop-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.explorer-summary-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--kop-ink);
+  font-size: clamp(17px, 1.65vw, 25px);
+  font-weight: 690;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
 }
 
 .explorer-summary-loading {
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  color: #8ba197 !important;
+  color: #87948c !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
 }
 
-@media (max-width: 840px) {
-  .explorer-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 900px) {
+  .explorer-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .explorer-summary-primary {
+    min-height: 126px;
   }
 }
 
-@media (max-width: 460px) {
-  .explorer-summary-card {
-    padding: 12px;
+@media (max-width: 620px) {
+  .explorer-summary-list {
+    grid-template-columns: 1fr;
   }
 
-  .explorer-summary-card strong {
-    font-size: 17px;
-  }
-}
-
-/* TASK 8C — don't hide financial values with ellipses. */
-.explorer-summary-card {
-  min-height: 103px;
-  box-shadow: 0 3px 14px #173e2906;
-}
-
-.explorer-summary-card strong {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(17px, 1.55vw, 23px);
-}
-
-.explorer-summary-label {
-  font-size: 12px;
-  margin-bottom: 12px;
-}
-
-@media (max-width: 460px) {
-  .explorer-summary-card {
-    min-height: 94px;
+  .explorer-summary-list > div {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 16px;
+    padding: 16px 18px;
+    border-right: 0;
+    border-bottom: 1px solid var(--kop-line);
   }
 
-  .explorer-summary-card strong {
-    font-size: clamp(15px, 4vw, 19px);
+  .explorer-summary-list > div:last-child {
+    border-bottom: 0;
+  }
+
+  .explorer-summary-list dd {
+    text-align: right;
   }
 }

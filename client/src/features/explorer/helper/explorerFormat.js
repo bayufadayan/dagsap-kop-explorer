@@ -1,5 +1,5 @@
 export function formatMoney(value) {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "-";
   const text = String(value);
   const match = text.match(/^(-?)(\d+)(?:\.(\d+))?$/);
   if (!match) return text;
@@ -9,7 +9,7 @@ export function formatMoney(value) {
 }
 
 export function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return new Intl.DateTimeFormat("id-ID", {

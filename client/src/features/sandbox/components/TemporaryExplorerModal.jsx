@@ -44,7 +44,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     (_, index) => {
       const letter = columnLabel(index + 1);
       const name = textValue(header?.getCell(index + 1).value);
-      return { value: letter, label: `${letter}${name ? ` — ${name}` : ""}` };
+      return { value: letter, label: `${letter}${name ? `: ${name}` : ""}` };
     },
   );
   const months = [
@@ -275,7 +275,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
                           }))
                         }
                       >
-                        <option value="">— Tidak dipetakan —</option>
+                        <option value="">Tidak dipetakan</option>
                         {columns.map((column) => (
                           <option key={column.value} value={column.value}>
                             {column.label}
@@ -327,8 +327,8 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
                         {preview.rows.slice(0, 5).map((row) => (
                           <tr key={row.row_number}>
                             <td>{row.row_number}</td>
-                            <td>{row.transaction_date || "—"}</td>
-                            <td>{row.pic_name || "—"}</td>
+                            <td>{row.transaction_date || "-"}</td>
+                            <td>{row.pic_name || "-"}</td>
                             <td className="kop-sandbox-preview-description" title={row.description}>
                               {row.description}
                             </td>

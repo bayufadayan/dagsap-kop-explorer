@@ -28,7 +28,7 @@ export default function ExplorerTransactionHistory({ transactionId }) {
   function display(field, value) {
     if (field === "deleted_at")
       return value ? `Trash (${new Date(value).toLocaleString("id-ID")})` : "Aktif";
-    if (value == null || value === "") return "—";
+    if (value == null || value === "") return "-";
     if (["debit", "credit"].includes(field)) return formatMoney(value);
     if (field === "transaction_date") return formatDate(value);
     return String(value);
@@ -59,7 +59,7 @@ export default function ExplorerTransactionHistory({ transactionId }) {
               <span>{new Date(revision.created_at).toLocaleString("id-ID")}</span>
             </div>
             <p>
-              {revision.actor_label || "—"} · {revision.source}
+              {revision.actor_label || "-"} · {revision.source}
               {revision.reason ? ` · Alasan: ${revision.reason}` : ""}
             </p>
             <div className="explorer-history-changes">

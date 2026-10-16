@@ -2,7 +2,7 @@ import "./ImportInspectorModal.css";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { prepareOfficialImport } from "../api/importsApi";
 import {
@@ -18,6 +18,8 @@ import OfficialImportDraftResults from "./OfficialImportDraftResults";
 
 export default function ImportInspectorModal({ onClose }) {
   const queryClient = useQueryClient();
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
   const [file, setFile] = useState(null);
   const [workbook, setWorkbook] = useState(null);
   const [sheetName, setSheetName] = useState("");
@@ -41,16 +43,41 @@ export default function ImportInspectorModal({ onClose }) {
     (_, index) => {
       const letter = columnLabel(index + 1);
       const name = textValue(header?.getCell(index + 1).value);
-      return { value: letter, label: `${letter}${name ? ` — ${name}` : ""}` };
+      return { value: letter, label: `${letter}${name ? `: ${name}` : ""}` };
     },
   );
 
   useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    closeButtonRef.current?.focus();
+
     function handleKey(event) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
+
     document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("keydown", handleKey);
+      previouslyFocused?.focus?.();
+    };
   }, [onClose]);
 
   async function handleFile(event) {
@@ -142,6 +169,7 @@ export default function ImportInspectorModal({ onClose }) {
       }}
     >
       <section
+        ref={dialogRef}
         className="kop-import-dialog"
         role="dialog"
         aria-modal="true"
@@ -149,11 +177,12 @@ export default function ImportInspectorModal({ onClose }) {
       >
         <header className="kop-import-header">
           <div>
-            <span className="kop-import-eyebrow">TASK 4A / Excel Import</span>
+            <span className="kop-import-eyebrow">Excel inspector</span>
             <h2 id="kop-import-heading">Periksa File Excel</h2>
-            <p>Inspeksi struktur laporan sebelum validasi dan import resmi.</p>
+            <p>Pastikan sheet, header, dan kolom terbaca sebelum data masuk ke proses validasi.</p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             className="kop-import-close"
             onClick={onClose}
@@ -163,34 +192,45 @@ export default function ImportInspectorModal({ onClose }) {
           </button>
         </header>
         <div className="kop-import-body">
-          <div className="kop-import-alert">
-            <FileSpreadsheet size={18} />
-            <div>
-              <strong>Mode inspeksi lokal.</strong> Inspeksi awal dilakukan di browser. Hanya jika
-              kamu menekan Validasi Resmi, file dikirim ke backend dan hasilnya disimpan sebagai
-              draft review. Transaksi aktif belum berubah.
-            </div>
-          </div>
           <div className="kop-import-choose">
-            <label htmlFor="kop-import-file" className="form-label">
-              File laporan (.xlsx)
+            <label htmlFor="kop-import-file" className="kop-import-file-picker">
+              <FileSpreadsheet size={24} aria-hidden="true" />
+              <span className="kop-import-file-copy">
+                <strong>{file ? file.name : "Pilih file laporan"}</strong>
+                <small>
+                  {file
+                    ? `${(file.size / 1024).toFixed(0)} KB, siap diperiksa kembali`
+                    : "Format .xlsx dengan ukuran maksimal 8 MB"}
+                </small>
+              </span>
+              <span className="kop-import-browse">{file ? "Ganti file" : "Pilih file"}</span>
             </label>
             <input
               id="kop-import-file"
-              className="form-control"
+              className="kop-import-file-input"
               type="file"
               accept=".xlsx"
               onChange={handleFile}
             />
-            {file && (
-              <div className="small text-secondary mt-1">
-                {file.name} · {(file.size / 1024).toFixed(0)} KB
-              </div>
-            )}
+          </div>
+          <div className="kop-import-alert">
+            Inspeksi awal berlangsung di browser. File baru dikirim ke backend saat kamu memilih
+            Validasi Resmi, dan transaksi aktif belum berubah pada tahap ini.
           </div>
           {loading && (
-            <div className="kop-import-loading">
-              <LoaderCircle size={18} /> Membaca workbook...
+            <div className="kop-import-loading" role="status">
+              <div className="kop-import-loading-copy">
+                <LoaderCircle size={18} />
+                <div>
+                  <strong>Memeriksa struktur file</strong>
+                  <span>Membaca sheet, posisi header, dan format kolom.</span>
+                </div>
+              </div>
+              <div className="kop-import-skeleton" aria-hidden="true">
+                {Array.from({ length: 35 }, (_, index) => (
+                  <span key={index} />
+                ))}
+              </div>
             </div>
           )}
           {error && (
@@ -200,6 +240,12 @@ export default function ImportInspectorModal({ onClose }) {
           )}
           {workbook && (
             <>
+              <div className="kop-import-file-status">
+                <CheckCircle2 size={17} />
+                <span>
+                  <strong>File berhasil dibaca.</strong> Periksa hasil deteksi sebelum melanjutkan.
+                </span>
+              </div>
               <div className="kop-import-controls">
                 <label>
                   Sheet
@@ -290,7 +336,7 @@ export default function ImportInspectorModal({ onClose }) {
                         setMapping((prev) => ({ ...prev, [field.key]: event.target.value }));
                       }}
                     >
-                      <option value="">— Tidak dipetakan —</option>
+                      <option value="">Tidak dipetakan</option>
                       {columns.map((col) => (
                         <option key={col.value} value={col.value}>
                           {col.label}
@@ -340,13 +386,13 @@ export default function ImportInspectorModal({ onClose }) {
                       {previews.map((row) => (
                         <tr key={row.row_number}>
                           <td>{row.row_number}</td>
-                          <td>{row.transaction_date || "—"}</td>
-                          <td>{row.pic_name || "—"}</td>
-                          <td>{row.account_code || "—"}</td>
+                          <td>{row.transaction_date || "-"}</td>
+                          <td>{row.pic_name || "-"}</td>
+                          <td>{row.account_code || "-"}</td>
                           <td className="kop-import-description">{row.description}</td>
-                          <td>{row.debit ?? "—"}</td>
-                          <td>{row.credit ?? "—"}</td>
-                          <td>{row.period || "—"}</td>
+                          <td>{row.debit ?? "-"}</td>
+                          <td>{row.credit ?? "-"}</td>
+                          <td>{row.period || "-"}</td>
                           <td>
                             {row.issues.length ? (
                               <span className="text-danger" title={row.issues.join("; ")}>
@@ -382,7 +428,7 @@ export default function ImportInspectorModal({ onClose }) {
               {result?.ready && !serverDraft && (
                 <button
                   type="button"
-                  className="btn btn-success btn-sm mt-3"
+                  className="btn btn-kop kop-import-validate"
                   disabled={serverLoading}
                   onClick={handleOfficialPrepare}
                 >

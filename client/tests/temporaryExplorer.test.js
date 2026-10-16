@@ -119,8 +119,8 @@ test("temporary explorer has no persistence or network write dependency", async 
     new URL("../src/features/sandbox/components/TemporaryExplorerModal.jsx", import.meta.url),
     "utf8",
   );
-  const parent = await readFile(
-    new URL("../src/features/home/ExplorerHome.jsx", import.meta.url),
+  const commandBar = await readFile(
+    new URL("../src/features/home/ExplorerCommandBar.jsx", import.meta.url),
     "utf8",
   );
   assert.doesNotMatch(
@@ -128,7 +128,7 @@ test("temporary explorer has no persistence or network write dependency", async 
     // eslint-disable-next-line no-useless-escape
     /(?:localStorage\s*[.\[]|sessionStorage\s*[.\[]|indexedDB\s*[.\[]|fetch\(|axios\.|api\.post|api\.put|api\.patch)/i,
   );
-  assert.match(parent, /permissions\?\.includes\("explorer\.sandbox"\)/);
+  assert.match(commandBar, /permissions\.includes\("explorer\.sandbox"\)/);
   assert.match(component, /inspectRows\(/);
   assert.match(component, /Lihat Data/);
   const page = await readFile(
@@ -182,8 +182,8 @@ test("standalone temporary page uses parsed rows and never sends Excel to backen
     "utf8",
   );
   assert.match(modal, /Lihat Data/);
-  assert.match(modal, /onView\(\{ rows: preview\.rows/);
-  assert.match(home, /if \(temporaryData\) return <TemporaryExplorerPage/);
+  assert.match(modal, /onView\(\{[\s\S]*?rows: preview\.rows/);
+  assert.match(home, /if \(temporaryData\)[\s\S]*?return \([\s\S]*?<TemporaryExplorerPage/);
   assert.match(page, /onBack/);
   assert.match(page, /onChangeFile/);
   assert.doesNotMatch(

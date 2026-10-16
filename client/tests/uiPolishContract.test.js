@@ -12,7 +12,10 @@ test("mode switch stays visible and uses the same viewMode state for saved views
     assert.match(home, new RegExp(`onClick=\\{\\(\\) => setViewMode\\("${mode}"\\)\\}`));
   }
   assert.match(home, /<SavedViewsPanel[^>]*viewMode=\{viewMode\}/);
-  assert.match(home, /className="kop-floating-toolbar"/);
+  assert.match(home, /<ExplorerCommandBar/);
+  const commandBar = await source("features/home/ExplorerCommandBar.jsx");
+  assert.match(commandBar, /className="kop-command-bar"/);
+  assert.match(commandBar, />Periksa Excel</);
 });
 
 test("filter count and table detail action have keyboard-readable labels", async () => {
@@ -26,13 +29,14 @@ test("filter count and table detail action have keyboard-readable labels", async
   assert.match(table, /aria-sort=/);
 });
 
-test("mobile dock, visible amounts and reduced motion have style guards", async () => {
-  const home = await source("features/home/ExplorerHome.css");
+test("responsive command bar, visible amounts and reduced motion have style guards", async () => {
+  const commandBar = await source("features/home/ExplorerCommandBar.css");
   const summary = await source("features/explorer/components/ExplorerSummary.css");
   const global = await source("styles/global.css");
-  assert.match(home, /max-width:calc\(100vw - 24px\)/);
-  assert.match(home, /overflow-x:auto/);
-  assert.match(summary, /white-space:normal/);
-  assert.match(global, /prefers-reduced-motion:reduce/);
+  assert.match(commandBar, /overflow-x:\s*auto/);
+  assert.match(commandBar, /min-height:\s*44px/);
+  assert.match(summary, /overflow-wrap:\s*anywhere/);
+  assert.match(summary, /font-variant-numeric:\s*tabular-nums/);
+  assert.match(global, /prefers-reduced-motion:\s*reduce/);
   assert.match(global, /focus-visible/);
 });

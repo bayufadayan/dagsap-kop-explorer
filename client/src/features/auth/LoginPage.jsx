@@ -1,6 +1,6 @@
 import "./LoginPage.css";
 
-import { ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import { useState } from "react";
 
 import api, { prepareCsrf } from "../../api/client";
@@ -31,64 +31,72 @@ export default function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="login-intro">
-        <div className="brand-symbol">K</div>
-        <div className="login-wordmark">
-          KOP <span>Explorer</span>
+      <header className="login-brandbar">
+        <div className="login-brand-lockup">
+          <div className="brand-symbol" aria-hidden="true">
+            K
+          </div>
+          <span>KOP Explorer</span>
         </div>
-        <p>Data kas yang lebih mudah ditelusuri, diperiksa, dan dipahami.</p>
-        <div className="login-intro-note">
-          <ShieldCheck size={17} /> Pengelolaan data dengan permission dan riwayat perubahan
-        </div>
-      </section>
-      <section className="login-panel">
-        <div className="login-panel-inner">
-          <div className="small text-uppercase fw-semibold login-eyebrow">Akses Pengelola</div>
-          <h1>Selamat datang</h1>
-          <p className="text-secondary mb-4">Masuk menggunakan akun pengelola KOP Explorer.</p>
-          <form onSubmit={handleSubmit}>
-            <label htmlFor="username" className="form-label">
-              Username
-            </label>
-            <input
-              id="username"
-              className="form-control mb-3"
-              autoComplete="username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-            />
-            <label htmlFor="password" className="form-label">
-              Password
-            </label>
-            <input
-              id="password"
-              className="form-control mb-3"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-            {error && (
-              <div className="alert alert-danger py-2 small" role="alert">
-                {error}
-              </div>
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn btn-kop w-100 d-flex align-items-center justify-content-center gap-2"
-            >
-              {loading ? "Memproses..." : "Masuk ke Explorer"}
-              <ArrowRight size={17} />
-            </button>
-          </form>
-          <p className="login-security">
-            <LockKeyhole size={13} /> KOP Explorer · Private Workspace
+        <span className="login-workspace-label">Workspace internal</span>
+      </header>
+      <div className="login-layout">
+        <section className="login-intro" aria-labelledby="login-product-name">
+          <h1 className="login-wordmark" id="login-product-name">
+            KOP <span>Explorer</span>
+          </h1>
+          <p>
+            Telusuri laporan kas, periksa transaksi, dan validasi file Excel dalam satu ruang kerja.
           </p>
-        </div>
-      </section>
+          <div className="login-intro-note">
+            <span aria-hidden="true" />
+            Akses mengikuti permission dan riwayat perubahan tersimpan.
+          </div>
+        </section>
+        <section className="login-panel" aria-labelledby="login-heading">
+          <div className="login-panel-inner">
+            <div className="login-panel-index">Akses pengelola</div>
+            <h2 id="login-heading">Masuk ke ruang kerja</h2>
+            <p>Gunakan akun KOP Explorer yang sudah diberikan kepada kamu.</p>
+            <form onSubmit={handleSubmit}>
+              <label htmlFor="username" className="form-label">
+                Username
+              </label>
+              <input
+                id="username"
+                className="form-control"
+                autoComplete="username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                required
+              />
+              <label htmlFor="password" className="form-label">
+                Password
+              </label>
+              <input
+                id="password"
+                className="form-control"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              {error && (
+                <div className="login-error" role="alert">
+                  {error}
+                </div>
+              )}
+              <button type="submit" disabled={loading} className="btn btn-kop login-submit">
+                {loading ? "Memeriksa akun..." : "Masuk ke KOP Explorer"}
+              </button>
+            </form>
+            <p className="login-security">
+              <LockKeyhole size={14} /> Private workspace
+            </p>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

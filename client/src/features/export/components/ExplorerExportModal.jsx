@@ -56,7 +56,7 @@ export default function ExplorerExportModal({ filters, sortBy, sortOrder, total,
             </div>
           )}
           <div className="kop-export-count">
-            <strong>{total === undefined ? "—" : Number(total).toLocaleString("id-ID")}</strong>
+            <strong>{total === undefined ? "-" : Number(total).toLocaleString("id-ID")}</strong>
             <span>record sesuai filter saat ini</span>
           </div>
           <p>

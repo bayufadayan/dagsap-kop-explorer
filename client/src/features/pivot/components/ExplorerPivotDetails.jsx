@@ -96,13 +96,13 @@ export default function ExplorerPivotDetails({
                 {rows.map((item) => (
                   <tr key={item.id}>
                     <td>{item.transaction_date}</td>
-                    <td className="kop-pivot-description">{item.description || "—"}</td>
-                    <td>{item.pic_name || "—"}</td>
-                    <td>{item.department?.name || "—"}</td>
+                    <td className="kop-pivot-description">{item.description || "-"}</td>
+                    <td>{item.pic_name || "-"}</td>
+                    <td>{item.department?.name || "-"}</td>
                     <td title={item.account?.name || ""}>
-                      {item.account ? `${item.account.code} — ${item.account.name}` : "—"}
+                      {item.account ? `${item.account.code}: ${item.account.name}` : "-"}
                     </td>
-                    <td>{item.reference_no || "—"}</td>
+                    <td>{item.reference_no || "-"}</td>
                     <td className="kop-pivot-money">{formatMoney(item.debit)}</td>
                     <td className="kop-pivot-money">{formatMoney(item.credit)}</td>
                   </tr>

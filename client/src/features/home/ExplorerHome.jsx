@@ -4,19 +4,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Bookmark,
-  Download,
-  FileSpreadsheet,
-  FlaskConical,
   LayoutGrid,
-  Link2,
   LockKeyhole,
   LogOut,
-  RotateCcw,
-  Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Table2,
-  Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -48,6 +40,7 @@ import { getShareContext } from "../shares/api/sharesApi";
 import ShareLinksPanel from "../shares/components/ShareLinksPanel";
 import SavedViewsPanel from "../views/components/SavedViewsPanel";
 import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
+import ExplorerCommandBar from "./ExplorerCommandBar";
 
 export default function ExplorerHome() {
   const user = useAuthStore((state) => state.user);
@@ -298,32 +291,60 @@ export default function ExplorerHome() {
   return (
     <main className="explorer-page">
       <header className="kop-topbar">
-        <div className="d-flex align-items-center gap-3">
-          <div className="kop-logo">K</div>
+        <div className="kop-brand-lockup">
+          <div className="kop-logo" aria-hidden="true">
+            K
+          </div>
           <div className="kop-name">
             KOP <span>Explorer</span>
           </div>
-          <span className="kop-foundation-chip d-none d-sm-inline-flex">Data Explorer</span>
         </div>
-        <div className="d-flex align-items-center gap-2">
-          <span className="kop-username d-none d-sm-block">{user?.actorLabel || "Pengelola"}</span>
+        <div className="kop-user-control">
+          <span className="kop-user-avatar" aria-hidden="true">
+            {(user?.actorLabel || "P").trim().charAt(0).toUpperCase()}
+          </span>
+          <span className="kop-username">{user?.actorLabel || "Pengelola"}</span>
           <button
-            className="btn btn-sm kop-icon-button"
-            title="Logout"
+            type="button"
+            className="kop-logout-button"
             onClick={handleLogout}
             disabled={loggingOut}
             aria-label="Logout"
           >
             <LogOut size={18} />
+            <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
           </button>
         </div>
       </header>
+      <ExplorerCommandBar
+        user={user}
+        showAdvanced={showAdvanced}
+        onImport={() => setShowImport(true)}
+        onSandbox={() => setShowSandbox(true)}
+        onExport={() => setShowExport(true)}
+        onTrash={() => setShowTrash(true)}
+        onRollback={() => setShowRollback(true)}
+        onShares={() => {
+          setShareViewId("");
+          setShowShares(true);
+        }}
+        onFilters={() => {
+          setShowAdvanced(!showAdvanced);
+          setActiveViewName("");
+        }}
+        onViews={() => setShowViews(true)}
+        onSettings={() => setShowSettings(true)}
+      />
       <div className="explorer-content">
         <div className="explorer-heading">
           <div>
-            <div className="small text-secondary mb-1">Kas Operasional Pusat</div>
-            <h1>Data Explorer</h1>
-            <p>Telusuri dan analisis laporan KOP dari satu tempat.</p>
+            <div className="explorer-kicker">Kas Operasional Pusat</div>
+            <h1>
+              Data <span>Explorer</span>
+            </h1>
+            <p>
+              Cari transaksi, baca pergerakan kas, lalu tindak lanjuti data yang perlu diperiksa.
+            </p>
             {activeViewName && (
               <div className="kop-active-view">
                 <Bookmark size={13} /> View aktif: {activeViewName}{" "}
@@ -482,114 +503,8 @@ export default function ExplorerHome() {
           </>
         )}
       </div>
-      <nav className="kop-floating-toolbar" aria-label="Aksi Data Explorer">
-        {user?.permissions?.includes("imports.create") ? (
-          <button
-            type="button"
-            title="Periksa File Excel"
-            aria-label="Buka Excel Inspector"
-            onClick={() => setShowImport(true)}
-          >
-            <FileSpreadsheet size={19} />
-          </button>
-        ) : (
-          <span title="Import membutuhkan permission imports.create" className="kop-tool-disabled">
-            <FileSpreadsheet size={19} />
-          </span>
-        )}
-        {user?.permissions?.includes("explorer.sandbox") ? (
-          <button
-            type="button"
-            title="Temporary Excel Explorer — tanpa import"
-            aria-label="Buka Temporary Excel Explorer"
-            onClick={() => setShowSandbox(true)}
-          >
-            <FlaskConical size={19} />
-          </button>
-        ) : null}
-        {user?.permissions?.includes("explorer.export") ? (
-          <button
-            type="button"
-            title="Export hasil filter ke Excel"
-            aria-label="Export Excel"
-            onClick={() => setShowExport(true)}
-          >
-            <Download size={19} />
-          </button>
-        ) : null}
-        {user?.permissions?.includes("transactions.restore") ? (
-          <button
-            type="button"
-            title="Deleted Transactions"
-            aria-label="Buka Deleted Transactions"
-            onClick={() => setShowTrash(true)}
-          >
-            <Trash2 size={19} />
-          </button>
-        ) : null}
-        {user?.permissions?.includes("imports.rollback") ? (
-          <button
-            type="button"
-            title="Safe Rollback Import"
-            aria-label="Buka Safe Rollback"
-            onClick={() => setShowRollback(true)}
-          >
-            <RotateCcw size={19} />
-          </button>
-        ) : null}
-        {user?.permissions?.includes("shares.manage") && user?.accessType === "user" ? (
-          <button
-            type="button"
-            title="Kelola Share Links"
-            aria-label="Buka Share Links"
-            onClick={() => {
-              setShareViewId("");
-              setShowShares(true);
-            }}
-          >
-            <Link2 size={19} />
-          </button>
-        ) : null}
-        <span className="kop-toolbar-divider" aria-hidden="true" />
-        <button
-          type="button"
-          title="Filter Data Explorer"
-          aria-label="Tampilkan atau sembunyikan filter lanjutan"
-          aria-expanded={showAdvanced}
-          onClick={() => {
-            setShowAdvanced(!showAdvanced);
-            setActiveViewName("");
-          }}
-        >
-          <SlidersHorizontal size={19} />
-        </button>
-        {user?.permissions?.includes("views.manage") ? (
-          <button
-            type="button"
-            title="Saved Views & Kolom"
-            aria-label="Buka Saved Views"
-            onClick={() => setShowViews(true)}
-          >
-            <Bookmark size={19} />
-          </button>
-        ) : null}
-        {user?.permissions?.includes("masters.manage") ? (
-          <button
-            type="button"
-            title="Pengaturan Master Data"
-            aria-label="Buka pengaturan Master Data"
-            onClick={() => setShowSettings(true)}
-          >
-            <Settings2 size={19} />
-          </button>
-        ) : (
-          <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled">
-            <Settings2 size={19} />
-          </span>
-        )}
-      </nav>
       <footer className="kop-footnote">
-        <LockKeyhole size={13} /> Data langsung dari MySQL · KOP Explorer
+        <LockKeyhole size={13} /> Data langsung dari MySQL. KOP Explorer
       </footer>
       {detailId && (
         <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)} />

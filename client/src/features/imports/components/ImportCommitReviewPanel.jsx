@@ -164,7 +164,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
                   onChange={(event) => toggleMaster(group.type, item.key, event.target.checked)}
                 />
                 <span>
-                  {item.code ? `${item.code} — ` : ""}
+                  {item.code ? `${item.code}: ` : ""}
                   {item.name}
                   {item.department_name ? ` · ${item.department_name}` : ""}{" "}
                   <small>(baris {item.row_number})</small>
@@ -331,7 +331,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
       </div>
       {review.reconciliation !== "matched" && (
         <div className="kop-import-warning kop-import-danger">
-          <AlertTriangle size={16} /> Rekonsiliasi: {review.reconciliation} —{" "}
+          <AlertTriangle size={16} /> Rekonsiliasi: {review.reconciliation}.{" "}
           {review.reconciliation_reason || "Belum bisa dipastikan"}. Jangan commit tanpa memeriksa
           file.
         </div>

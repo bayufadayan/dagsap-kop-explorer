@@ -46,7 +46,7 @@ export default function MasterHistory({ type, record, onBack }) {
               <div className="master-history-value">
                 Sebelum:{" "}
                 <code>
-                  {item.before_data.code ? `${item.before_data.code} — ` : ""}
+                  {item.before_data.code ? `${item.before_data.code}: ` : ""}
                   {item.before_data.name} ({item.before_data.is_active ? "Aktif" : "Nonaktif"})
                 </code>
               </div>
@@ -54,7 +54,7 @@ export default function MasterHistory({ type, record, onBack }) {
             <div className="master-history-value">
               Sesudah:{" "}
               <code>
-                {item.after_data?.code ? `${item.after_data.code} — ` : ""}
+                {item.after_data?.code ? `${item.after_data.code}: ` : ""}
                 {item.after_data?.name} ({item.after_data?.is_active ? "Aktif" : "Nonaktif"})
               </code>
             </div>

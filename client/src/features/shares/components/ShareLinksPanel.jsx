@@ -158,7 +158,7 @@ export default function ShareLinksPanel({ defaultViewId = "", canManageViews, on
           )}
           {issuedLink && (
             <div className="share-issued">
-              <strong>Tautan baru — hanya ditampilkan sekali</strong>
+              <strong>Tautan baru: hanya ditampilkan sekali</strong>
               <p>Salin sebelum menutup panel. Jangan simpan di dokumen publik.</p>
               <textarea readOnly value={issuedLink} rows={3} aria-label="Tautan baru" />
               <div className="share-actions">
