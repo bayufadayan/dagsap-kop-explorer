@@ -37,3 +37,9 @@
 .kop-chart-footer button:disabled{opacity:.4}
 .kop-chart-footnote{padding:12px 24px;margin:0;background:#fbfdfb;color:#91a397;font-size:11px;border-top:1px solid #f0f5f0}
 @media(max-width:700px){.kop-chart-header{padding:18px}.kop-chart-controls{padding:14px 18px}.kop-chart-hint{margin-left:0}.kop-chart-guide{padding:13px 16px 0}.kop-chart-guide>span:last-child{display:none}.kop-chart-rows{padding:8px 16px}.kop-chart-row{grid-template-columns:1fr;gap:7px;padding:13px 0}.kop-chart-label{justify-content:flex-start}.kop-chart-label span{width:auto;max-width:100%}.kop-chart-line{gap:7px}.kop-chart-value{width:115px;font-size:11px}.kop-chart-footer{padding:14px 16px}}
+
+/* TASK 8C — align the chart with the other Explorer panels. */
+.kop-chart{margin:0 0 18px;box-shadow:0 3px 14px #173e2906}
+.kop-chart-track{min-height:22px}
+.kop-chart-label{min-height:38px}
+@media(max-width:680px){.kop-chart-header h2{font-size:19px}.kop-chart-controls{gap:10px}.kop-chart-controls label{min-width:0;flex-basis:100%}.kop-chart-value{min-width:105px}}

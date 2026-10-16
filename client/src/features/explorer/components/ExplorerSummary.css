@@ -6,3 +6,9 @@
 .explorer-summary-loading{font-size:14px!important;font-weight:500!important;color:#8ba197!important}
 @media(max-width:840px){.explorer-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){.explorer-summary-card{padding:12px}.explorer-summary-card strong{font-size:17px}}
+
+/* TASK 8C — don't hide financial values with ellipses. */
+.explorer-summary-card{min-height:103px;box-shadow:0 3px 14px #173e2906}
+.explorer-summary-card strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.2;font-variant-numeric:tabular-nums;font-size:clamp(17px,1.55vw,23px)}
+.explorer-summary-label{font-size:12px;margin-bottom:12px}
+@media(max-width:460px){.explorer-summary-card{min-height:94px}.explorer-summary-card strong{font-size:clamp(15px,4vw,19px)}}

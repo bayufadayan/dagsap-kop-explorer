@@ -10,7 +10,7 @@ export default function ExplorerSummary({ summary, loading }) {
     { label: "Mutasi Bersih", value: formatMoney(summary?.net_movement ?? "0.00"), icon: Wallet }
   ];
   return (
-    <section className="explorer-summary-grid" aria-label="Ringkasan transaksi">
+    <section className="explorer-summary-grid" aria-label="Ringkasan transaksi" aria-busy={loading}>
       {items.map((item) => <div className="explorer-summary-card" key={item.label}>
         <div className="explorer-summary-label"><span>{item.label}</span><item.icon size={16}/></div>
         <strong className={loading ? "explorer-summary-loading" : ""}>{loading ? "Memuat..." : item.value}</strong>

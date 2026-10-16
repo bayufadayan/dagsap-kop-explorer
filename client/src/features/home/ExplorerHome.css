@@ -19,3 +19,37 @@
 .kop-active-view{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 9px;font-size:11px;background:#e9f6ec;color:#23714c;border-radius:7px}.kop-active-view button{border:0;background:none;color:#487a60;font-size:17px;line-height:1;padding:0 2px}
 
 .kop-floating-toolbar button.kop-tool-active{color:#fff;background:#226d52;border-radius:7px;padding:5px;margin:-2px}
+
+/* TASK 8C — visible modes and compact, scroll-safe action dock. */
+.explorer-page{padding-bottom:125px}
+.kop-topbar{position:relative;gap:15px}
+.kop-topbar>div:first-child{min-width:0}
+.kop-username{max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.explorer-content{width:100%;max-width:1440px;padding-inline:clamp(14px,2.6vw,44px)}
+.explorer-heading h1{font-size:clamp(23px,2.3vw,31px)}
+.kop-workspace-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:3px 0 15px}
+.kop-workspace-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid #dde9e0;background:#eaf1ec;border-radius:12px;max-width:100%}
+.kop-workspace-tab{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:9px;padding:10px 16px;color:#52715e;background:transparent;font-size:13px;font-weight:650;white-space:nowrap;min-width:102px;transition:background .15s,color .15s}
+.kop-workspace-tab:hover{background:#f8fcf9;color:#1e6045}
+.kop-workspace-tab.active{background:#fff;color:#1d6547;box-shadow:0 1px 6px #183d2417}
+.kop-workspace-hint{font-size:12px;color:#7f9687;text-align:right}
+.kop-floating-toolbar{box-sizing:border-box;bottom:calc(22px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 24px);width:max-content;min-height:56px;padding:7px 10px;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#b6d0bf transparent;border-radius:17px;box-shadow:0 14px 35px #163d2530}
+.kop-floating-toolbar button,.kop-floating-toolbar .kop-tool-disabled{flex:none;box-sizing:border-box;width:39px;height:39px;min-width:39px;padding:0;border-radius:10px;display:grid;place-items:center}
+.kop-floating-toolbar button:hover{background:#e7f4eb;color:#135737}
+.kop-floating-toolbar button:active{background:#d6ebdc}
+.kop-floating-toolbar button:disabled{opacity:.5}
+.kop-tool-disabled{color:#adc0b3}
+.kop-toolbar-divider{height:26px;width:1px;min-width:1px;background:#dfeae2;flex:none;margin:0 5px}
+.kop-footnote{bottom:5px;font-size:10px}
+@media(max-width:680px){
+  .explorer-content{padding:20px 13px}
+  .explorer-heading{margin-bottom:18px}
+  .foundation-status{font-size:11px}
+  .kop-workspace-nav{align-items:stretch;flex-direction:column;gap:8px}
+  .kop-workspace-tabs{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kop-workspace-tab{min-width:0;padding:11px 6px;font-size:12px;gap:6px}
+  .kop-workspace-hint{text-align:left;padding-left:3px;font-size:11px}
+  .kop-floating-toolbar{bottom:calc(17px + env(safe-area-inset-bottom,0px));width:max-content;justify-content:flex-start}
+  .kop-footnote{display:none}
+}
+@media(max-width:400px){.kop-name{font-size:15px}.kop-logo{width:30px;height:30px}.kop-topbar{padding:0 14px}.kop-topbar>div:first-child{gap:8px!important}.foundation-status{width:max-content}}

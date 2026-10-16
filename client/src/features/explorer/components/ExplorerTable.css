@@ -19,3 +19,22 @@
 .explorer-spin{animation:explorer-rotate 1.5s linear infinite}@keyframes explorer-rotate{to{transform:rotate(360deg)}}
 .explorer-paging{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#789183;border-top:1px solid #edf2ee}
 .explorer-page-btn{border:1px solid #dfe9e2;color:#427256;display:grid;place-items:center;width:30px;height:30px;padding:0}.explorer-page-btn:disabled{opacity:.4}
+
+/* TASK 8C — predictable detail affordance and readable table values. */
+.explorer-table-panel{border-radius:14px;box-shadow:0 3px 14px #173e2906}
+.explorer-table-heading{padding:19px 20px 15px}
+.explorer-data-table{font-size:13px;font-variant-numeric:tabular-nums}
+.explorer-data-table th{font-size:12px;padding:13px 12px}
+.explorer-data-table td{padding:12px;max-width:295px}
+.explorer-data-table .explorer-description{min-width:210px;max-width:400px}
+.explorer-action-heading,.explorer-action-cell{position:sticky;left:0;z-index:2;background:#fff;min-width:78px;max-width:78px;width:78px}
+.explorer-data-table thead .explorer-action-heading{background:#f9fbf9;z-index:3}
+.explorer-data-table tbody tr:hover .explorer-action-cell{background:#f4faf6}
+.explorer-opening-row .explorer-action-cell{background:#f6fbf8}
+.explorer-row-detail{display:inline-flex;align-items:center;gap:2px;border:1px solid #d7e6dc;background:#f8fcf9;color:#236d4d;padding:6px 8px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.explorer-row-detail:hover{background:#e7f4eb;border-color:#b9d9c4}
+.explorer-data-table th button{min-height:25px;cursor:pointer}
+.explorer-data-table th button:hover{color:#176a47}
+.explorer-paging{min-height:56px;padding:13px 20px}
+.explorer-page-btn{width:36px;height:36px}
+@media(max-width:680px){.explorer-table-heading{padding:14px}.explorer-data-table td,.explorer-data-table th{padding:11px 10px}.explorer-paging{padding:10px 14px}}

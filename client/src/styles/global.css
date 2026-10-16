@@ -1,2 +1,10 @@
 :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#253b32;font-synthesis:none}
 *{box-sizing:border-box}body{margin:0}.btn-kop{background:#166647;color:#fff;border:1px solid #166647;padding:11px 16px;border-radius:9px;font-weight:600}.btn-kop:hover{background:#104e38;color:#fff}
+
+/* TASK 8C — consistent keyboard focus, touch targets and comfortable reading. */
+:root{color-scheme:light}
+body{font-size:14px;line-height:1.5;background:#f6f9f7}
+button,select,input,textarea{font:inherit}
+button:disabled{cursor:not-allowed}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #23855c!important;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

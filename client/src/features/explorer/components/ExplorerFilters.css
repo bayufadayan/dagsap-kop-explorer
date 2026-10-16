@@ -14,3 +14,15 @@
 .explorer-filter-advanced{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-top:13px;margin-top:13px;border-top:1px solid #edf2ee}
 @media(max-width:760px){.explorer-filter-selects,.explorer-filter-advanced{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.explorer-filter-top{flex-wrap:wrap}.explorer-search{flex-basis:100%}.explorer-filter-btn{flex:1}.explorer-filter-selects,.explorer-filter-advanced{gap:8px}}
+
+/* TASK 8C — legible filters and clear active-filter feedback. */
+.explorer-filter-panel{border-radius:14px;padding:16px;box-shadow:0 3px 14px #16391f06}
+.explorer-filter-count{display:inline-grid;place-items:center;background:#d7ecdc;border-radius:10px;min-width:19px;height:19px;padding:0 4px;color:#17603e;font-size:11px;font-weight:750}
+.explorer-filter-btn:disabled{opacity:.4}
+.explorer-filter-panel select,.explorer-filter-panel input[type=date]{height:40px;font-size:13px}
+.explorer-filter-panel label span{font-size:12px;color:#5e7868}
+.explorer-filter-btn{min-height:40px}
+.explorer-search{min-height:42px}
+.explorer-search input{font-size:13px}
+@media(max-width:680px){.explorer-filter-panel{padding:12px}.explorer-filter-selects,.explorer-filter-advanced{gap:9px}.explorer-filter-top{gap:7px}.explorer-filter-panel select,.explorer-filter-panel input[type=date]{font-size:12px}}
+@media(max-width:370px){.explorer-filter-selects,.explorer-filter-advanced{grid-template-columns:1fr}}

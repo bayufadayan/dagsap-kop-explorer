@@ -211,6 +211,14 @@ export default function ExplorerHome() {
         {user?.accessType === "share" && <div className="alert alert-info small">Akses penerima: {user.actorLabel}. {shareContextQuery.data?.saved_view ? `Live View: ${shareContextQuery.data.saved_view.name}. Filter tidak dapat memperluas cakupan view.` : "Data dibatasi sesuai izin dan cakupan tautan."}</div>}
         {!canView ? <div className="explorer-access-denied">Akun atau tautan ini tidak memiliki permission untuk melihat Data Explorer.</div> : <>
           {reportsQuery.isError && <div className="alert alert-danger small">Gagal memuat daftar laporan: {getApiErrorMessage(reportsQuery.error)}</div>}
+          <nav className="kop-workspace-nav" aria-label="Pilihan tampilan Data Explorer">
+            <div className="kop-workspace-tabs" role="group" aria-label="Mode tampilan">
+              <button type="button" className={viewMode === "table" ? "kop-workspace-tab active" : "kop-workspace-tab"} aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}><Table2 size={17}/> Tabel</button>
+              <button type="button" className={viewMode === "chart" ? "kop-workspace-tab active" : "kop-workspace-tab"} aria-pressed={viewMode === "chart"} onClick={() => setViewMode("chart")}><BarChart3 size={17}/> Grafik</button>
+              <button type="button" className={viewMode === "pivot" ? "kop-workspace-tab active" : "kop-workspace-tab"} aria-pressed={viewMode === "pivot"} onClick={() => setViewMode("pivot")}><LayoutGrid size={17}/> Pivot</button>
+            </div>
+            <span className="kop-workspace-hint">{viewMode === "table" ? "Telusuri transaksi dan buka rinciannya" : viewMode === "chart" ? "Bandingkan nominal dan tren" : "Kelompokkan dan periksa penggunaan kas"}</span>
+          </nav>
           <ExplorerFilters filters={filters} draftSearch={draftSearch} onDraftSearch={setDraftSearch} onSearch={handleSearch} onChange={changeFilter} onReset={resetFilters} reports={reportsQuery.data || []} options={optionsQuery.data || { periods: [], departments: [], accounts: [] }} showAdvanced={showAdvanced} onToggleAdvanced={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }} loading={transactionsQuery.isFetching}/>
           <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending}/>
           {summaryQuery.isError && <div className="alert alert-warning small">Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}</div>}
@@ -222,20 +230,18 @@ export default function ExplorerHome() {
 
         </>}
       </div>
-      <div className="kop-floating-toolbar" aria-label="Toolbar Data Explorer">
+      <nav className="kop-floating-toolbar" aria-label="Aksi Data Explorer">
         {user?.permissions?.includes("imports.create") ? <button type="button" title="Periksa File Excel" aria-label="Buka Excel Inspector" onClick={() => setShowImport(true)}><FileSpreadsheet size={19}/></button> : <span title="Import membutuhkan permission imports.create" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>}
         {user?.permissions?.includes("explorer.sandbox") ? <button type="button" title="Temporary Excel Explorer — tanpa import" aria-label="Buka Temporary Excel Explorer" onClick={() => setShowSandbox(true)}><FlaskConical size={19}/></button> : null}
         {user?.permissions?.includes("explorer.export") ? <button type="button" title="Export hasil filter ke Excel" aria-label="Export Excel" onClick={() => setShowExport(true)}><Download size={19}/></button> : null}
         {user?.permissions?.includes("transactions.restore") ? <button type="button" title="Deleted Transactions" aria-label="Buka Deleted Transactions" onClick={() => setShowTrash(true)}><Trash2 size={19}/></button> : null}
         {user?.permissions?.includes("imports.rollback") ? <button type="button" title="Safe Rollback Import" aria-label="Buka Safe Rollback" onClick={() => setShowRollback(true)}><RotateCcw size={19}/></button> : null}
         {user?.permissions?.includes("shares.manage") && user?.accessType === "user" ? <button type="button" title="Kelola Share Links" aria-label="Buka Share Links" onClick={() => { setShareViewId(""); setShowShares(true); }}><Link2 size={19}/></button> : null}
-        <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }}><SlidersHorizontal size={19}/></button>
+        <span className="kop-toolbar-divider" aria-hidden="true"/>
+        <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" aria-expanded={showAdvanced} onClick={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }}><SlidersHorizontal size={19}/></button>
         {user?.permissions?.includes("views.manage") ? <button type="button" title="Saved Views & Kolom" aria-label="Buka Saved Views" onClick={() => setShowViews(true)}><Bookmark size={19}/></button> : null}
-        <button type="button" className={viewMode === "table" ? "kop-tool-active" : ""} title="Mode Tabel" aria-label="Lihat tabel transaksi" aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}><Table2 size={19}/></button>
-        <button type="button" className={viewMode === "chart" ? "kop-tool-active" : ""} title="Mode Grafik" aria-label="Lihat grafik transaksi" aria-pressed={viewMode === "chart"} onClick={() => setViewMode("chart")}><BarChart3 size={19}/></button>
-        <button type="button" className={viewMode === "pivot" ? "kop-tool-active" : ""} title="Mode Pivot" aria-label="Lihat Pivot Table" aria-pressed={viewMode === "pivot"} onClick={() => setViewMode("pivot")}><LayoutGrid size={19}/></button>
         {user?.permissions?.includes("masters.manage") ? <button type="button" title="Pengaturan Master Data" aria-label="Buka pengaturan Master Data" onClick={() => setShowSettings(true)}><Settings2 size={19}/></button> : <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled"><Settings2 size={19}/></span>}
-      </div>
+      </nav>
       <footer className="kop-footnote"><LockKeyhole size={13}/> Data langsung dari MySQL · KOP Explorer</footer>
       {detailId && <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)}/>}
       {showSettings && <MasterSettingsPanel onClose={() => setShowSettings(false)}/>}

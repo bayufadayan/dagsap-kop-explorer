@@ -3,6 +3,7 @@ import { formatMonth } from "../helper/explorerFormat";
 import "./ExplorerFilters.css";
 
 export default function ExplorerFilters({ filters, draftSearch, onDraftSearch, onSearch, onChange, onReset, reports, options, showAdvanced, onToggleAdvanced, loading }) {
+  const activeFilterCount = Object.values(filters).filter((value) => value !== "").length;
   const years = [...new Set(reports.map((report) => report.year))].sort((a, b) => b - a);
   const availableMonths = [...new Set(reports.filter((report) => !filters.year || report.year === Number(filters.year)).map((report) => report.month))].sort((a, b) => a - b);
 
@@ -15,9 +16,9 @@ export default function ExplorerFilters({ filters, draftSearch, onDraftSearch, o
           <button type="submit" className="btn btn-sm btn-kop" disabled={loading}>Cari</button>
         </form>
         <button type="button" className={`btn btn-sm explorer-filter-btn ${showAdvanced ? "active" : ""}`} onClick={onToggleAdvanced} aria-expanded={showAdvanced}>
-          <SlidersHorizontal size={16}/> Filter
+          <SlidersHorizontal size={16}/> Filter {activeFilterCount > 0 && <span className="explorer-filter-count" aria-label={`${activeFilterCount} filter aktif`}>{activeFilterCount}</span>}
         </button>
-        <button type="button" className="btn btn-sm explorer-filter-btn" onClick={onReset} title="Reset filter" aria-label="Reset filter"><RotateCcw size={16}/></button>
+        <button type="button" className="btn btn-sm explorer-filter-btn" onClick={onReset} title="Reset semua filter" aria-label="Reset semua filter" disabled={activeFilterCount === 0 && !draftSearch}><RotateCcw size={16}/></button>
       </div>
       <div className="explorer-filter-selects">
         <label><span>Tahun</span><select value={filters.year} onChange={(event) => onChange("year", event.target.value)}><option value="">Semua Tahun</option>{years.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>

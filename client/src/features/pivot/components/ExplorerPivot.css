@@ -49,3 +49,22 @@
 .kop-pivot-details-table .kop-pivot-money{text-align:right!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
 .kop-pivot-details-message{padding:25px 16px;text-align:center;font-size:13px;color:#708979}
 .kop-pivot-details-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 15px;color:#7a907e;font-size:12px}
+
+/* TASK 8C — drill-down controls remain visible and useful on narrow screens. */
+.kop-pivot{margin:0 0 18px;box-shadow:0 3px 14px #173e2906}
+.kop-pivot-row-toggle,.kop-pivot-cell{min-height:34px}
+.kop-pivot-row-toggle:focus-visible,.kop-pivot-cell:focus-visible{position:relative;z-index:5}
+.kop-pivot-details-header h3{overflow-wrap:anywhere}
+.kop-pivot-details-table tbody tr:nth-child(even) td{background:#fafcfb!important}
+.kop-pivot-details-table tbody tr:hover td{background:#edf7f0!important}
+@media(max-width:680px){
+  .kop-pivot-header{display:block}
+  .kop-pivot-header p{line-height:1.55}
+  .kop-pivot-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kop-pivot-controls label{min-width:0}
+  .kop-pivot-controls label:nth-child(3){grid-column:span 2}
+  .kop-pivot-hint{padding:0;white-space:normal;grid-column:span 2}
+  .kop-pivot-guide{font-size:11px}
+  .kop-pivot-details-header{padding:12px}
+  .kop-pivot-details-footer{font-size:11px}
+}
