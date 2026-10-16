@@ -20,6 +20,11 @@ export async function getExplorerChart(params = {}) {
   return response.data.data;
 }
 
+export async function getExplorerPivot(params = {}) {
+  const response = await api.get("/explorer/pivot", { params });
+  return response.data.data;
+}
+
 export async function getTransactions(params = {}) {
   const response = await api.get("/transactions", { params });
   return { rows: response.data.data, pagination: response.data.meta };

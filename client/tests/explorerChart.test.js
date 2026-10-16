@@ -25,7 +25,7 @@ test("chart queries use active Explorer filters and saved view stores chart mode
   const panel = await load("features/views/components/SavedViewsPanel.jsx");
   assert.match(home, /getExplorerChart\(\{ \.\.\.filterParams, dimension: chartDimension \}\)/);
   assert.match(home, /enabled: canView && viewMode === "chart"/);
-  assert.match(home, /setViewMode\(config\.mode === "chart" \? "chart" : "table"\)/);
+  assert.match(home, /setViewMode\(\["table", "chart", "pivot"\]\.includes\(config\.mode\)/);
   assert.match(home, /drillIntoChart/);
   assert.match(panel, /mode: viewMode/);
 });

@@ -28,11 +28,16 @@ export const savedViewConfigSchema = z.object({
   sort_by: z.enum(["transaction_date", "period", "pic_name", "description", "reference_no", "debit", "credit", "created_at"]),
   sort_order: z.enum(["asc", "desc"]),
   columns: z.array(z.enum(VIEW_COLUMNS)).min(1).max(VIEW_COLUMNS.length).refine((items) => new Set(items).size === items.length, "Kolom tidak boleh duplikat"),
-  mode: z.enum(["table", "chart"]),
+  mode: z.enum(["table", "chart", "pivot"]),
   chart_dimension: z.enum(["month", "period", "department", "account"]).optional(),
   chart_metric: z.enum(["compare", "total_debit", "total_credit", "net_movement"]).optional(),
+  pivot_row_dimension: z.enum(["month", "period", "department", "account"]).optional(),
+  pivot_column_dimension: z.enum(["none", "month", "period", "department", "account"]).optional(),
+  pivot_metric: z.enum(["total_debit", "total_credit", "net_movement", "count"]).optional(),
   show_advanced: z.boolean()
-}).strict();
+}).strict().refine((value) => !value.pivot_column_dimension || value.pivot_column_dimension === "none" || (value.pivot_row_dimension || "department") !== value.pivot_column_dimension, {
+  message: "Kelompok baris dan kolom Pivot harus berbeda", path: ["pivot_column_dimension"]
+});
 
 const detailsSchema = z.object({
   name: z.string().trim().min(1).max(160),

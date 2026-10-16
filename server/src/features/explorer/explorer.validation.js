@@ -32,6 +32,15 @@ export const chartQuerySchema = baseFiltersSchema.extend({
   dimension: z.enum(["month", "period", "department", "account"]).default("month")
 }).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] });
 
+const pivotDimensions = ["month", "period", "department", "account"];
+export const pivotQuerySchema = baseFiltersSchema.extend({
+  row_dimension: z.enum(pivotDimensions).default("department"),
+  column_dimension: z.enum(["none", ...pivotDimensions]).default("period")
+}).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] })
+  .refine((value) => value.column_dimension === "none" || value.row_dimension !== value.column_dimension, {
+    message: "Kelompok baris dan kolom harus berbeda", path: ["column_dimension"]
+  });
+
 export const transactionsQuerySchema = baseFiltersSchema.extend({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

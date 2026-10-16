@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Bookmark, Download, Link2, FileSpreadsheet, FlaskConical, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
-import { getExplorerChart, getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
+import { getExplorerChart, getExplorerPivot, getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
 import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
 import ExplorerSummary from "../explorer/components/ExplorerSummary";
 import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerChart from "../charts/components/ExplorerChart";
+import ExplorerPivot from "../pivot/components/ExplorerPivot";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
@@ -35,6 +36,9 @@ export default function ExplorerHome() {
   const [viewMode, setViewMode] = useState("table");
   const [chartDimension, setChartDimension] = useState("month");
   const [chartMetric, setChartMetric] = useState("compare");
+  const [pivotRowDimension, setPivotRowDimension] = useState("department");
+  const [pivotColumnDimension, setPivotColumnDimension] = useState("period");
+  const [pivotMetric, setPivotMetric] = useState("total_credit");
   const [sortBy, setSortBy] = useState("transaction_date");
   const [sortOrder, setSortOrder] = useState("desc");
   const [detailId, setDetailId] = useState(null);
@@ -59,6 +63,7 @@ export default function ExplorerHome() {
   const optionsQuery = useQuery({ queryKey: ["explorer-options", optionsParams], queryFn: () => getExplorerOptions(optionsParams), enabled: canView });
   const summaryQuery = useQuery({ queryKey: ["explorer-summary", filterParams], queryFn: () => getExplorerSummary(filterParams), enabled: canView });
   const chartQuery = useQuery({ queryKey: ["explorer-chart", filterParams, chartDimension], queryFn: () => getExplorerChart({ ...filterParams, dimension: chartDimension }), enabled: canView && viewMode === "chart" });
+  const pivotQuery = useQuery({ queryKey: ["explorer-pivot", filterParams, pivotRowDimension, pivotColumnDimension], queryFn: () => getExplorerPivot({ ...filterParams, row_dimension: pivotRowDimension, column_dimension: pivotColumnDimension }), enabled: canView && viewMode === "pivot" });
   const transactionsQuery = useQuery({ queryKey: ["transactions", filterParams, page, sortBy, sortOrder], queryFn: () => getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }), enabled: canView });
 
   async function handleLogout() {
@@ -116,6 +121,9 @@ export default function ExplorerHome() {
     setViewMode("table");
     setChartDimension("month");
     setChartMetric("compare");
+    setPivotRowDimension("department");
+    setPivotColumnDimension("period");
+    setPivotMetric("total_credit");
   }
 
   function applySavedView(config, name) {
@@ -125,9 +133,12 @@ export default function ExplorerHome() {
     setSortOrder(config.sort_order);
     setVisibleColumns(config.columns);
     setShowAdvanced(config.show_advanced);
-    setViewMode(config.mode === "chart" ? "chart" : "table");
+    setViewMode(["table", "chart", "pivot"].includes(config.mode) ? config.mode : "table");
     setChartDimension(config.chart_dimension || "month");
     setChartMetric(config.chart_metric || "compare");
+    setPivotRowDimension(config.pivot_row_dimension || "department");
+    setPivotColumnDimension(config.pivot_column_dimension || "period");
+    setPivotMetric(config.pivot_metric || "total_credit");
     setPage(1);
     setActiveViewName(name);
   }
@@ -143,6 +154,17 @@ export default function ExplorerHome() {
     });
     setPage(1);
     setViewMode("table");
+    setActiveViewName("");
+  }
+
+  function changePivotRow(value) {
+    setPivotRowDimension(value);
+    if (value === pivotColumnDimension) setPivotColumnDimension("none");
+    setActiveViewName("");
+  }
+
+  function changePivotColumn(value) {
+    setPivotColumnDimension(value);
     setActiveViewName("");
   }
 
@@ -194,7 +216,9 @@ export default function ExplorerHome() {
           {summaryQuery.isError && <div className="alert alert-warning small">Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}</div>}
           {viewMode === "table"
             ? <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)} visibleColumns={visibleColumns}/>
-            : <ExplorerChart data={chartQuery.data} loading={chartQuery.isPending} fetching={chartQuery.isFetching} error={chartQuery.isError ? getApiErrorMessage(chartQuery.error) : ""} onRetry={() => chartQuery.refetch()} dimension={chartDimension} metric={chartMetric} onDimensionChange={(value) => { setChartDimension(value); setActiveViewName(""); }} onMetricChange={(value) => { setChartMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>}
+            : viewMode === "chart"
+              ? <ExplorerChart data={chartQuery.data} loading={chartQuery.isPending} fetching={chartQuery.isFetching} error={chartQuery.isError ? getApiErrorMessage(chartQuery.error) : ""} onRetry={() => chartQuery.refetch()} dimension={chartDimension} metric={chartMetric} onDimensionChange={(value) => { setChartDimension(value); setActiveViewName(""); }} onMetricChange={(value) => { setChartMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>
+              : <ExplorerPivot data={pivotQuery.data} loading={pivotQuery.isPending} fetching={pivotQuery.isFetching} error={pivotQuery.isError ? getApiErrorMessage(pivotQuery.error) : ""} onRetry={() => pivotQuery.refetch()} rowDimension={pivotRowDimension} columnDimension={pivotColumnDimension} metric={pivotMetric} onRowChange={changePivotRow} onColumnChange={changePivotColumn} onMetricChange={(value) => { setPivotMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>}
 
         </>}
       </div>
@@ -209,7 +233,7 @@ export default function ExplorerHome() {
         {user?.permissions?.includes("views.manage") ? <button type="button" title="Saved Views & Kolom" aria-label="Buka Saved Views" onClick={() => setShowViews(true)}><Bookmark size={19}/></button> : null}
         <button type="button" className={viewMode === "table" ? "kop-tool-active" : ""} title="Mode Tabel" aria-label="Lihat tabel transaksi" aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}><Table2 size={19}/></button>
         <button type="button" className={viewMode === "chart" ? "kop-tool-active" : ""} title="Mode Grafik" aria-label="Lihat grafik transaksi" aria-pressed={viewMode === "chart"} onClick={() => setViewMode("chart")}><BarChart3 size={19}/></button>
-        <span title="Pivot — TASK 8B" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
+        <button type="button" className={viewMode === "pivot" ? "kop-tool-active" : ""} title="Mode Pivot" aria-label="Lihat Pivot Table" aria-pressed={viewMode === "pivot"} onClick={() => setViewMode("pivot")}><LayoutGrid size={19}/></button>
         {user?.permissions?.includes("masters.manage") ? <button type="button" title="Pengaturan Master Data" aria-label="Buka pengaturan Master Data" onClick={() => setShowSettings(true)}><Settings2 size={19}/></button> : <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled"><Settings2 size={19}/></span>}
       </div>
       <footer className="kop-footnote"><LockKeyhole size={13}/> Data langsung dari MySQL · KOP Explorer</footer>
@@ -221,7 +245,7 @@ export default function ExplorerHome() {
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}
       {showShares && <ShareLinksPanel defaultViewId={shareViewId} canManageViews={Boolean(user?.permissions?.includes("views.manage"))} onClose={() => setShowShares(false)}/>}
-      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} viewMode={viewMode} chartDimension={chartDimension} chartMetric={chartMetric} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onShare={user?.permissions?.includes("shares.manage") ? shareSavedView : null} onClose={() => setShowViews(false)}/>}
+      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} viewMode={viewMode} chartDimension={chartDimension} chartMetric={chartMetric} pivotRowDimension={pivotRowDimension} pivotColumnDimension={pivotColumnDimension} pivotMetric={pivotMetric} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onShare={user?.permissions?.includes("shares.manage") ? shareSavedView : null} onClose={() => setShowViews(false)}/>}
     </main>
   );
 }

@@ -39,7 +39,7 @@ test("Only known filters, sort fields, columns and view modes are accepted", asy
   assert.match(validation, /filters: filtersSchema/);
   assert.match(validation, /columns: z\.array\(z\.enum\(VIEW_COLUMNS\)\)/);
   assert.match(validation, /new Set\(items\)\.size === items\.length/);
-  assert.match(validation, /mode: z\.enum\(\["table", "chart"\]\)/);
+  assert.match(validation, /mode: z\.enum\(\["table", "chart", "pivot"\]\)/);
   assert.match(validation, /chart_dimension: z\.enum/);
   assert.match(validation, /chart_metric: z\.enum/);
   assert.match(validation, /\.strict\(\)/);
