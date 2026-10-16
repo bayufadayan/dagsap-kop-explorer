@@ -4,7 +4,13 @@ import { AppError } from "../shared/AppError.js";
 
 export const cookieSettings = { secure: env.SESSION_COOKIE_SECURE === "true", sameSite: "lax", path: "/" };
 export function issueCsrf(req, res) {
-  const csrf = randomBytes(32).toString("hex");
+  const existingToken = req.cookies?.kop_csrf;
+
+  const csrf =
+    typeof existingToken === "string" &&
+      /^[a-f0-9]{64}$/.test(existingToken)
+      ? existingToken
+      : randomBytes(32).toString("hex");
   res.cookie("kop_csrf", csrf, { ...cookieSettings, httpOnly: false, maxAge: 7 * 24 * 60 * 60 * 1000 });
   return res.json({ success: true, message: "CSRF siap", data: { csrf_token: csrf }, meta: { request_id: res.locals.requestId } });
 }

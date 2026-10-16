@@ -14,6 +14,7 @@ import { permissionRoutes } from "./features/permissions/permissions.routes.js";
 import { explorerRoutes } from "./features/explorer/explorer.routes.js";
 import { mastersRoutes } from "./features/masters/masters.routes.js";
 import { importsRoutes } from "./features/imports/imports.routes.js";
+import { viewsRoutes } from "./features/views/views.routes.js";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -38,6 +39,7 @@ app.use("/api/v1", permissionRoutes);
 app.use("/api/v1", explorerRoutes);
 app.use("/api/v1/masters", mastersRoutes);
 app.use("/api/v1/imports", importsRoutes);
+app.use("/api/v1/views", viewsRoutes);
 app.use((req, res) => res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Endpoint tidak ditemukan" } }));
 app.use(errorHandler);
 

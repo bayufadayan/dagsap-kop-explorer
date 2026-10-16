@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Bookmark, FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
@@ -13,6 +13,8 @@ import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
 import ImportRollbackPanel from "../imports/components/ImportRollbackPanel";
+import SavedViewsPanel from "../views/components/SavedViewsPanel";
+import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
 import "./ExplorerHome.css";
 
 export default function ExplorerHome() {
@@ -31,6 +33,9 @@ export default function ExplorerHome() {
   const [showImport, setShowImport] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [showRollback, setShowRollback] = useState(false);
+  const [showViews, setShowViews] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState(EXPLORER_COLUMNS.map((column) => column.key));
+  const [activeViewName, setActiveViewName] = useState("");
   const canView = Boolean(user?.permissions?.includes("explorer.view"));
   const filterParams = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ""));
   const optionsParams = { ...(filters.year && { year: filters.year }), ...(filters.month && { month: filters.month }) };
@@ -63,6 +68,7 @@ export default function ExplorerHome() {
       return next;
     });
     setPage(1);
+    setActiveViewName("");
   }
 
   function handleSearch(event) {
@@ -74,12 +80,38 @@ export default function ExplorerHome() {
     setFilters({ year: "", month: "", period: "", department_id: "", account_id: "", date_from: "", date_to: "", record_type: "", q: "" });
     setDraftSearch("");
     setPage(1);
+    setActiveViewName("");
   }
 
   function handleSort(field) {
     if (sortBy === field) setSortOrder((current) => current === "asc" ? "desc" : "asc");
     else { setSortBy(field); setSortOrder("asc"); }
     setPage(1);
+    setActiveViewName("");
+  }
+
+  function resetAppliedView() {
+    resetFilters();
+    setSortBy("transaction_date");
+    setSortOrder("desc");
+    setVisibleColumns(EXPLORER_COLUMNS.map((column) => column.key));
+    setShowAdvanced(false);
+  }
+
+  function applySavedView(config, name) {
+    setFilters({ ...config.filters });
+    setDraftSearch(config.filters.q || "");
+    setSortBy(config.sort_by);
+    setSortOrder(config.sort_order);
+    setVisibleColumns(config.columns);
+    setShowAdvanced(config.show_advanced);
+    setPage(1);
+    setActiveViewName(name);
+  }
+
+  function changeVisibleColumns(columns) {
+    setVisibleColumns(columns);
+    setActiveViewName("");
   }
 
   return (
@@ -97,22 +129,23 @@ export default function ExplorerHome() {
       </header>
       <div className="explorer-content">
         <div className="explorer-heading">
-          <div><div className="small text-secondary mb-1">Kas Operasional Pusat</div><h1>Data Explorer</h1><p>Telusuri dan analisis laporan KOP dari satu tempat.</p></div>
+          <div><div className="small text-secondary mb-1">Kas Operasional Pusat</div><h1>Data Explorer</h1><p>Telusuri dan analisis laporan KOP dari satu tempat.</p>{activeViewName && <div className="kop-active-view"><Bookmark size={13}/> View aktif: {activeViewName} <button type="button" onClick={resetAppliedView} aria-label="Reset ke tampilan default" title="Reset ke tampilan default">×</button></div>}</div>
           <div className="foundation-status"><ShieldCheck size={15}/> Session aktif</div>
         </div>
         {!canView ? <div className="explorer-access-denied">Akun atau tautan ini tidak memiliki permission untuk melihat Data Explorer.</div> : <>
           {reportsQuery.isError && <div className="alert alert-danger small">Gagal memuat daftar laporan: {getApiErrorMessage(reportsQuery.error)}</div>}
-          <ExplorerFilters filters={filters} draftSearch={draftSearch} onDraftSearch={setDraftSearch} onSearch={handleSearch} onChange={changeFilter} onReset={resetFilters} reports={reportsQuery.data || []} options={optionsQuery.data || { periods: [], departments: [], accounts: [] }} showAdvanced={showAdvanced} onToggleAdvanced={() => setShowAdvanced(!showAdvanced)} loading={transactionsQuery.isFetching}/>
+          <ExplorerFilters filters={filters} draftSearch={draftSearch} onDraftSearch={setDraftSearch} onSearch={handleSearch} onChange={changeFilter} onReset={resetFilters} reports={reportsQuery.data || []} options={optionsQuery.data || { periods: [], departments: [], accounts: [] }} showAdvanced={showAdvanced} onToggleAdvanced={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }} loading={transactionsQuery.isFetching}/>
           <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending}/>
           {summaryQuery.isError && <div className="alert alert-warning small">Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}</div>}
-          <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)}/>
+          <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)} visibleColumns={visibleColumns}/>
         </>}
       </div>
       <div className="kop-floating-toolbar" aria-label="Toolbar Data Explorer">
         {user?.permissions?.includes("imports.create") ? <button type="button" title="Periksa File Excel" aria-label="Buka Excel Inspector" onClick={() => setShowImport(true)}><FileSpreadsheet size={19}/></button> : <span title="Import membutuhkan permission imports.create" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>}
         {user?.permissions?.includes("transactions.restore") ? <button type="button" title="Deleted Transactions" aria-label="Buka Deleted Transactions" onClick={() => setShowTrash(true)}><Trash2 size={19}/></button> : null}
         {user?.permissions?.includes("imports.rollback") ? <button type="button" title="Safe Rollback Import" aria-label="Buka Safe Rollback" onClick={() => setShowRollback(true)}><RotateCcw size={19}/></button> : null}
-        <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => setShowAdvanced(!showAdvanced)}><SlidersHorizontal size={19}/></button>
+        <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }}><SlidersHorizontal size={19}/></button>
+        {user?.permissions?.includes("views.manage") ? <button type="button" title="Saved Views & Kolom" aria-label="Buka Saved Views" onClick={() => setShowViews(true)}><Bookmark size={19}/></button> : null}
         <span title="Grafik & Pivot — tahap berikutnya" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
         {user?.permissions?.includes("masters.manage") ? <button type="button" title="Pengaturan Master Data" aria-label="Buka pengaturan Master Data" onClick={() => setShowSettings(true)}><Settings2 size={19}/></button> : <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled"><Settings2 size={19}/></span>}
       </div>
@@ -122,6 +155,7 @@ export default function ExplorerHome() {
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)}/>}
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}
+      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onClose={() => setShowViews(false)}/>}
     </main>
   );
 }

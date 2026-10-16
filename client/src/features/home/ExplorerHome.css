@@ -15,3 +15,5 @@
 .kop-tool-disabled{color:#b5c5ba;display:flex;cursor:not-allowed}
 .kop-footnote{position:absolute;bottom:9px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:5px;font-size:10px;color:#9baaa0}
 @media(max-width:640px){.explorer-content{padding:24px 15px}.explorer-heading{display:block}.foundation-status{width:max-content;margin-top:16px}}
+
+.kop-active-view{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 9px;font-size:11px;background:#e9f6ec;color:#23714c;border-radius:7px}.kop-active-view button{border:0;background:none;color:#487a60;font-size:17px;line-height:1;padding:0 2px}
