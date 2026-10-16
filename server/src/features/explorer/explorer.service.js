@@ -18,7 +18,7 @@ function centsToDecimal(value) {
   return `${negative ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
 }
 
-function serializeTransaction(model, actor) {
+export function serializeTransaction(model, actor) {
   const row = model.toJSON();
   return {
     id: row.id,

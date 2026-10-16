@@ -36,8 +36,8 @@ export default function ExplorerHome() {
   const [viewMode, setViewMode] = useState("table");
   const [chartDimension, setChartDimension] = useState("month");
   const [chartMetric, setChartMetric] = useState("compare");
-  const [pivotRowDimension, setPivotRowDimension] = useState("department");
-  const [pivotColumnDimension, setPivotColumnDimension] = useState("period");
+  const [pivotRowDimension, setPivotRowDimension] = useState("date");
+  const [pivotColumnDimension, setPivotColumnDimension] = useState("none");
   const [pivotMetric, setPivotMetric] = useState("total_credit");
   const [sortBy, setSortBy] = useState("transaction_date");
   const [sortOrder, setSortOrder] = useState("desc");
@@ -121,8 +121,8 @@ export default function ExplorerHome() {
     setViewMode("table");
     setChartDimension("month");
     setChartMetric("compare");
-    setPivotRowDimension("department");
-    setPivotColumnDimension("period");
+    setPivotRowDimension("date");
+    setPivotColumnDimension("none");
     setPivotMetric("total_credit");
   }
 
@@ -136,8 +136,8 @@ export default function ExplorerHome() {
     setViewMode(["table", "chart", "pivot"].includes(config.mode) ? config.mode : "table");
     setChartDimension(config.chart_dimension || "month");
     setChartMetric(config.chart_metric || "compare");
-    setPivotRowDimension(config.pivot_row_dimension || "department");
-    setPivotColumnDimension(config.pivot_column_dimension || "period");
+    setPivotRowDimension(config.pivot_row_dimension || "date");
+    setPivotColumnDimension(config.pivot_column_dimension || "none");
     setPivotMetric(config.pivot_metric || "total_credit");
     setPage(1);
     setActiveViewName(name);
@@ -218,7 +218,7 @@ export default function ExplorerHome() {
             ? <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)} visibleColumns={visibleColumns}/>
             : viewMode === "chart"
               ? <ExplorerChart data={chartQuery.data} loading={chartQuery.isPending} fetching={chartQuery.isFetching} error={chartQuery.isError ? getApiErrorMessage(chartQuery.error) : ""} onRetry={() => chartQuery.refetch()} dimension={chartDimension} metric={chartMetric} onDimensionChange={(value) => { setChartDimension(value); setActiveViewName(""); }} onMetricChange={(value) => { setChartMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>
-              : <ExplorerPivot data={pivotQuery.data} loading={pivotQuery.isPending} fetching={pivotQuery.isFetching} error={pivotQuery.isError ? getApiErrorMessage(pivotQuery.error) : ""} onRetry={() => pivotQuery.refetch()} rowDimension={pivotRowDimension} columnDimension={pivotColumnDimension} metric={pivotMetric} onRowChange={changePivotRow} onColumnChange={changePivotColumn} onMetricChange={(value) => { setPivotMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>}
+              : <ExplorerPivot filters={filterParams} data={pivotQuery.data} loading={pivotQuery.isPending} fetching={pivotQuery.isFetching} error={pivotQuery.isError ? getApiErrorMessage(pivotQuery.error) : ""} onRetry={() => pivotQuery.refetch()} rowDimension={pivotRowDimension} columnDimension={pivotColumnDimension} metric={pivotMetric} onRowChange={changePivotRow} onColumnChange={changePivotColumn} onMetricChange={(value) => { setPivotMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>}
 
         </>}
       </div>

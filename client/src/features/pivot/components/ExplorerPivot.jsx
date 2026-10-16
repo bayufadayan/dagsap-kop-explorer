@@ -1,9 +1,12 @@
-import { Grid2X2, Info, RefreshCw } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+import { ChevronDown, ChevronRight, Grid2X2, Info, RefreshCw } from "lucide-react";
+import ExplorerPivotDetails from "./ExplorerPivotDetails";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
 import "./ExplorerPivot.css";
 
-export default function ExplorerPivot({ data, loading, fetching, error, onRetry, rowDimension, columnDimension, metric, onRowChange, onColumnChange, onMetricChange, onDrilldown }) {
+export default function ExplorerPivot({ filters, data, loading, fetching, error, onRetry, rowDimension, columnDimension, metric, onRowChange, onColumnChange, onMetricChange, onDrilldown }) {
   const dimensions = [
+    { value: "date", label: "Tanggal transaksi" },
     { value: "month", label: "Bulan transaksi" },
     { value: "period", label: "Periode" },
     { value: "department", label: "Departemen" },
@@ -15,6 +18,9 @@ export default function ExplorerPivot({ data, loading, fetching, error, onRetry,
     { value: "net_movement", label: "Mutasi Bersih" },
     { value: "count", label: "Jumlah Transaksi" }
   ];
+  const [expanded, setExpanded] = useState(null);
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => { setExpanded(null); }, [rowDimension, columnDimension, filterKey]);
   const rows = data?.rows || [];
   const columns = data?.columns || [];
   const cells = new Map((data?.cells || []).map((cell) => [`${cell.row_key}\u0000${cell.column_key}`, cell]));
@@ -26,10 +32,19 @@ export default function ExplorerPivot({ data, loading, fetching, error, onRetry,
     onRowChange(value);
   }
 
-  function drill(row, column) {
+  function combinedDrilldown(row, column) {
     const first = row?.drilldown || {};
     const second = column?.drilldown || {};
-    if (hasDrilldown(row, column)) onDrilldown({ ...first, ...second });
+    if (!hasDrilldown(row, column)) return null;
+    const merged = { ...first, ...second };
+    if (first.date_from && second.date_from) merged.date_from = first.date_from > second.date_from ? first.date_from : second.date_from;
+    if (first.date_to && second.date_to) merged.date_to = first.date_to < second.date_to ? first.date_to : second.date_to;
+    return merged;
+  }
+
+  function toggleDetails(row, column = null) {
+    const key = `${row.key}\u0000${column?.key || ""}\u0000${column ? "cell" : "row"}`;
+    setExpanded((previous) => previous?.key === key ? null : { key, row, column });
   }
 
   return (
@@ -38,7 +53,7 @@ export default function ExplorerPivot({ data, loading, fetching, error, onRetry,
         <div>
           <div className="kop-pivot-eyebrow"><Grid2X2 size={15}/> ANALISIS TRANSAKSI</div>
           <h2>Pivot Data Explorer</h2>
-          <p>Kelompokkan seluruh transaksi sesuai filter, lalu bandingkan nilai antarkelompok.</p>
+          <p>Kelompokkan transaksi berdasarkan tanggal, departemen atau akun. Buka rincian untuk melihat penggunaannya.</p>
         </div>
         <span className="kop-pivot-live"><span/> Live dari MySQL</span>
       </header>
@@ -67,7 +82,7 @@ export default function ExplorerPivot({ data, loading, fetching, error, onRetry,
       {!loading && !error && rows.length > 0 && <>
         <div className="kop-pivot-guide">
           <span>{rows.length} baris · {columns.length} kolom · {fetching ? "Memperbarui..." : "Data terkini"}</span>
-          <span>Klik sel untuk melihat transaksi sumbernya</span>
+          <span>Klik tanggal, baris, atau sel untuk membuka keterangan transaksi</span>
         </div>
         <div className="kop-pivot-scroll" tabIndex={0} aria-label="Tabel silang Pivot, dapat digulir horizontal">
           <table className="kop-pivot-table">
@@ -77,18 +92,33 @@ export default function ExplorerPivot({ data, loading, fetching, error, onRetry,
               <th scope="col" className="kop-pivot-total-head">Subtotal</th>
             </tr></thead>
             <tbody>
-              {rows.map((row) => <tr key={row.key}>
-                <th scope="row" title={row.label}>{row.label}</th>
-                {columns.map((column) => {
-                  const cell = cells.get(`${row.key}\u0000${column.key}`) || empty;
-                  return <td key={column.key}>
-                    <button className="kop-pivot-cell" type="button" disabled={!cell.count || !hasDrilldown(row, column)} title={cell.count ? `Lihat ${cell.count} transaksi` : "Tidak ada transaksi"} onClick={() => drill(row, column)}>
-                      {valueLabel(cell)}
+              {rows.map((row) => <Fragment key={row.key}>
+                <tr>
+                  <th scope="row" title={row.label}>
+                    <button className="kop-pivot-row-toggle" type="button" aria-expanded={expanded?.key === `${row.key}\u0000\u0000row`} onClick={() => toggleDetails(row)}>
+                      {expanded?.key === `${row.key}\u0000\u0000row` ? <ChevronDown size={15}/> : <ChevronRight size={15}/>}
+                      <span>{row.label}</span>
                     </button>
-                  </td>;
-                })}
-                <td className="kop-pivot-subtotal">{valueLabel(data.row_totals?.[row.key] || empty)}</td>
-              </tr>)}
+                  </th>
+                  {columns.map((column) => {
+                    const cell = cells.get(`${row.key}\u0000${column.key}`) || empty;
+                    const selected = expanded?.key === `${row.key}\u0000${column.key}\u0000cell`;
+                    return <td key={column.key}>
+                      <button className={`kop-pivot-cell ${selected ? "kop-pivot-cell-active" : ""}`} type="button" disabled={!cell.count} aria-expanded={selected} title={cell.count ? `Buka rincian ${cell.count} transaksi` : "Tidak ada transaksi"} onClick={() => toggleDetails(row, column)}>
+                        {valueLabel(cell)}
+                      </button>
+                    </td>;
+                  })}
+                  <td className="kop-pivot-subtotal">
+                    <button className="kop-pivot-cell" type="button" onClick={() => toggleDetails(row)} title="Buka seluruh transaksi di kelompok ini">{valueLabel(data.row_totals?.[row.key] || empty)}</button>
+                  </td>
+                </tr>
+                {expanded?.row.key === row.key && <tr className="kop-pivot-expanded-row">
+                  <td colSpan={columns.length + 2}>
+                    <ExplorerPivotDetails key={expanded.key} filters={filters} rowDimension={rowDimension} rowKey={row.key} columnDimension={expanded.column ? columnDimension : "none"} columnKey={expanded.column?.key || ""} title={expanded.column ? `${row.label} · ${expanded.column.label}` : row.label} drilldown={combinedDrilldown(row, expanded.column)} onDrilldown={onDrilldown}/>
+                  </td>
+                </tr>}
+              </Fragment>)}
             </tbody>
             <tfoot><tr>
               <th scope="row">Grand Total</th>

@@ -24,5 +24,5 @@ test("pivot shows drilldown, subtotal, grand total, count and saved view config"
   assert.match(pivot, /value: "count"/);
   assert.match(panel, /pivot_row_dimension: pivotRowDimension/);
   assert.match(panel, /pivot_metric: pivotMetric/);
-  assert.match(home, /setPivotRowDimension\(config\.pivot_row_dimension \|\| "department"\)/);
+  assert.match(home, /setPivotRowDimension\(config\.pivot_row_dimension \|\| "date"\)/);
 });

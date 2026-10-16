@@ -4,10 +4,10 @@ import { db } from "../../config/database.js";
 import { Router } from "express";
 import { authenticate, authorize } from "../../middlewares/authenticate.js";
 import { success } from "../../shared/http.js";
-import { chartQuerySchema, explorerFiltersSchema, exportQuerySchema, optionsQuerySchema, pivotQuerySchema, reportIdSchema, reportQuerySchema, transactionsQuerySchema } from "./explorer.validation.js";
+import { chartQuerySchema, explorerFiltersSchema, exportQuerySchema, optionsQuerySchema, pivotDetailsQuerySchema, pivotQuerySchema, reportIdSchema, reportQuerySchema, transactionsQuerySchema } from "./explorer.validation.js";
 import { getOptions, getReport, getReports, getSummary, getTransaction, getTransactions } from "./explorer.service.js";
 import { getExplorerChart } from "./explorer.charts.js";
-import { getExplorerPivot } from "./explorer.pivot.js";
+import { getExplorerPivot, getExplorerPivotDetails } from "./explorer.pivot.js";
 import { editTransaction, getTransactionRevisions } from "./transactionEdit.service.js";
 import { editTransactionSchema, transactionHistoryQuerySchema } from "./transactionEdit.validation.js";
 import { changeTransactionDeletion, getDeletedTransactions } from "./transactionTrash.service.js";
@@ -59,6 +59,11 @@ explorerRoutes.get("/explorer/chart", async (req, res) => {
 
 explorerRoutes.get("/explorer/pivot", async (req, res) => {
   return success(res, await getExplorerPivot(req.actor, pivotQuerySchema.parse(req.query)));
+});
+
+explorerRoutes.get("/explorer/pivot/details", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  return success(res, await getExplorerPivotDetails(req.actor, pivotDetailsQuerySchema.parse(req.query)));
 });
 
 explorerRoutes.get("/explorer/export", authorize("explorer.export"), async (req, res) => {

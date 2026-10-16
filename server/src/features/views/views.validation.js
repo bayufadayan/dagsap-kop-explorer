@@ -31,11 +31,11 @@ export const savedViewConfigSchema = z.object({
   mode: z.enum(["table", "chart", "pivot"]),
   chart_dimension: z.enum(["month", "period", "department", "account"]).optional(),
   chart_metric: z.enum(["compare", "total_debit", "total_credit", "net_movement"]).optional(),
-  pivot_row_dimension: z.enum(["month", "period", "department", "account"]).optional(),
-  pivot_column_dimension: z.enum(["none", "month", "period", "department", "account"]).optional(),
+  pivot_row_dimension: z.enum(["date", "month", "period", "department", "account"]).optional(),
+  pivot_column_dimension: z.enum(["none", "date", "month", "period", "department", "account"]).optional(),
   pivot_metric: z.enum(["total_debit", "total_credit", "net_movement", "count"]).optional(),
   show_advanced: z.boolean()
-}).strict().refine((value) => !value.pivot_column_dimension || value.pivot_column_dimension === "none" || (value.pivot_row_dimension || "department") !== value.pivot_column_dimension, {
+}).strict().refine((value) => !value.pivot_column_dimension || value.pivot_column_dimension === "none" || (value.pivot_row_dimension || "date") !== value.pivot_column_dimension, {
   message: "Kelompok baris dan kolom Pivot harus berbeda", path: ["pivot_column_dimension"]
 });
 

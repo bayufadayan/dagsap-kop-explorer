@@ -32,13 +32,27 @@ export const chartQuerySchema = baseFiltersSchema.extend({
   dimension: z.enum(["month", "period", "department", "account"]).default("month")
 }).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] });
 
-const pivotDimensions = ["month", "period", "department", "account"];
+const pivotDimensions = ["date", "month", "period", "department", "account"];
 export const pivotQuerySchema = baseFiltersSchema.extend({
   row_dimension: z.enum(pivotDimensions).default("department"),
   column_dimension: z.enum(["none", ...pivotDimensions]).default("period")
 }).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] })
   .refine((value) => value.column_dimension === "none" || value.row_dimension !== value.column_dimension, {
     message: "Kelompok baris dan kolom harus berbeda", path: ["column_dimension"]
+  });
+
+export const pivotDetailsQuerySchema = baseFiltersSchema.extend({
+  row_dimension: z.enum(pivotDimensions),
+  row_key: z.string().max(150),
+  column_dimension: z.enum(["none", ...pivotDimensions]),
+  column_key: z.string().max(150).default(""),
+  page: z.coerce.number().int().min(1).max(100000).default(1)
+}).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] })
+  .refine((value) => value.column_dimension === "none" || value.row_dimension !== value.column_dimension, {
+    message: "Kelompok baris dan kolom harus berbeda", path: ["column_dimension"]
+  })
+  .refine((value) => value.column_dimension !== "none" || value.column_key === "", {
+    message: "Kunci kolom harus kosong jika tanpa kelompok kolom", path: ["column_key"]
   });
 
 export const transactionsQuerySchema = baseFiltersSchema.extend({

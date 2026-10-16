@@ -28,3 +28,24 @@
 .kop-pivot-empty{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;color:#6c8975;font-size:13px}
 .kop-pivot-footnote{font-size:11px;color:#8aa097;padding:12px 23px 17px;margin:0}
 @media(max-width:700px){.kop-pivot-header{padding:18px 15px}.kop-pivot-controls{padding:13px 15px}.kop-pivot-controls label{min-width:135px}.kop-pivot-guide{padding:12px 15px}.kop-pivot-live{display:none}}
+/* TASK 8B.1: expand a Pivot group in place without losing the context of its totals. */
+.kop-pivot-row-toggle{border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:7px;cursor:pointer;text-align:left;font:inherit;max-width:100%;padding:4px 2px;border-radius:5px}
+.kop-pivot-row-toggle:hover,.kop-pivot-row-toggle:focus-visible{color:#167449;background:#e7f4eb}
+.kop-pivot-row-toggle span{overflow:hidden;text-overflow:ellipsis}
+.kop-pivot-cell-active{background:#d9f0e1!important}
+.kop-pivot-expanded-row>td{background:#f3faf5!important;padding:10px 12px 15px!important;white-space:normal!important;text-align:left!important}
+.kop-pivot-details{border:1px solid #d9e9de;border-radius:11px;background:#fff;overflow:hidden;box-shadow:0 3px 12px #24583d0b}
+.kop-pivot-details-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:15px 16px 12px}
+.kop-pivot-details-eyebrow{font-size:10px;letter-spacing:.7px;color:#2e7d55;font-weight:800;display:flex;align-items:center;gap:6px}
+.kop-pivot-details-header h3{font-size:15px;margin:5px 0 3px;color:#284d36}
+.kop-pivot-details-header p{color:#748a7d;font-size:12px;margin:0}
+.kop-pivot-details-header button{display:flex;align-items:center;gap:6px}
+.kop-pivot-details-scroll{max-width:100%;overflow-x:auto}
+.kop-pivot-details-table{width:100%;min-width:1000px;border-collapse:collapse;font-size:12px}
+.kop-pivot-details-table th,.kop-pivot-details-table td{white-space:normal!important;text-align:left!important;position:static!important;background:#fff!important;min-width:0!important;max-width:none!important;overflow:visible!important;padding:9px 11px!important;border-bottom:1px solid #edf2ee!important;font-weight:400}
+.kop-pivot-details-table th{background:#f6faf7!important;color:#607c6b;font-weight:700}
+.kop-pivot-details-table td:first-child{white-space:nowrap!important}
+.kop-pivot-details-table .kop-pivot-description{min-width:240px;max-width:450px;white-space:normal!important;color:#294a35;font-weight:500}
+.kop-pivot-details-table .kop-pivot-money{text-align:right!important;white-space:nowrap!important;font-variant-numeric:tabular-nums}
+.kop-pivot-details-message{padding:25px 16px;text-align:center;font-size:13px;color:#708979}
+.kop-pivot-details-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 15px;color:#7a907e;font-size:12px}
