@@ -34,12 +34,14 @@ test("Saved Views updates and deletes have optimistic version locking", async ()
   assert.match(service, /sequelize\.transaction\(/g);
 });
 
-test("Only known filters, sort fields, columns and table mode are accepted", async () => {
+test("Only known filters, sort fields, columns and view modes are accepted", async () => {
   const validation = await source("features/views/views.validation.js");
   assert.match(validation, /filters: filtersSchema/);
   assert.match(validation, /columns: z\.array\(z\.enum\(VIEW_COLUMNS\)\)/);
   assert.match(validation, /new Set\(items\)\.size === items\.length/);
-  assert.match(validation, /mode: z\.literal\("table"\)/);
+  assert.match(validation, /mode: z\.enum\(\["table", "chart"\]\)/);
+  assert.match(validation, /chart_dimension: z\.enum/);
+  assert.match(validation, /chart_metric: z\.enum/);
   assert.match(validation, /\.strict\(\)/);
   assert.match(validation, /date_from.*date_to/);
 });

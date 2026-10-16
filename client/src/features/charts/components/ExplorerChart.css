@@ -1,0 +1,39 @@
+.kop-chart{background:#fff;border:1px solid #e0eae3;border-radius:15px;overflow:hidden;margin-top:18px}
+.kop-chart-header{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;padding:23px 25px 18px}
+.kop-chart-eyebrow{color:#297859;font-size:11px;font-weight:750;letter-spacing:1px;display:flex;align-items:center;gap:6px}
+.kop-chart-header h2{font-size:21px;margin:7px 0 5px;font-weight:750;color:#264c3b}
+.kop-chart-header p{font-size:13px;color:#74877d;margin:0}
+.kop-chart-live{font-size:11px;color:#216e4d;background:#ecf6ef;border-radius:22px;padding:7px 10px;white-space:nowrap}
+.kop-chart-live span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#30a46c;margin-right:5px}
+.kop-chart-controls{background:#f8fbf9;border-top:1px solid #edf3ef;border-bottom:1px solid #e6eee9;padding:14px 24px;display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.kop-chart-controls label{font-size:11px;color:#71867a;display:flex;flex-direction:column;gap:5px;font-weight:600}
+.kop-chart-controls select{border:1px solid #dae6de;color:#304f3f;background:white;border-radius:8px;font-size:13px;padding:9px 30px 9px 11px;min-width:178px}
+.kop-chart-hint{display:flex;align-items:center;gap:6px;color:#81958a;font-size:11px;margin-left:auto;padding-bottom:9px}
+.kop-chart-empty{min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;color:#8ca195;font-size:13px}
+.kop-chart-guide{padding:15px 24px 3px;display:flex;justify-content:space-between;gap:12px;color:#91a198;font-size:11px}
+.kop-chart-guide>span:last-child{display:flex;align-items:center;gap:4px}.kop-chart-legend{display:flex;align-items:center;gap:11px}.kop-chart-legend span{display:flex;align-items:center;gap:5px}.kop-chart-legend span::before{content:"";height:8px;width:8px;display:block;border-radius:2px;background:#238265}.kop-chart-legend .kop-chart-legend-total_credit::before{background:#d18a59}.kop-chart-legend .kop-chart-legend-net_movement::before{background:#376f91}
+.kop-chart-rows{padding:9px 24px 13px}
+.kop-chart-row{display:grid;grid-template-columns:minmax(155px,220px) minmax(0,1fr);gap:18px;align-items:center;border-bottom:1px solid #f0f4f1;padding:10px 0;min-height:72px}
+.kop-chart-row:last-child{border-bottom:0}
+.kop-chart-label{border:0;background:none;color:#355b48;padding:2px 0;text-align:left;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kop-chart-label span{width:100%;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.kop-chart-label small{font-size:10px;color:#83998b}
+.kop-chart-label svg{color:#16714e}
+.kop-chart-label:not(:disabled){cursor:pointer}
+.kop-chart-label:not(:disabled):hover span{text-decoration:underline}
+.kop-chart-label:disabled{opacity:1}
+.kop-chart-series{display:flex;flex-direction:column;gap:6px;min-width:0}
+.kop-chart-line{display:flex;align-items:center;gap:12px;min-width:0}
+.kop-chart-track{flex:1;display:block;padding:0;border:0;text-align:left;background:#f4f7f5;height:15px;border-radius:5px;overflow:hidden;min-width:0}
+.kop-chart-track:not(:disabled){cursor:pointer}.kop-chart-track:focus-visible{outline:2px solid #165e4b;outline-offset:2px}.kop-chart-bar{height:100%;display:block;border-radius:4px;min-width:0;transition:width .18s ease;background:#238265}
+.kop-chart-bar.total_credit{background:#d18a59}
+.kop-chart-bar.net_movement{background:#376f91}
+.kop-chart-bar.net_movement.negative{background:#bd6a57}
+.kop-chart-value{width:132px;flex-shrink:0;text-align:right;color:#345946;font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kop-chart-value.negative{color:#a65346}
+.kop-chart-footer{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 24px;border-top:1px solid #edf3ef;color:#83978b;font-size:12px}
+.kop-chart-footer div{display:flex;align-items:center;gap:12px}
+.kop-chart-footer button{background:white;border:1px solid #dce8e0;border-radius:6px;width:31px;height:30px;color:#2d7655;display:grid;place-items:center}
+.kop-chart-footer button:disabled{opacity:.4}
+.kop-chart-footnote{padding:12px 24px;margin:0;background:#fbfdfb;color:#91a397;font-size:11px;border-top:1px solid #f0f5f0}
+@media(max-width:700px){.kop-chart-header{padding:18px}.kop-chart-controls{padding:14px 18px}.kop-chart-hint{margin-left:0}.kop-chart-guide{padding:13px 16px 0}.kop-chart-guide>span:last-child{display:none}.kop-chart-rows{padding:8px 16px}.kop-chart-row{grid-template-columns:1fr;gap:7px;padding:13px 0}.kop-chart-label{justify-content:flex-start}.kop-chart-label span{width:auto;max-width:100%}.kop-chart-line{gap:7px}.kop-chart-value{width:115px;font-size:11px}.kop-chart-footer{padding:14px 16px}}

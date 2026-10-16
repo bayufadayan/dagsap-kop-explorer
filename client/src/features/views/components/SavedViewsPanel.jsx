@@ -6,7 +6,7 @@ import { EXPLORER_COLUMNS } from "../helper/viewsColumns";
 import { createSavedView, deleteSavedView, getSavedViews, updateSavedView } from "../api/viewsApi";
 import "./SavedViewsPanel.css";
 
-export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanced, visibleColumns, onVisibleColumnsChange, onApply, onShare, onClose }) {
+export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanced, viewMode, chartDimension, chartMetric, visibleColumns, onVisibleColumnsChange, onApply, onShare, onClose }) {
   const queryClient = useQueryClient();
   const viewsQuery = useQuery({ queryKey: ["saved-views"], queryFn: getSavedViews });
   const [name, setName] = useState("");
@@ -23,7 +23,7 @@ export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanc
   function currentConfig() {
     return {
       filters: { ...filters }, sort_by: sortBy, sort_order: sortOrder,
-      columns: [...visibleColumns], mode: "table", show_advanced: showAdvanced
+      columns: [...visibleColumns], mode: viewMode, chart_dimension: chartDimension, chart_metric: chartMetric, show_advanced: showAdvanced
     };
   }
 
@@ -88,7 +88,7 @@ export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanc
           </section>
           <section className="saved-views-section">
             <h3>Simpan tampilan sekarang</h3>
-            <p>Filter, pencarian, pengurutan, dan kolom akan tersimpan. Bukan snapshot data.</p>
+            <p>Filter, pencarian, mode Grafik/Tabel, pengelompokan grafik, dan kolom akan tersimpan. Bukan snapshot data.</p>
             <form className="saved-views-create" onSubmit={handleCreate}>
               <label>Nama tampilan<input value={name} maxLength={160} required placeholder="Contoh: Laporan Marketing April" onChange={(event) => setName(event.target.value)} disabled={busy}/></label>
               <label>Deskripsi (opsional)<input value={description} maxLength={1000} placeholder="Untuk pemantauan rutin" onChange={(event) => setDescription(event.target.value)} disabled={busy}/></label>
@@ -108,7 +108,7 @@ export default function SavedViewsPanel({ filters, sortBy, sortOrder, showAdvanc
               </form> : <>
                 <div className="saved-view-card-top"><strong>{view.name}</strong><span>v{view.version}</span></div>
                 {view.description && <p>{view.description}</p>}
-                <span className="saved-view-info">Live View · {view.view_config?.columns?.length || 0} kolom · {view.view_config?.sort_order === "asc" ? "A–Z" : "Z–A"}</span>
+                <span className="saved-view-info">Live View · {view.view_config?.mode === "chart" ? "Grafik" : "Tabel"} · {view.view_config?.columns?.length || 0} kolom · {view.view_config?.sort_order === "asc" ? "A–Z" : "Z–A"}</span>
                 <div className="saved-view-actions">
                   <button type="button" className="btn btn-sm btn-kop" disabled={busy} onClick={() => { onApply(view.view_config, view.name); onClose(); }}><BookmarkCheck size={14}/> Terapkan</button>
                   {onShare && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => onShare(view.id)}><Share2 size={14}/> Bagikan</button>}

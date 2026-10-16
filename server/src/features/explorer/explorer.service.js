@@ -87,7 +87,7 @@ function filterConditions(filters) {
   return where;
 }
 
-async function buildTransactionWhere(actor, filters) {
+export async function buildTransactionWhere(actor, filters) {
   const reportScope = await resolveReportWhere(actor, filters);
   const conditions = [{ deleted_at: null }, reportScope, filterConditions(filters)];
   const fixed = viewFilters(actor);

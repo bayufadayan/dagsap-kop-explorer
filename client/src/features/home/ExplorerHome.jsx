@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Download, Link2, FileSpreadsheet, FlaskConical, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
+import { BarChart3, Bookmark, Download, Link2, FileSpreadsheet, FlaskConical, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
-import { getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
+import { getExplorerChart, getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
 import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
 import ExplorerSummary from "../explorer/components/ExplorerSummary";
 import ExplorerTable from "../explorer/components/ExplorerTable";
+import ExplorerChart from "../charts/components/ExplorerChart";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
@@ -31,6 +32,9 @@ export default function ExplorerHome() {
   const [draftSearch, setDraftSearch] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState("table");
+  const [chartDimension, setChartDimension] = useState("month");
+  const [chartMetric, setChartMetric] = useState("compare");
   const [sortBy, setSortBy] = useState("transaction_date");
   const [sortOrder, setSortOrder] = useState("desc");
   const [detailId, setDetailId] = useState(null);
@@ -54,6 +58,7 @@ export default function ExplorerHome() {
   const reportsQuery = useQuery({ queryKey: ["reports"], queryFn: () => getReports(), enabled: canView });
   const optionsQuery = useQuery({ queryKey: ["explorer-options", optionsParams], queryFn: () => getExplorerOptions(optionsParams), enabled: canView });
   const summaryQuery = useQuery({ queryKey: ["explorer-summary", filterParams], queryFn: () => getExplorerSummary(filterParams), enabled: canView });
+  const chartQuery = useQuery({ queryKey: ["explorer-chart", filterParams, chartDimension], queryFn: () => getExplorerChart({ ...filterParams, dimension: chartDimension }), enabled: canView && viewMode === "chart" });
   const transactionsQuery = useQuery({ queryKey: ["transactions", filterParams, page, sortBy, sortOrder], queryFn: () => getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }), enabled: canView });
 
   async function handleLogout() {
@@ -108,6 +113,9 @@ export default function ExplorerHome() {
     setSortOrder("desc");
     setVisibleColumns(EXPLORER_COLUMNS.map((column) => column.key));
     setShowAdvanced(false);
+    setViewMode("table");
+    setChartDimension("month");
+    setChartMetric("compare");
   }
 
   function applySavedView(config, name) {
@@ -117,8 +125,25 @@ export default function ExplorerHome() {
     setSortOrder(config.sort_order);
     setVisibleColumns(config.columns);
     setShowAdvanced(config.show_advanced);
+    setViewMode(config.mode === "chart" ? "chart" : "table");
+    setChartDimension(config.chart_dimension || "month");
+    setChartMetric(config.chart_metric || "compare");
     setPage(1);
     setActiveViewName(name);
+  }
+
+  function drillIntoChart(selection) {
+    setFilters((previous) => {
+      const next = { ...previous, ...selection };
+      if (selection.date_from) {
+        next.date_from = previous.date_from && previous.date_from > selection.date_from ? previous.date_from : selection.date_from;
+        next.date_to = previous.date_to && previous.date_to < selection.date_to ? previous.date_to : selection.date_to;
+      }
+      return next;
+    });
+    setPage(1);
+    setViewMode("table");
+    setActiveViewName("");
   }
 
   function changeVisibleColumns(columns) {
@@ -167,7 +192,10 @@ export default function ExplorerHome() {
           <ExplorerFilters filters={filters} draftSearch={draftSearch} onDraftSearch={setDraftSearch} onSearch={handleSearch} onChange={changeFilter} onReset={resetFilters} reports={reportsQuery.data || []} options={optionsQuery.data || { periods: [], departments: [], accounts: [] }} showAdvanced={showAdvanced} onToggleAdvanced={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }} loading={transactionsQuery.isFetching}/>
           <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending}/>
           {summaryQuery.isError && <div className="alert alert-warning small">Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}</div>}
-          <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)} visibleColumns={visibleColumns}/>
+          {viewMode === "table"
+            ? <ExplorerTable rows={transactionsQuery.data?.rows || []} pagination={transactionsQuery.data?.pagination} loading={transactionsQuery.isPending} error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""} onRetry={() => transactionsQuery.refetch()} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} onPage={setPage} onDetail={setDetailId} hasReports={Boolean(reportsQuery.data?.length)} visibleColumns={visibleColumns}/>
+            : <ExplorerChart data={chartQuery.data} loading={chartQuery.isPending} fetching={chartQuery.isFetching} error={chartQuery.isError ? getApiErrorMessage(chartQuery.error) : ""} onRetry={() => chartQuery.refetch()} dimension={chartDimension} metric={chartMetric} onDimensionChange={(value) => { setChartDimension(value); setActiveViewName(""); }} onMetricChange={(value) => { setChartMetric(value); setActiveViewName(""); }} onDrilldown={drillIntoChart}/>}
+
         </>}
       </div>
       <div className="kop-floating-toolbar" aria-label="Toolbar Data Explorer">
@@ -179,7 +207,9 @@ export default function ExplorerHome() {
         {user?.permissions?.includes("shares.manage") && user?.accessType === "user" ? <button type="button" title="Kelola Share Links" aria-label="Buka Share Links" onClick={() => { setShareViewId(""); setShowShares(true); }}><Link2 size={19}/></button> : null}
         <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => { setShowAdvanced(!showAdvanced); setActiveViewName(""); }}><SlidersHorizontal size={19}/></button>
         {user?.permissions?.includes("views.manage") ? <button type="button" title="Saved Views & Kolom" aria-label="Buka Saved Views" onClick={() => setShowViews(true)}><Bookmark size={19}/></button> : null}
-        <span title="Grafik & Pivot — tahap berikutnya" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
+        <button type="button" className={viewMode === "table" ? "kop-tool-active" : ""} title="Mode Tabel" aria-label="Lihat tabel transaksi" aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}><Table2 size={19}/></button>
+        <button type="button" className={viewMode === "chart" ? "kop-tool-active" : ""} title="Mode Grafik" aria-label="Lihat grafik transaksi" aria-pressed={viewMode === "chart"} onClick={() => setViewMode("chart")}><BarChart3 size={19}/></button>
+        <span title="Pivot — TASK 8B" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
         {user?.permissions?.includes("masters.manage") ? <button type="button" title="Pengaturan Master Data" aria-label="Buka pengaturan Master Data" onClick={() => setShowSettings(true)}><Settings2 size={19}/></button> : <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled"><Settings2 size={19}/></span>}
       </div>
       <footer className="kop-footnote"><LockKeyhole size={13}/> Data langsung dari MySQL · KOP Explorer</footer>
@@ -191,7 +221,7 @@ export default function ExplorerHome() {
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}
       {showShares && <ShareLinksPanel defaultViewId={shareViewId} canManageViews={Boolean(user?.permissions?.includes("views.manage"))} onClose={() => setShowShares(false)}/>}
-      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onShare={user?.permissions?.includes("shares.manage") ? shareSavedView : null} onClose={() => setShowViews(false)}/>}
+      {showViews && <SavedViewsPanel filters={filters} sortBy={sortBy} sortOrder={sortOrder} showAdvanced={showAdvanced} viewMode={viewMode} chartDimension={chartDimension} chartMetric={chartMetric} visibleColumns={visibleColumns} onVisibleColumnsChange={changeVisibleColumns} onApply={applySavedView} onShare={user?.permissions?.includes("shares.manage") ? shareSavedView : null} onClose={() => setShowViews(false)}/>}
     </main>
   );
 }

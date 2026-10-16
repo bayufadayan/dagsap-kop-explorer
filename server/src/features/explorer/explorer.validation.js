@@ -28,6 +28,10 @@ export const explorerFiltersSchema = baseFiltersSchema.refine(datesInOrder, {
   message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"]
 });
 
+export const chartQuerySchema = baseFiltersSchema.extend({
+  dimension: z.enum(["month", "period", "department", "account"]).default("month")
+}).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] });
+
 export const transactionsQuerySchema = baseFiltersSchema.extend({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

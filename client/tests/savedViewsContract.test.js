@@ -25,7 +25,9 @@ test("Saved Views capture only configuration and allow renaming and soft deletio
   const panel = await file("features/views/components/SavedViewsPanel.jsx");
   assert.match(panel, /currentConfig\(\)/);
   assert.match(panel, /filters: \{ \.\.\.filters \}/);
-  assert.match(panel, /mode: "table"/);
+  assert.match(panel, /mode: viewMode/);
+  assert.match(panel, /chart_dimension: chartDimension/);
+  assert.match(panel, /chart_metric: chartMetric/);
   assert.match(panel, /expected_version: view\.version/);
   assert.match(panel, /deleteSavedView\(view\.id, view\.version\)/);
   assert.match(panel, /onApply\(view\.view_config, view\.name\)/);

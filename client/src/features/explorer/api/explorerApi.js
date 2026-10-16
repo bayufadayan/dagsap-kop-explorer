@@ -15,6 +15,11 @@ export async function getExplorerSummary(params = {}) {
   return response.data.data;
 }
 
+export async function getExplorerChart(params = {}) {
+  const response = await api.get("/explorer/chart", { params });
+  return response.data.data;
+}
+
 export async function getTransactions(params = {}) {
   const response = await api.get("/transactions", { params });
   return { rows: response.data.data, pagination: response.data.meta };

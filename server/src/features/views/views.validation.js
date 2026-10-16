@@ -28,7 +28,9 @@ export const savedViewConfigSchema = z.object({
   sort_by: z.enum(["transaction_date", "period", "pic_name", "description", "reference_no", "debit", "credit", "created_at"]),
   sort_order: z.enum(["asc", "desc"]),
   columns: z.array(z.enum(VIEW_COLUMNS)).min(1).max(VIEW_COLUMNS.length).refine((items) => new Set(items).size === items.length, "Kolom tidak boleh duplikat"),
-  mode: z.literal("table"),
+  mode: z.enum(["table", "chart"]),
+  chart_dimension: z.enum(["month", "period", "department", "account"]).optional(),
+  chart_metric: z.enum(["compare", "total_debit", "total_credit", "net_movement"]).optional(),
   show_advanced: z.boolean()
 }).strict();
 
