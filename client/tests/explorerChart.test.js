@@ -1,7 +1,13 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { chartBarWidth, chartCents, chartMax, chartMonthLabel } from "../src/features/charts/helper/chartNumbers.js";
+import test from "node:test";
+
+import {
+  chartBarWidth,
+  chartCents,
+  chartMax,
+  chartMonthLabel,
+} from "../src/features/charts/helper/chartNumbers.js";
 
 const load = (path) => readFile(new URL(`../src/${path}`, import.meta.url), "utf8");
 
@@ -12,7 +18,10 @@ test("chart bars use exact decimal cents even beyond JS safe integer", () => {
   assert.equal(chartBarWidth("500.00", 100000n), 50);
   assert.equal(chartBarWidth("-500.00", 100000n), 50);
   assert.equal(chartBarWidth("0.00", 0n), 0);
-  assert.equal(chartMax([{ total_debit: "1.00", total_credit: "9007199254740993.25" }], "compare"), 900719925474099325n);
+  assert.equal(
+    chartMax([{ total_debit: "1.00", total_credit: "9007199254740993.25" }], "compare"),
+    900719925474099325n,
+  );
 });
 
 test("monthly chart labels represent calendar month without timezone offset", () => {

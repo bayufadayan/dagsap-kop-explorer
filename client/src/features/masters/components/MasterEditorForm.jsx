@@ -1,6 +1,7 @@
-import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
+import { useState } from "react";
+
 import { createMasterData, updateMasterData } from "../api/mastersApi";
 
 export default function MasterEditorForm({ type, initial, departments, onClose, onSaved }) {
@@ -14,13 +15,17 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
   const editing = Boolean(initial);
 
   const save = useMutation({
-    mutationFn: (payload) => editing ? updateMasterData(type, initial.id, payload) : createMasterData(type, payload),
+    mutationFn: (payload) =>
+      editing ? updateMasterData(type, initial.id, payload) : createMasterData(type, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["master-data"] });
       await queryClient.invalidateQueries({ queryKey: ["master-revisions"] });
-      onSaved(editing ? "Perubahan master berhasil disimpan." : "Master baru berhasil ditambahkan.");
+      onSaved(
+        editing ? "Perubahan master berhasil disimpan." : "Master baru berhasil ditambahkan.",
+      );
     },
-    onError: (err) => setError(err.response?.data?.error?.message || "Gagal menyimpan master. Silakan coba lagi.")
+    onError: (err) =>
+      setError(err.response?.data?.error?.message || "Gagal menyimpan master. Silakan coba lagi."),
   });
 
   function handleSubmit(event) {
@@ -38,34 +43,147 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
   }
 
   const deactivateRequiresReason = editing && initial.is_active && !active;
-  const canSave = name.trim() && (type !== "accounts" || code.trim()) && (type !== "pic-mappings" || departmentId) && (!deactivateRequiresReason || reason.trim());
+  const canSave =
+    name.trim() &&
+    (type !== "accounts" || code.trim()) &&
+    (type !== "pic-mappings" || departmentId) &&
+    (!deactivateRequiresReason || reason.trim());
 
   return (
     <section className="master-editor" aria-label="Editor master data">
       <div className="master-editor-heading">
         <div>
           <h3>{editing ? "Ubah master" : "Tambah master baru"}</h3>
-          <p>{editing ? `Versi ${initial.version} · Perubahan akan masuk ke riwayat.` : "Data ini akan menjadi referensi impor Excel."}</p>
+          <p>
+            {editing
+              ? `Versi ${initial.version} · Perubahan akan masuk ke riwayat.`
+              : "Data ini akan menjadi referensi impor Excel."}
+          </p>
         </div>
-        <button type="button" className="master-plain-icon" aria-label="Tutup editor" onClick={onClose}><X size={18}/></button>
+        <button
+          type="button"
+          className="master-plain-icon"
+          aria-label="Tutup editor"
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
       </div>
       <form onSubmit={handleSubmit} className="master-editor-form">
-        {type === "accounts" && <div><label className="form-label" htmlFor="master-code">No. Akun</label><input id="master-code" className="form-control form-control-sm" maxLength={40} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Contoh: 6100-5001" required /></div>}
-        <div><label className="form-label" htmlFor="master-name">{type === "accounts" ? "Nama Akun" : type === "departments" ? "Nama Departemen" : "Nama PIC"}</label><input id="master-name" className="form-control form-control-sm" maxLength={type === "accounts" ? 180 : 150} value={name} onChange={(event) => setName(event.target.value)} placeholder="Masukkan nama" required /></div>
-        {type === "pic-mappings" && <div>
-          <label className="form-label" htmlFor="master-department">Departemen PIC</label>
-          <select id="master-department" className="form-select form-select-sm" value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} required>
-            <option value="">Pilih departemen</option>
-            {departments.map((department) => <option key={department.id} value={department.id} disabled={!department.is_active}>{department.name}{!department.is_active ? " (Nonaktif)" : ""}</option>)}
-          </select>
-        </div>}
-        {editing && <>
-          <div><label className="form-label" htmlFor="master-status">Status</label><select id="master-status" className="form-select form-select-sm" value={active ? "active" : "inactive"} onChange={(event) => setActive(event.target.value === "active")}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></div>
-          <div><label className="form-label" htmlFor="master-reason">Alasan perubahan {deactivateRequiresReason && <span className="text-danger">*</span>}</label><textarea id="master-reason" className="form-control form-control-sm" rows={3} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Contoh: koreksi nama sesuai data Finance" required={deactivateRequiresReason}/></div>
-          {deactivateRequiresReason && <p className="master-info-message">Menonaktifkan master tidak menghapus riwayat maupun transaksi yang pernah menggunakannya.</p>}
-        </>}
-        {error && <div className="alert alert-danger py-2 small mb-0" role="alert">{error}</div>}
-        <div className="master-form-actions"><button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose}>Batal</button><button type="submit" className="btn btn-kop btn-sm" disabled={!canSave || save.isPending}><Check size={16}/>{save.isPending ? "Menyimpan..." : "Simpan"}</button></div>
+        {type === "accounts" && (
+          <div>
+            <label className="form-label" htmlFor="master-code">
+              No. Akun
+            </label>
+            <input
+              id="master-code"
+              className="form-control form-control-sm"
+              maxLength={40}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="Contoh: 6100-5001"
+              required
+            />
+          </div>
+        )}
+        <div>
+          <label className="form-label" htmlFor="master-name">
+            {type === "accounts"
+              ? "Nama Akun"
+              : type === "departments"
+                ? "Nama Departemen"
+                : "Nama PIC"}
+          </label>
+          <input
+            id="master-name"
+            className="form-control form-control-sm"
+            maxLength={type === "accounts" ? 180 : 150}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Masukkan nama"
+            required
+          />
+        </div>
+        {type === "pic-mappings" && (
+          <div>
+            <label className="form-label" htmlFor="master-department">
+              Departemen PIC
+            </label>
+            <select
+              id="master-department"
+              className="form-select form-select-sm"
+              value={departmentId}
+              onChange={(event) => setDepartmentId(event.target.value)}
+              required
+            >
+              <option value="">Pilih departemen</option>
+              {departments.map((department) => (
+                <option key={department.id} value={department.id} disabled={!department.is_active}>
+                  {department.name}
+                  {!department.is_active ? " (Nonaktif)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {editing && (
+          <>
+            <div>
+              <label className="form-label" htmlFor="master-status">
+                Status
+              </label>
+              <select
+                id="master-status"
+                className="form-select form-select-sm"
+                value={active ? "active" : "inactive"}
+                onChange={(event) => setActive(event.target.value === "active")}
+              >
+                <option value="active">Aktif</option>
+                <option value="inactive">Nonaktif</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label" htmlFor="master-reason">
+                Alasan perubahan{" "}
+                {deactivateRequiresReason && <span className="text-danger">*</span>}
+              </label>
+              <textarea
+                id="master-reason"
+                className="form-control form-control-sm"
+                rows={3}
+                maxLength={1000}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Contoh: koreksi nama sesuai data Finance"
+                required={deactivateRequiresReason}
+              />
+            </div>
+            {deactivateRequiresReason && (
+              <p className="master-info-message">
+                Menonaktifkan master tidak menghapus riwayat maupun transaksi yang pernah
+                menggunakannya.
+              </p>
+            )}
+          </>
+        )}
+        {error && (
+          <div className="alert alert-danger py-2 small mb-0" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="master-form-actions">
+          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose}>
+            Batal
+          </button>
+          <button
+            type="submit"
+            className="btn btn-kop btn-sm"
+            disabled={!canSave || save.isPending}
+          >
+            <Check size={16} />
+            {save.isPending ? "Menyimpan..." : "Simpan"}
+          </button>
+        </div>
       </form>
     </section>
   );

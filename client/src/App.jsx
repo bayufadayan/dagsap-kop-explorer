@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { useAuthStore } from "./stores/useAuthStore";
-import { prepareCsrf } from "./api/client";
+
 import api from "./api/client";
+import { prepareCsrf } from "./api/client";
 import LoginPage from "./features/auth/LoginPage";
 import ExplorerHome from "./features/home/ExplorerHome";
+import { useAuthStore } from "./stores/useAuthStore";
 
 export default function App() {
   const user = useAuthStore((state) => state.user);
@@ -29,9 +30,16 @@ export default function App() {
       }
     }
     initialize();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [clear, setUser]);
 
-  if (!ready) return <div className="d-flex align-items-center justify-content-center min-vh-100 text-secondary">Menyiapkan KOP Explorer...</div>;
+  if (!ready)
+    return (
+      <div className="d-flex align-items-center justify-content-center min-vh-100 text-secondary">
+        Menyiapkan KOP Explorer...
+      </div>
+    );
   return user ? <ExplorerHome /> : <LoginPage />;
 }

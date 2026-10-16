@@ -1,6 +1,6 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import test from "node:test";
 const load = (path) => readFile(new URL(`../src/${path}`, import.meta.url), "utf8");
 
 test("Share link UI keeps token only in local state and warns about incognito", async () => {

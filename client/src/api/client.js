@@ -1,6 +1,9 @@
 import axios from "axios";
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1", withCredentials: true });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || "/api/v1",
+  withCredentials: true,
+});
 let csrfToken = null;
 let refreshPromise = null;
 
@@ -17,12 +20,19 @@ api.interceptors.request.use((config) => {
 });
 api.interceptors.response.use(undefined, async (error) => {
   const request = error.config;
-  if (error.response?.status !== 401 || !request || request._retried || ["/auth/login", "/auth/refresh", "/access/redeem"].includes(request.url)) {
+  if (
+    error.response?.status !== 401 ||
+    !request ||
+    request._retried ||
+    ["/auth/login", "/auth/refresh", "/access/redeem"].includes(request.url)
+  ) {
     return Promise.reject(error);
   }
   request._retried = true;
   try {
-    refreshPromise ||= api.post("/auth/refresh").finally(() => { refreshPromise = null; });
+    refreshPromise ||= api.post("/auth/refresh").finally(() => {
+      refreshPromise = null;
+    });
     await refreshPromise;
     return api(request);
   } catch {

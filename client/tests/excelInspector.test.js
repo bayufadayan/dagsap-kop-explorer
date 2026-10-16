@@ -1,19 +1,86 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { chooseSheet, detectHeader, getMapping, inspectRows, parseAmount, parseDate, textValue } from "../src/features/imports/helper/excelInspector.js";
+import test from "node:test";
+
+import {
+  chooseSheet,
+  // eslint-disable-next-line no-unused-vars
+  detectHeader,
+  getMapping,
+  inspectRows,
+  parseAmount,
+  parseDate,
+  textValue,
+} from "../src/features/imports/helper/excelInspector.js";
 
 function worksheet(name, values) {
-  const rows = values.map((items) => ({ cellCount: items.length, getCell(index) { return { value: items[index - 1] ?? null }; } }));
-  return { name, rowCount: rows.length, getRow(line) { return rows[line - 1] || { cellCount: 0, getCell() { return { value: null }; } }; } };
+  const rows = values.map((items) => ({
+    cellCount: items.length,
+    getCell(index) {
+      return { value: items[index - 1] ?? null };
+    },
+  }));
+  return {
+    name,
+    rowCount: rows.length,
+    getRow(line) {
+      return (
+        rows[line - 1] || {
+          cellCount: 0,
+          getCell() {
+            return { value: null };
+          },
+        }
+      );
+    },
+  };
 }
 
-const headings = ["Tanggal", "PIC", "Departement", "No Akun", "Nama Akun", "Keterangan", "Reference No.", "Debet", "Kredit", "Saldo", "Periode"];
+const headings = [
+  "Tanggal",
+  "PIC",
+  "Departement",
+  "No Akun",
+  "Nama Akun",
+  "Keterangan",
+  "Reference No.",
+  "Debet",
+  "Kredit",
+  "Saldo",
+  "Periode",
+];
 const sheet = worksheet("KOP", [
-  ["KOP PERIODE APRIL 2026"], [], [], headings,
+  ["KOP PERIODE APRIL 2026"],
+  [],
+  [],
+  headings,
   ["31-Mar-26", "", "", "0", "Saldo Awal", "Saldo Awal", "", 24335000, 0, 24335000, "I"],
-  ["10-Apr-26", "Ririn", "Sales", "6100-5001", "ATK", "Beli amplop", "GW-01", 0, 46000, 24289000, "I"],
-  ["22-Apr-26", "Ririn", "Marketing", "6100-5001", "ATK", "Beli map", "GW-02", "", "33.000", "24.256.000", "II"],
-  ["", "", "", "", "", "TOTAL", "", "0", "79.000", "24.256.000", ""]
+  [
+    "10-Apr-26",
+    "Ririn",
+    "Sales",
+    "6100-5001",
+    "ATK",
+    "Beli amplop",
+    "GW-01",
+    0,
+    46000,
+    24289000,
+    "I",
+  ],
+  [
+    "22-Apr-26",
+    "Ririn",
+    "Marketing",
+    "6100-5001",
+    "ATK",
+    "Beli map",
+    "GW-02",
+    "",
+    "33.000",
+    "24.256.000",
+    "II",
+  ],
+  ["", "", "", "", "", "TOTAL", "", "0", "79.000", "24.256.000", ""],
 ]);
 
 test("tanggal Excel dan Indonesia dibaca tanpa menebak periode", () => {
@@ -59,7 +126,10 @@ test("mendeteksi sheet/header/mapping otomatis, tidak menyimpan footer sebagai t
 });
 
 test("baris tidak valid dan mapping ganda ditolak", () => {
-  const broken = worksheet("KOP", [headings, ["31-Feb-26", "A", "Sales", "111", "Akun", "Beli", "R", 0, 123, 0, "I"]]);
+  const broken = worksheet("KOP", [
+    headings,
+    ["31-Feb-26", "A", "Sales", "111", "Akun", "Beli", "R", 0, 123, 0, "I"],
+  ]);
   const mapping = getMapping(broken, 1);
   const result = inspectRows(broken, 1, mapping, 2026, 4);
   assert.equal(result.counts.invalid, 1);
@@ -72,9 +142,21 @@ test("baris tidak valid dan mapping ganda ditolak", () => {
 test("footer angka saja tidak dimasukkan sebagai transaksi di inspector", () => {
   const ws = worksheet("KOP", [
     headings,
-    ["31-Mar-26", "Nadia", "Finance", "1101-1003", "Kas", "Saldo Awal", "", 100000, "", 100000, "I"],
+    [
+      "31-Mar-26",
+      "Nadia",
+      "Finance",
+      "1101-1003",
+      "Kas",
+      "Saldo Awal",
+      "",
+      100000,
+      "",
+      100000,
+      "I",
+    ],
     ["10-Apr-26", "Eva", "Legal", "6200-2009", "Benda Pos", "Kirim", "", "", 25000, 75000, "I"],
-    ["", "", "", "", "", "", "", 100000, 25000, 75000, ""]
+    ["", "", "", "", "", "", "", 100000, 25000, 75000, ""],
   ]);
   const result = inspectRows(ws, 1, getMapping(ws, 1), 2026, 4);
   assert.equal(result.rows.length, 2);

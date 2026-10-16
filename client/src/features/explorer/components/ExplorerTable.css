@@ -1,40 +1,323 @@
-.explorer-table-panel{background:#fff;border:1px solid #e1eae4;border-radius:13px;overflow:hidden}
-.explorer-table-heading{padding:16px 17px 13px;display:flex;justify-content:space-between;align-items:start;gap:10px;border-bottom:1px solid #edf2ee}
-.explorer-table-heading h2{font-size:16px;font-weight:700;margin:0 0 4px}.explorer-table-heading p{font-size:12px;color:#83998c;margin:0}
-.explorer-data-status{font-size:11px;display:flex;gap:7px;align-items:center;color:#457f61;background:#f0f8f2;padding:6px 9px;border-radius:20px;white-space:nowrap}
-.explorer-data-status span{width:6px;height:6px;border-radius:50%;background:#39a36e}
-.explorer-table-scroll{width:100%;overflow-x:auto}
-.explorer-data-table{width:100%;border-collapse:collapse;min-width:1090px;font-size:12px}
-.explorer-data-table th{background:#f9fbf9;color:#698475;font-size:11px;font-weight:600;padding:11px 12px;border-bottom:1px solid #eaf0eb;white-space:nowrap}
-.explorer-data-table th button{border:0;background:none;color:inherit;font-weight:inherit;display:flex;gap:5px;align-items:center;padding:0}
-.explorer-data-table th.text-end button{margin-left:auto}
-.explorer-data-table td{padding:11px 12px;border-bottom:1px solid #eef2ef;color:#39594a;max-width:235px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.explorer-data-table tbody tr{cursor:pointer}.explorer-data-table tbody tr:hover{background:#f4faf6}.explorer-data-table tbody tr:last-child td{border-bottom:0}
-.explorer-cell-date{font-weight:600}.explorer-description{min-width:155px}.explorer-period-badge{padding:3px 7px;background:#edf4ee;border-radius:5px;font-size:10px;color:#4f8164;font-weight:700}
-.explorer-opening-row{background:#f6fbf8}.explorer-opening-tag{display:inline-block;padding:2px 5px;background:#e0f2e6;color:#28754c;border-radius:4px;font-size:10px;font-weight:600;margin-right:6px}
-.explorer-debit{color:#26825b!important}.explorer-credit{color:#be635b!important}
-.explorer-table-state{min-height:260px;display:flex;flex-direction:column;gap:8px;justify-content:center;align-items:center;padding:35px 20px;text-align:center;color:#759084;font-size:13px}
-.explorer-table-state h3{font-size:16px;color:#315943;margin:5px 0 0}.explorer-table-state p{max-width:470px;line-height:1.7;margin:0}
-.explorer-table-empty-icon{width:52px;height:52px;background:#edf5ee;color:#468865;border-radius:14px;display:grid;place-items:center;margin-bottom:7px}
-.explorer-spin{animation:explorer-rotate 1.5s linear infinite}@keyframes explorer-rotate{to{transform:rotate(360deg)}}
-.explorer-paging{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#789183;border-top:1px solid #edf2ee}
-.explorer-page-btn{border:1px solid #dfe9e2;color:#427256;display:grid;place-items:center;width:30px;height:30px;padding:0}.explorer-page-btn:disabled{opacity:.4}
+.explorer-table-panel {
+  background: #fff;
+  border: 1px solid #e1eae4;
+  border-radius: 13px;
+  overflow: hidden;
+}
+
+.explorer-table-heading {
+  padding: 16px 17px 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 10px;
+  border-bottom: 1px solid #edf2ee;
+}
+
+.explorer-table-heading h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.explorer-table-heading p {
+  font-size: 12px;
+  color: #83998c;
+  margin: 0;
+}
+
+.explorer-data-status {
+  font-size: 11px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #457f61;
+  background: #f0f8f2;
+  padding: 6px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.explorer-data-status span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #39a36e;
+}
+
+.explorer-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.explorer-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1090px;
+  font-size: 12px;
+}
+
+.explorer-data-table th {
+  background: #f9fbf9;
+  color: #698475;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 11px 12px;
+  border-bottom: 1px solid #eaf0eb;
+  white-space: nowrap;
+}
+
+.explorer-data-table th button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 0;
+}
+
+.explorer-data-table th.text-end button {
+  margin-left: auto;
+}
+
+.explorer-data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #eef2ef;
+  color: #39594a;
+  max-width: 235px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-data-table tbody tr {
+  cursor: pointer;
+}
+
+.explorer-data-table tbody tr:hover {
+  background: #f4faf6;
+}
+
+.explorer-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.explorer-cell-date {
+  font-weight: 600;
+}
+
+.explorer-description {
+  min-width: 155px;
+}
+
+.explorer-period-badge {
+  padding: 3px 7px;
+  background: #edf4ee;
+  border-radius: 5px;
+  font-size: 10px;
+  color: #4f8164;
+  font-weight: 700;
+}
+
+.explorer-opening-row {
+  background: #f6fbf8;
+}
+
+.explorer-opening-tag {
+  display: inline-block;
+  padding: 2px 5px;
+  background: #e0f2e6;
+  color: #28754c;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.explorer-debit {
+  color: #26825b !important;
+}
+
+.explorer-credit {
+  color: #be635b !important;
+}
+
+.explorer-table-state {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  padding: 35px 20px;
+  text-align: center;
+  color: #759084;
+  font-size: 13px;
+}
+
+.explorer-table-state h3 {
+  font-size: 16px;
+  color: #315943;
+  margin: 5px 0 0;
+}
+
+.explorer-table-state p {
+  max-width: 470px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.explorer-table-empty-icon {
+  width: 52px;
+  height: 52px;
+  background: #edf5ee;
+  color: #468865;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 7px;
+}
+
+.explorer-spin {
+  animation: explorer-rotate 1.5s linear infinite;
+}
+
+@keyframes explorer-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.explorer-paging {
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #789183;
+  border-top: 1px solid #edf2ee;
+}
+
+.explorer-page-btn {
+  border: 1px solid #dfe9e2;
+  color: #427256;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.explorer-page-btn:disabled {
+  opacity: 0.4;
+}
 
 /* TASK 8C — predictable detail affordance and readable table values. */
-.explorer-table-panel{border-radius:14px;box-shadow:0 3px 14px #173e2906}
-.explorer-table-heading{padding:19px 20px 15px}
-.explorer-data-table{font-size:13px;font-variant-numeric:tabular-nums}
-.explorer-data-table th{font-size:12px;padding:13px 12px}
-.explorer-data-table td{padding:12px;max-width:295px}
-.explorer-data-table .explorer-description{min-width:210px;max-width:400px}
-.explorer-action-heading,.explorer-action-cell{position:sticky;left:0;z-index:2;background:#fff;min-width:78px;max-width:78px;width:78px}
-.explorer-data-table thead .explorer-action-heading{background:#f9fbf9;z-index:3}
-.explorer-data-table tbody tr:hover .explorer-action-cell{background:#f4faf6}
-.explorer-opening-row .explorer-action-cell{background:#f6fbf8}
-.explorer-row-detail{display:inline-flex;align-items:center;gap:2px;border:1px solid #d7e6dc;background:#f8fcf9;color:#236d4d;padding:6px 8px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
-.explorer-row-detail:hover{background:#e7f4eb;border-color:#b9d9c4}
-.explorer-data-table th button{min-height:25px;cursor:pointer}
-.explorer-data-table th button:hover{color:#176a47}
-.explorer-paging{min-height:56px;padding:13px 20px}
-.explorer-page-btn{width:36px;height:36px}
-@media(max-width:680px){.explorer-table-heading{padding:14px}.explorer-data-table td,.explorer-data-table th{padding:11px 10px}.explorer-paging{padding:10px 14px}}
+.explorer-table-panel {
+  border-radius: 14px;
+  box-shadow: 0 3px 14px #173e2906;
+}
+
+.explorer-table-heading {
+  padding: 19px 20px 15px;
+}
+
+.explorer-data-table {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.explorer-data-table th {
+  font-size: 12px;
+  padding: 13px 12px;
+}
+
+.explorer-data-table td {
+  padding: 12px;
+  max-width: 295px;
+}
+
+.explorer-data-table .explorer-description {
+  min-width: 210px;
+  max-width: 400px;
+}
+
+.explorer-action-heading,
+.explorer-action-cell {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #fff;
+  min-width: 78px;
+  max-width: 78px;
+  width: 78px;
+}
+
+.explorer-data-table thead .explorer-action-heading {
+  background: #f9fbf9;
+  z-index: 3;
+}
+
+.explorer-data-table tbody tr:hover .explorer-action-cell {
+  background: #f4faf6;
+}
+
+.explorer-opening-row .explorer-action-cell {
+  background: #f6fbf8;
+}
+
+.explorer-row-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid #d7e6dc;
+  background: #f8fcf9;
+  color: #236d4d;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.explorer-row-detail:hover {
+  background: #e7f4eb;
+  border-color: #b9d9c4;
+}
+
+.explorer-data-table th button {
+  min-height: 25px;
+  cursor: pointer;
+}
+
+.explorer-data-table th button:hover {
+  color: #176a47;
+}
+
+.explorer-paging {
+  min-height: 56px;
+  padding: 13px 20px;
+}
+
+.explorer-page-btn {
+  width: 36px;
+  height: 36px;
+}
+
+@media (max-width: 680px) {
+  .explorer-table-heading {
+    padding: 14px;
+  }
+
+  .explorer-data-table td,
+  .explorer-data-table th {
+    padding: 11px 10px;
+  }
+
+  .explorer-paging {
+    padding: 10px 14px;
+  }
+}

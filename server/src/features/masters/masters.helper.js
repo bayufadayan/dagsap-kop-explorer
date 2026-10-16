@@ -1,29 +1,48 @@
 // Canonical names make imports and manual CRUD use the same master identity.
 export function normalizeMasterName(name) {
-  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
+  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
 }
 
 export function cleanMasterName(name) {
-  return name.normalize("NFKC").trim().replace(/\s+/g, " ");
+  return name.normalize('NFKC').trim().replace(/\s+/g, ' ');
 }
 
 export function normalizeAccountCode(code) {
-  return code.normalize("NFKC").trim().toUpperCase();
+  return code.normalize('NFKC').trim().toUpperCase();
 }
 
 export const MASTER_TYPES = {
-  departments: { model: "departments", entityType: "department" },
-  accounts: { model: "accounts", entityType: "account" },
-  "pic-mappings": { model: "pic_mappings", entityType: "pic_mapping" }
+  departments: { model: 'departments', entityType: 'department' },
+  accounts: { model: 'accounts', entityType: 'account' },
+  'pic-mappings': { model: 'pic_mappings', entityType: 'pic_mapping' },
 };
 
 export function snapshotMaster(type, record) {
   const data = record.get ? record.get({ plain: true }) : record;
-  if (type === "accounts") {
-    return { id: data.id, code: data.code, name: data.name, is_active: Boolean(data.is_active), version: data.version };
+  if (type === 'accounts') {
+    return {
+      id: data.id,
+      code: data.code,
+      name: data.name,
+      is_active: Boolean(data.is_active),
+      version: data.version,
+    };
   }
-  if (type === "pic-mappings") {
-    return { id: data.id, name: data.name, normalized_name: data.normalized_name, department_id: data.department_id, is_active: Boolean(data.is_active), version: data.version };
+  if (type === 'pic-mappings') {
+    return {
+      id: data.id,
+      name: data.name,
+      normalized_name: data.normalized_name,
+      department_id: data.department_id,
+      is_active: Boolean(data.is_active),
+      version: data.version,
+    };
   }
-  return { id: data.id, name: data.name, normalized_name: data.normalized_name, is_active: Boolean(data.is_active), version: data.version };
+  return {
+    id: data.id,
+    name: data.name,
+    normalized_name: data.normalized_name,
+    is_active: Boolean(data.is_active),
+    version: data.version,
+  };
 }

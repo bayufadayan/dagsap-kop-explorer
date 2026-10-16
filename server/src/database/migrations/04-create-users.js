@@ -1,6 +1,6 @@
 // Migration 04/17 — users. Do not edit after applying in production.
 export async function up(queryInterface, DataTypes) {
-  await queryInterface.createTable("users", {
+  await queryInterface.createTable('users', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     username: { type: DataTypes.STRING(80), allowNull: false },
     display_name: { type: DataTypes.STRING(150), allowNull: false },
@@ -10,9 +10,12 @@ export async function up(queryInterface, DataTypes) {
     created_at: { type: DataTypes.DATE(3), allowNull: false },
     updated_at: { type: DataTypes.DATE(3), allowNull: false },
   });
-  await queryInterface.addIndex("users", ["username"], { name: "uq_users_username", unique: true });
+  await queryInterface.addIndex('users', ['username'], {
+    name: 'uq_users_username',
+    unique: true,
+  });
 }
 
 export async function down(queryInterface) {
-  await queryInterface.dropTable("users");
+  await queryInterface.dropTable('users');
 }

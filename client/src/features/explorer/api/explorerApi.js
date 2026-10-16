@@ -74,6 +74,10 @@ export async function downloadExplorerExcel(params = {}) {
   link.href = url;
   link.download = `KOP_Explorer_${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(link);
-  try { link.click(); }
-  finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500); }
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
 }

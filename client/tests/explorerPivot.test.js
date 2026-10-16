@@ -1,6 +1,6 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import test from "node:test";
 const load = (name) => readFile(new URL(`../src/${name}`, import.meta.url), "utf8");
 
 test("pivot is a real mode with chart/table navigation and server queries", async () => {
@@ -9,7 +9,10 @@ test("pivot is a real mode with chart/table navigation and server queries", asyn
   assert.match(home, /viewMode === "pivot"/);
   assert.match(home, /<ExplorerPivot /);
   assert.match(home, /enabled: canView && viewMode === "pivot"/);
-  assert.match(home, /getExplorerPivot\(\{ \.\.\.filterParams, row_dimension: pivotRowDimension, column_dimension: pivotColumnDimension \}\)/);
+  assert.match(
+    home,
+    /getExplorerPivot\(\{ \.\.\.filterParams, row_dimension: pivotRowDimension, column_dimension: pivotColumnDimension \}\)/,
+  );
   assert.match(api, /api\.get\("\/explorer\/pivot"/);
 });
 

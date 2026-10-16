@@ -1,73 +1,144 @@
-import { createHash, randomUUID } from "node:crypto";
-import { Op } from "sequelize";
-import { db, sequelize } from "../../config/database.js";
-import { AppError } from "../../shared/AppError.js";
-import { assertReportScope } from "../../middlewares/authenticate.js";
-import { normalizeMasterName } from "../masters/masters.helper.js";
-import { parseOfficialWorkbook, inspectReconciliation } from "./imports.parser.js";
-import { classifyImportRow, normalizeText, transactionFingerprint } from "./imports.fingerprint.js";
+import { createHash, randomUUID } from 'node:crypto';
+
+import { Op } from 'sequelize';
+
+import { db, sequelize } from '../../config/database.js';
+import { assertReportScope } from '../../middlewares/authenticate.js';
+import { AppError } from '../../shared/AppError.js';
+import { normalizeMasterName } from '../masters/masters.helper.js';
+import {
+  classifyImportRow,
+  normalizeText,
+  transactionFingerprint,
+} from './imports.fingerprint.js';
+import { inspectReconciliation, parseOfficialWorkbook } from './imports.parser.js';
 
 export function canMutateBatch(actor, batch) {
-  if (actor.scopeType === "report" && batch.report_id !== actor.scopeReportId) return false;
-  if (actor.accessType === "user") return batch.initiated_by_user_id === actor.userId;
-  return batch.initiated_by_share_link_id === actor.shareLinkId && batch.access_session_id === actor.accessSessionId;
+  if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
+  if (actor.accessType === 'user') return batch.initiated_by_user_id === actor.userId;
+  return (
+    batch.initiated_by_share_link_id === actor.shareLinkId &&
+    batch.access_session_id === actor.accessSessionId
+  );
 }
 
 export function canAccessBatch(actor, batch) {
-  if (actor.scopeType === "report" && batch.report_id !== actor.scopeReportId) return false;
-  if (actor.accessType === "user") {
-    return actor.permissions.includes("imports.history.view") || batch.initiated_by_user_id === actor.userId;
+  if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
+  if (actor.accessType === 'user') {
+    return (
+      actor.permissions.includes('imports.history.view') ||
+      batch.initiated_by_user_id === actor.userId
+    );
   }
   // Share links may only access draft sessions they created themselves.
-  return batch.initiated_by_share_link_id === actor.shareLinkId && batch.access_session_id === actor.accessSessionId;
+  return (
+    batch.initiated_by_share_link_id === actor.shareLinkId &&
+    batch.access_session_id === actor.accessSessionId
+  );
 }
 
 function colorFromId(id) {
-  const palette = ["#337B66", "#477EAF", "#986A99", "#C58253", "#557F8A", "#98834C"];
+  const palette = ['#337B66', '#477EAF', '#986A99', '#C58253', '#557F8A', '#98834C'];
   return palette[parseInt(id.slice(0, 2), 16) % palette.length];
 }
 
 export async function prepareOfficialImport(actor, file, fields) {
-  if (!file || !/\.xlsx$/i.test(file.originalname) || file.originalname.length > 255 || file.size > 8 * 1024 * 1024) {
-    throw new AppError("Gunakan file .xlsx maksimal 8 MB", 422, "INVALID_EXCEL_FILE");
+  if (
+    !file ||
+    !/\.xlsx$/i.test(file.originalname) ||
+    file.originalname.length > 255 ||
+    file.size > 8 * 1024 * 1024
+  ) {
+    throw new AppError('Gunakan file .xlsx maksimal 8 MB', 422, 'INVALID_EXCEL_FILE');
   }
-  const sourceFile = createHash("sha256").update(file.buffer).digest("hex");
+  const sourceFile = createHash('sha256').update(file.buffer).digest('hex');
   let parsed;
-  try { parsed = await parseOfficialWorkbook(file.buffer, fields); }
-  catch (error) { throw new AppError(error.message || "Excel gagal dibaca", 422, "EXCEL_PARSE_ERROR"); }
-  const report = await db.reports.findOne({ where: { year: fields.report_year, month: fields.report_month } });
-  if (actor.scopeType === "report") {
-    if (!report) throw new AppError("Laporan berada di luar cakupan tautan", 403, "IMPORT_OUT_OF_SCOPE");
+  try {
+    parsed = await parseOfficialWorkbook(file.buffer, fields);
+  } catch (error) {
+    throw new AppError(error.message || 'Excel gagal dibaca', 422, 'EXCEL_PARSE_ERROR');
+  }
+  const report = await db.reports.findOne({
+    where: { year: fields.report_year, month: fields.report_month },
+  });
+  if (actor.scopeType === 'report') {
+    if (!report)
+      throw new AppError(
+        'Laporan berada di luar cakupan tautan',
+        403,
+        'IMPORT_OUT_OF_SCOPE'
+      );
     assertReportScope(actor, report.id);
   }
 
   const [accounts, departments, picMappings] = await Promise.all([
-    db.accounts.findAll({ attributes: ["id", "code", "name", "is_active"] }),
-    db.departments.findAll({ attributes: ["id", "name", "normalized_name", "is_active"] }),
-    db.pic_mappings.findAll({ attributes: ["id", "normalized_name", "department_id", "is_active"] })
+    db.accounts.findAll({ attributes: ['id', 'code', 'name', 'is_active'] }),
+    db.departments.findAll({ attributes: ['id', 'name', 'normalized_name', 'is_active'] }),
+    db.pic_mappings.findAll({
+      attributes: ['id', 'normalized_name', 'department_id', 'is_active'],
+    }),
   ]);
   const accountsByCode = new Map(accounts.map((item) => [normalizeText(item.code), item]));
-  const departmentsByName = new Map(departments.map((item) => [item.normalized_name, item]));
-  const picNames = new Set(picMappings.filter((item) => item.is_active).map((item) => `${item.department_id}:${item.normalized_name}`));
-  const current = report ? await db.transactions.findAll({ where: { report_id: report.id, deleted_at: null }, attributes: ["id", "record_type", "period", "debit", "credit", "version", "current_fingerprint", "revision_fingerprint"] }) : [];
-  if (current.length > 30000) throw new AppError("Laporan terlalu besar untuk inspector v1", 422, "REPORT_TOO_LARGE");
+  const departmentsByName = new Map(
+    departments.map((item) => [item.normalized_name, item])
+  );
+  const picNames = new Set(
+    picMappings
+      .filter((item) => item.is_active)
+      .map((item) => `${item.department_id}:${item.normalized_name}`)
+  );
+  const current = report
+    ? await db.transactions.findAll({
+        where: { report_id: report.id, deleted_at: null },
+        attributes: [
+          'id',
+          'record_type',
+          'period',
+          'debit',
+          'credit',
+          'version',
+          'current_fingerprint',
+          'revision_fingerprint',
+        ],
+      })
+    : [];
+  if (current.length > 30000)
+    throw new AppError('Laporan terlalu besar untuk inspector v1', 422, 'REPORT_TOO_LARGE');
   const seenInFile = new Map();
   const prepared = [];
-  const openingExisting = current.filter((item) => item.record_type === "opening_balance");
+  const openingExisting = current.filter((item) => item.record_type === 'opening_balance');
   for (const row of parsed.rows) {
     const errors = [...row.issues];
     let account = null;
     let department = null;
-    if (row.record_type === "transaction") {
+    if (row.record_type === 'transaction') {
       account = accountsByCode.get(row.account_code);
       department = departmentsByName.get(normalizeMasterName(row.department_name));
-      if (!row.account_code || !account) errors.push(`Akun ${row.account_code || "(kosong)"} belum terdaftar`);
+      if (!row.account_code || !account)
+        errors.push(`Akun ${row.account_code || '(kosong)'} belum terdaftar`);
       else if (!account.is_active) errors.push(`Akun ${row.account_code} nonaktif`);
-      if (!row.department_name || !department) errors.push(`Departemen ${row.department_name || "(kosong)"} belum terdaftar`);
-      else if (!department.is_active) errors.push(`Departemen ${row.department_name} nonaktif`);
-      if (department?.is_active && row.pic_name && !picNames.has(`${department.id}:${normalizeMasterName(row.pic_name)}`)) errors.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
-      if (account && row.account_name && normalizeText(account.name) !== normalizeText(row.account_name)) {
-        row.master_warning = { kind: "account_name", account_code: row.account_code, from_excel: row.account_name, from_database: account.name, default_action: "use_database" };
+      if (!row.department_name || !department)
+        errors.push(`Departemen ${row.department_name || '(kosong)'} belum terdaftar`);
+      else if (!department.is_active)
+        errors.push(`Departemen ${row.department_name} nonaktif`);
+      if (
+        department?.is_active &&
+        row.pic_name &&
+        !picNames.has(`${department.id}:${normalizeMasterName(row.pic_name)}`)
+      )
+        errors.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+      if (
+        account &&
+        row.account_name &&
+        normalizeText(account.name) !== normalizeText(row.account_name)
+      ) {
+        row.master_warning = {
+          kind: 'account_name',
+          account_code: row.account_code,
+          from_excel: row.account_name,
+          from_database: account.name,
+          default_action: 'use_database',
+        };
       }
     }
     row.department_id = department?.is_active ? department.id : null;
@@ -76,19 +147,35 @@ export async function prepareOfficialImport(actor, file, fields) {
     row.department_name_snapshot = department?.name || row.department_name;
     row.issues = errors;
     if (!errors.length) {
-      row.exact_fingerprint = transactionFingerprint(row, fields.report_year, fields.report_month);
-      row.revision_fingerprint = transactionFingerprint(row, fields.report_year, fields.report_month, true);
+      row.exact_fingerprint = transactionFingerprint(
+        row,
+        fields.report_year,
+        fields.report_month
+      );
+      row.revision_fingerprint = transactionFingerprint(
+        row,
+        fields.report_year,
+        fields.report_month,
+        true
+      );
     }
     prepared.push(row);
   }
-  const exactHashes = [...new Set(prepared.map((row) => row.exact_fingerprint).filter(Boolean))];
+  const exactHashes = [
+    ...new Set(prepared.map((row) => row.exact_fingerprint).filter(Boolean)),
+  ];
   const history = [];
   if (report && exactHashes.length) {
     for (let start = 0; start < exactHashes.length; start += 300) {
       const chunk = exactHashes.slice(start, start + 300);
       const revisions = await db.transaction_revisions.findAll({
-        where: { [Op.or]: [{ previous_fingerprint: { [Op.in]: chunk } }, { new_fingerprint: { [Op.in]: chunk } }] },
-        attributes: ["transaction_id", "previous_fingerprint", "new_fingerprint"]
+        where: {
+          [Op.or]: [
+            { previous_fingerprint: { [Op.in]: chunk } },
+            { new_fingerprint: { [Op.in]: chunk } },
+          ],
+        },
+        attributes: ['transaction_id', 'previous_fingerprint', 'new_fingerprint'],
       });
       // Limit historical matching to this report (not cross-report lookalikes).
       const allowed = new Set(current.map((item) => item.id));
@@ -96,11 +183,29 @@ export async function prepareOfficialImport(actor, file, fields) {
     }
   }
 
-  const summaries = { new: 0, exact_duplicate: 0, historical_match: 0, period_candidate: 0, amount_candidate: 0, ambiguous: 0, invalid: 0 };
+  const summaries = {
+    new: 0,
+    exact_duplicate: 0,
+    historical_match: 0,
+    period_candidate: 0,
+    amount_candidate: 0,
+    ambiguous: 0,
+    invalid: 0,
+  };
   const items = prepared.map((row) => {
     let match = classifyImportRow(row, current, history, seenInFile);
-    if (row.record_type === "opening_balance" && openingExisting.length && match.match_status === "new") {
-      match = { match_status: "ambiguous", match_details: { source: "existing_opening_balance", candidates: openingExisting.map((item) => item.id) } };
+    if (
+      row.record_type === 'opening_balance' &&
+      openingExisting.length &&
+      match.match_status === 'new'
+    ) {
+      match = {
+        match_status: 'ambiguous',
+        match_details: {
+          source: 'existing_opening_balance',
+          candidates: openingExisting.map((item) => item.id),
+        },
+      };
     }
     summaries[match.match_status]++;
     return { ...row, ...match };
@@ -109,62 +214,147 @@ export async function prepareOfficialImport(actor, file, fields) {
   const id = randomUUID();
   const now = new Date();
   await sequelize.transaction(async (transaction) => {
-    await db.import_batches.create({
-      id, report_id: report?.id || null, filename: file.originalname, file_sha256: sourceFile,
-      file_size_bytes: String(file.size), sheet_name: fields.sheet_name, header_row: fields.header_row,
-      column_mapping: fields.column_mapping, status: "review", validation_summary: { ...reconciliation, report_year: fields.report_year, report_month: fields.report_month, rows_summary: summaries, footer_detected: Boolean(parsed.footer) },
-      reconciliation_status: reconciliation.status, total_rows: items.length, color: colorFromId(id),
-      initiated_by_user_id: actor.userId || null, initiated_by_share_link_id: actor.shareLinkId || null,
-      access_session_id: actor.accessSessionId, actor_label_snapshot: actor.actorLabel,
-      created_at: now, updated_at: now
-    }, { transaction });
+    await db.import_batches.create(
+      {
+        id,
+        report_id: report?.id || null,
+        filename: file.originalname,
+        file_sha256: sourceFile,
+        file_size_bytes: String(file.size),
+        sheet_name: fields.sheet_name,
+        header_row: fields.header_row,
+        column_mapping: fields.column_mapping,
+        status: 'review',
+        validation_summary: {
+          ...reconciliation,
+          report_year: fields.report_year,
+          report_month: fields.report_month,
+          rows_summary: summaries,
+          footer_detected: Boolean(parsed.footer),
+        },
+        reconciliation_status: reconciliation.status,
+        total_rows: items.length,
+        color: colorFromId(id),
+        initiated_by_user_id: actor.userId || null,
+        initiated_by_share_link_id: actor.shareLinkId || null,
+        access_session_id: actor.accessSessionId,
+        actor_label_snapshot: actor.actorLabel,
+        created_at: now,
+        updated_at: now,
+      },
+      { transaction }
+    );
     for (let index = 0; index < items.length; index += 200) {
-      await db.import_rows.bulkCreate(items.slice(index, index + 200).map((row) => ({
-        id: randomUUID(), import_batch_id: id, row_number: row.row_number,
-        row_type: row.issues.length ? "invalid" : row.record_type,
-        raw_data: row.raw_data,
-        normalized_data: { ...row, raw_data: undefined, issues: undefined, match_details: undefined },
-        exact_fingerprint: row.exact_fingerprint || null, revision_fingerprint: row.revision_fingerprint || null,
-        match_status: row.match_status, match_details: { ...(row.match_details || {}), ...(row.master_warning ? { master_warning: row.master_warning } : {}) },
-        matched_transaction_id: row.matched_transaction_id || null, transaction_id: null,
-        decision: "pending", validation_issues: row.issues.length ? row.issues : null, created_at: now
-      })), { transaction });
+      await db.import_rows.bulkCreate(
+        items.slice(index, index + 200).map((row) => ({
+          id: randomUUID(),
+          import_batch_id: id,
+          row_number: row.row_number,
+          row_type: row.issues.length ? 'invalid' : row.record_type,
+          raw_data: row.raw_data,
+          normalized_data: {
+            ...row,
+            raw_data: undefined,
+            issues: undefined,
+            match_details: undefined,
+          },
+          exact_fingerprint: row.exact_fingerprint || null,
+          revision_fingerprint: row.revision_fingerprint || null,
+          match_status: row.match_status,
+          match_details: {
+            ...(row.match_details || {}),
+            ...(row.master_warning ? { master_warning: row.master_warning } : {}),
+          },
+          matched_transaction_id: row.matched_transaction_id || null,
+          transaction_id: null,
+          decision: 'pending',
+          validation_issues: row.issues.length ? row.issues : null,
+          created_at: now,
+        })),
+        { transaction }
+      );
     }
   });
-  return { batch_id: id, review_version: 1, status: "review", report: { year: fields.report_year, month: fields.report_month }, counts: { rows: items.length, ...summaries }, reconciliation, master_conflicts_count: items.filter((row) => row.issues.some((issue) => /belum terdaftar|nonaktif/.test(issue)) || row.master_warning).length };
+  return {
+    batch_id: id,
+    review_version: 1,
+    status: 'review',
+    report: { year: fields.report_year, month: fields.report_month },
+    counts: { rows: items.length, ...summaries },
+    reconciliation,
+    master_conflicts_count: items.filter(
+      (row) =>
+        row.issues.some((issue) => /belum terdaftar|nonaktif/.test(issue)) ||
+        row.master_warning
+    ).length,
+  };
 }
 
 export async function getImportDraft(actor, id) {
   const batch = await db.import_batches.findByPk(id);
-  if (!batch || !canAccessBatch(actor, batch)) throw new AppError("Import tidak ditemukan", 404, "IMPORT_NOT_FOUND");
+  if (!batch || !canAccessBatch(actor, batch))
+    throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
   return {
-    id: batch.id, filename: batch.filename, status: batch.status, review_version: batch.review_version,
-    report: batch.validation_summary ? { year: batch.validation_summary.report_year, month: batch.validation_summary.report_month } : null,
-    counts: batch.validation_summary?.rows_summary || {}, reconciliation: batch.validation_summary?.status || batch.reconciliation_status,
-    total_rows: batch.total_rows, created_at: batch.created_at
+    id: batch.id,
+    filename: batch.filename,
+    status: batch.status,
+    review_version: batch.review_version,
+    report: batch.validation_summary
+      ? {
+          year: batch.validation_summary.report_year,
+          month: batch.validation_summary.report_month,
+        }
+      : null,
+    counts: batch.validation_summary?.rows_summary || {},
+    reconciliation: batch.validation_summary?.status || batch.reconciliation_status,
+    total_rows: batch.total_rows,
+    created_at: batch.created_at,
   };
 }
 
 export async function getImportDraftRows(actor, id, page, limit) {
   const batch = await db.import_batches.findByPk(id);
-  if (!batch || !canAccessBatch(actor, batch)) throw new AppError("Import tidak ditemukan", 404, "IMPORT_NOT_FOUND");
+  if (!batch || !canAccessBatch(actor, batch))
+    throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
   const result = await db.import_rows.findAndCountAll({
-    where: { import_batch_id: id }, order: [["row_number", "ASC"]], limit, offset: (page - 1) * limit
+    where: { import_batch_id: id },
+    order: [['row_number', 'ASC']],
+    limit,
+    offset: (page - 1) * limit,
   });
-  return { rows: result.rows.map((item) => ({
-    id: item.id, row_number: item.row_number, row_type: item.row_type, data: item.normalized_data,
-    match_status: item.match_status, match_details: item.match_details,
-    matched_transaction_id: item.matched_transaction_id,
-    issues: item.validation_issues || []
-  })), page, limit, total: result.count, total_pages: Math.ceil(result.count / limit) };
+  return {
+    rows: result.rows.map((item) => ({
+      id: item.id,
+      row_number: item.row_number,
+      row_type: item.row_type,
+      data: item.normalized_data,
+      match_status: item.match_status,
+      match_details: item.match_details,
+      matched_transaction_id: item.matched_transaction_id,
+      issues: item.validation_issues || [],
+    })),
+    page,
+    limit,
+    total: result.count,
+    total_pages: Math.ceil(result.count / limit),
+  };
 }
 
 export async function cancelImportDraft(actor, id) {
   return sequelize.transaction(async (transaction) => {
-    const batch = await db.import_batches.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!batch || !canMutateBatch(actor, batch)) throw new AppError("Import tidak ditemukan", 404, "IMPORT_NOT_FOUND");
-    if (batch.status !== "review") throw new AppError("Hanya draft review yang dapat dibatalkan", 409, "IMPORT_NOT_DRAFT");
-    await batch.update({ status: "cancelled", updated_at: new Date() }, { transaction });
-    return { id, status: "cancelled" };
+    const batch = await db.import_batches.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!batch || !canMutateBatch(actor, batch))
+      throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
+    if (batch.status !== 'review')
+      throw new AppError(
+        'Hanya draft review yang dapat dibatalkan',
+        409,
+        'IMPORT_NOT_DRAFT'
+      );
+    await batch.update({ status: 'cancelled', updated_at: new Date() }, { transaction });
+    return { id, status: 'cancelled' };
   });
 }

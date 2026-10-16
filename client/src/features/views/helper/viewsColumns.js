@@ -8,5 +8,5 @@ export const EXPLORER_COLUMNS = [
   { key: "reference_no", label: "Reference No." },
   { key: "debit", label: "Debet" },
   { key: "credit", label: "Kredit" },
-  { key: "reported_balance", label: "Saldo Excel" }
+  { key: "reported_balance", label: "Saldo Excel" },
 ];

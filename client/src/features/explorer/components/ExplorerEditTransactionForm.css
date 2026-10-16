@@ -1,10 +1,76 @@
-.explorer-edit-form{padding:18px 22px}
-.explorer-edit-note{background:#edf7f0;border:1px solid #d7ebdd;border-radius:9px;color:#3a6853;font-size:12px;padding:10px 12px;line-height:1.5}
-.explorer-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
-.explorer-edit-grid label{display:flex;flex-direction:column;gap:5px;color:#496858;font-size:12px;font-weight:600;min-width:0}
-.explorer-edit-grid input,.explorer-edit-grid select,.explorer-edit-grid textarea{border:1px solid #d9e5dc;border-radius:8px;font-size:13px;padding:8px 10px;background:#fff;color:#274536;width:100%}
-.explorer-edit-grid input:focus,.explorer-edit-grid select:focus,.explorer-edit-grid textarea:focus{outline:2px solid #d1ebd7;border-color:#7bae92}
-.explorer-edit-full{grid-column:1/-1}
-.explorer-edit-hint{font-size:11px;color:#809589;line-height:1.5;margin:13px 0 0}
-.explorer-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
-@media(max-width:550px){.explorer-edit-grid{grid-template-columns:1fr}.explorer-edit-form{padding:14px}}
+.explorer-edit-form {
+  padding: 18px 22px;
+}
+
+.explorer-edit-note {
+  background: #edf7f0;
+  border: 1px solid #d7ebdd;
+  border-radius: 9px;
+  color: #3a6853;
+  font-size: 12px;
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+
+.explorer-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+
+.explorer-edit-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #496858;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.explorer-edit-grid input,
+.explorer-edit-grid select,
+.explorer-edit-grid textarea {
+  border: 1px solid #d9e5dc;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #274536;
+  width: 100%;
+}
+
+.explorer-edit-grid input:focus,
+.explorer-edit-grid select:focus,
+.explorer-edit-grid textarea:focus {
+  outline: 2px solid #d1ebd7;
+  border-color: #7bae92;
+}
+
+.explorer-edit-full {
+  grid-column: 1/-1;
+}
+
+.explorer-edit-hint {
+  font-size: 11px;
+  color: #809589;
+  line-height: 1.5;
+  margin: 13px 0 0;
+}
+
+.explorer-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+@media (max-width: 550px) {
+  .explorer-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .explorer-edit-form {
+    padding: 14px;
+  }
+}
