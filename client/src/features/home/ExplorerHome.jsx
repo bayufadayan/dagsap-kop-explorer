@@ -18,6 +18,7 @@ import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
 import ShareLinksPanel from "../shares/components/ShareLinksPanel";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
 import TemporaryExplorerModal from "../sandbox/components/TemporaryExplorerModal";
+import TemporaryExplorerPage from "../sandbox/components/TemporaryExplorerPage";
 import { getShareContext } from "../shares/api/sharesApi";
 import "./ExplorerHome.css";
 
@@ -41,6 +42,7 @@ export default function ExplorerHome() {
   const [showShares, setShowShares] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showSandbox, setShowSandbox] = useState(false);
+  const [temporaryData, setTemporaryData] = useState(null);
   const [shareViewId, setShareViewId] = useState("");
   const appliedShareView = useRef(false);
   const [visibleColumns, setVisibleColumns] = useState(EXPLORER_COLUMNS.map((column) => column.key));
@@ -137,6 +139,10 @@ export default function ExplorerHome() {
     setShowShares(true);
   }
 
+  // The standalone explorer is an in-app page, not an overlay. Only parsed rows
+  // remain in React memory; exiting or refreshing discards them.
+  if (temporaryData) return <TemporaryExplorerPage data={temporaryData} onBack={() => setTemporaryData(null)} onChangeFile={() => { setTemporaryData(null); setShowSandbox(true); }}/>;
+
   return (
     <main className="explorer-page">
       <header className="kop-topbar">
@@ -180,7 +186,7 @@ export default function ExplorerHome() {
       {detailId && <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)}/>}
       {showSettings && <MasterSettingsPanel onClose={() => setShowSettings(false)}/>}
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)}/>}
-      {showSandbox && <TemporaryExplorerModal onClose={() => setShowSandbox(false)}/>}
+      {showSandbox && <TemporaryExplorerModal onClose={() => setShowSandbox(false)} onView={(data) => { setTemporaryData(data); setShowSandbox(false); }}/>}
       {showExport && <ExplorerExportModal filters={filterParams} sortBy={sortBy} sortOrder={sortOrder} total={transactionsQuery.data?.pagination?.total} onClose={() => setShowExport(false)}/>}
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}

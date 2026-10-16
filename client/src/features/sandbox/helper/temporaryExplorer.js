@@ -42,6 +42,9 @@ function centsToMoney(value) {
 export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
   const query = String(filters.q || "").trim().toLocaleLowerCase("id-ID");
   const visible = rows.filter((row) => {
+    if (filters.year && String(row.transaction_date || "").slice(0, 4) !== filters.year) return false;
+    if (filters.month && String(row.transaction_date || "").slice(5, 7) !== filters.month) return false;
+    if (filters.record_type && row.record_type !== filters.record_type) return false;
     if (filters.period && row.period !== filters.period) return false;
     if (filters.department && row.department_name !== filters.department) return false;
     if (filters.pic && row.pic_name !== filters.pic) return false;
@@ -53,9 +56,17 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
   });
 
   const order = filters.sort === "date_asc" ? 1 : filters.sort === "date_desc" ? -1 : 0;
-  visible.sort((a, b) => order
-    ? (String(a.transaction_date || "").localeCompare(String(b.transaction_date || "")) * order || a.row_number - b.row_number)
-    : a.row_number - b.row_number);
+  visible.sort((a, b) => {
+    if (filters.sort === "debit_desc" || filters.sort === "credit_desc") {
+      const key = filters.sort === "debit_desc" ? "debit" : "credit";
+      const amountA = moneyToCents(a[key]);
+      const amountB = moneyToCents(b[key]);
+      return amountA === amountB ? a.row_number - b.row_number : amountA > amountB ? -1 : 1;
+    }
+    return order
+      ? (String(a.transaction_date || "").localeCompare(String(b.transaction_date || "")) * order || a.row_number - b.row_number)
+      : a.row_number - b.row_number;
+  });
 
   const validTransactions = visible.filter((row) => !row.issues.length && row.record_type === "transaction");
   const debit = validTransactions.reduce((sum, row) => sum + moneyToCents(row.debit), 0n);

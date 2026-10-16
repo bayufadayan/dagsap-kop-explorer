@@ -69,5 +69,38 @@ test("temporary explorer has no persistence or network write dependency", async 
   assert.doesNotMatch(component, /(?:localStorage\s*[.\[]|sessionStorage\s*[.\[]|indexedDB\s*[.\[]|fetch\(|axios\.|api\.post|api\.put|api\.patch)/i);
   assert.match(parent, /permissions\?\.includes\("explorer\.sandbox"\)/);
   assert.match(component, /inspectRows\(/);
-  assert.match(component, /Tutup & buang data/);
+  assert.match(component, /Lihat Data/);
+  const page = await readFile(new URL("../src/features/sandbox/components/TemporaryExplorerPage.jsx", import.meta.url), "utf8");
+  assert.match(page, /Buang Data/);
+  assert.doesNotMatch(page, /(?:localStorage\s*[.\[]|sessionStorage\s*[.\[]|indexedDB\s*[.\[]|fetch\(|axios\.|api\.post|api\.put|api\.patch)/i);
+});
+
+test("full-page year/month/type filters retain format validation and filter totals", () => {
+  const april = exploreTemporaryRows(parsed.rows, { year: "2026", month: "04", record_type: "transaction" });
+  assert.equal(april.total, 3);
+  assert.equal(april.summary.opening, 0);
+  assert.equal(april.summary.invalid, 1);
+  assert.equal(april.summary.transactions, 2);
+  assert.equal(exploreTemporaryRows(parsed.rows, { month: "03" }).summary.opening, 1);
+  assert.equal(exploreTemporaryRows(parsed.rows, { record_type: "opening_balance" }).summary.debit, "0.00");
+});
+
+test("sort by credit or debit keeps totals and row identities", () => {
+  const credit = exploreTemporaryRows(parsed.rows, { sort: "credit_desc" });
+  const debit = exploreTemporaryRows(parsed.rows, { sort: "debit_desc" });
+  assert.equal(credit.rows[0].row_number, 3);
+  assert.equal(debit.rows[0].row_number, 2);
+  assert.equal(credit.summary.credit, debit.summary.credit);
+});
+
+test("standalone temporary page uses parsed rows and never sends Excel to backend", async () => {
+  const page = await readFile(new URL("../src/features/sandbox/components/TemporaryExplorerPage.jsx", import.meta.url), "utf8");
+  const modal = await readFile(new URL("../src/features/sandbox/components/TemporaryExplorerModal.jsx", import.meta.url), "utf8");
+  const home = await readFile(new URL("../src/features/home/ExplorerHome.jsx", import.meta.url), "utf8");
+  assert.match(modal, /Lihat Data/);
+  assert.match(modal, /onView\(\{ rows: preview\.rows/);
+  assert.match(home, /if \(temporaryData\) return <TemporaryExplorerPage/);
+  assert.match(page, /onBack/);
+  assert.match(page, /onChangeFile/);
+  assert.doesNotMatch(page + modal, /\b(?:api\.post|axios|fetch\(|localStorage|sessionStorage)\s*\(/);
 });
