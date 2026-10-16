@@ -1,0 +1,19 @@
+{
+  "name": "kop-explorer-foundation",
+  "private": true,
+  "version": "1.1.0",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "test": "npm run test -w server",
+    "lint": "npm run lint --workspaces --if-present",
+    "lint:fix": "npm run lint:fix --workspaces --if-present",
+    "format": "npm run format --workspaces --if-present",
+    "format:check": "npm run format:check --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:seed": "npm run db:seed -w server",
+    "db:bootstrap": "npm run db:bootstrap -w server"
+  },
+  "devDependencies": {"concurrently": "^9.1.2"}
+}

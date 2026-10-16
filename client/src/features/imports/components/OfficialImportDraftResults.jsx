@@ -1,0 +1,269 @@
+import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
+import { useState } from "react";
+
+import { cancelOfficialImport, getOfficialImportRows } from "../api/importsApi";
+import ImportCommitReviewPanel from "./ImportCommitReviewPanel";
+
+export default function OfficialImportDraftResults({ draft, onReset, onCommitted }) {
+  const [rows, setRows] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [cancelled, setCancelled] = useState(false);
+  const [showCommitReview, setShowCommitReview] = useState(false);
+  const [committed, setCommitted] = useState(false);
+  const reconciliation = draft.reconciliation;
+  const balances = reconciliation.balance_checks;
+  const totals = reconciliation.totals;
+
+  function formatRupiah(value) {
+    if (value === null || value === undefined) return "—";
+    const [whole, fraction = "00"] = String(value).split(".");
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return `Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
+  }
+
+  async function loadRows(nextPage) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await getOfficialImportRows(draft.batch_id, nextPage);
+      setRows(result.rows);
+      setPage(nextPage);
+      setTotalPages(Math.max(1, result.pagination.total_pages));
+    } catch (err) {
+      setError(err.response?.data?.error?.message || "Gagal memuat hasil review");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelDraft() {
+    if (
+      !window.confirm("Batalkan draft validasi resmi ini? Tidak ada transaksi yang akan dihapus.")
+    )
+      return;
+    setBusy(true);
+    try {
+      await cancelOfficialImport(draft.batch_id);
+      setCancelled(true);
+    } catch (err) {
+      setError(err.response?.data?.error?.message || "Gagal membatalkan draft");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="kop-official-result">
+      <div className="kop-import-map-header">
+        <h3>Validasi Resmi Backend</h3>
+        <span>Draft #{draft.batch_id.slice(0, 8)}</span>
+      </div>
+      <div className="kop-import-stats">
+        <span>{draft.counts.rows} baris</span>
+        <span>{draft.counts.new} baru</span>
+        <span>{draft.counts.exact_duplicate} duplikat</span>
+        <span>{draft.counts.ambiguous} ambigu</span>
+        <span className={draft.counts.invalid ? "text-danger" : "text-success"}>
+          {draft.counts.invalid} invalid
+        </span>
+      </div>
+      <div className="kop-import-stats">
+        <span>{draft.counts.historical_match} kecocokan historis</span>
+        <span>{draft.counts.period_candidate} revisi periode</span>
+        <span>{draft.counts.amount_candidate} revisi nominal</span>
+        <span>{draft.master_conflicts_count} masalah/perbedaan master</span>
+      </div>
+      <div
+        className={`kop-import-warning ${reconciliation.status === "mismatch" ? "kop-import-danger" : ""}`}
+      >
+        <AlertTriangle size={16} />
+        <span>
+          Rekonsiliasi: <strong>{reconciliation.status}</strong> — {reconciliation.reason}
+        </span>
+      </div>
+      {totals?.footer && (
+        <div className="kop-reconciliation-details">
+          <strong>Rekap Excel (baris {reconciliation.footer_row})</strong>
+          <div>
+            Debet: {formatRupiah(totals.footer.debit)} · Kredit:{" "}
+            {formatRupiah(totals.footer.credit)} · Saldo: {formatRupiah(totals.footer.balance)}
+          </div>
+          {totals.matched_scope && (
+            <div>
+              Total debet/kredit cocok (
+              {totals.matched_scope === "including_opening"
+                ? "termasuk saldo awal"
+                : "hanya transaksi"}
+              ).
+            </div>
+          )}
+          {reconciliation.footer_balance_match === false && (
+            <div className="text-danger">
+              Saldo akhir rekap tidak cocok dengan perhitungan{" "}
+              {formatRupiah(balances.expected_end_balance)}.
+            </div>
+          )}
+          {!reconciliation.totals_match && (
+            <div className="text-danger">
+              Total file tidak sama dengan rekap. Periksa cakupan laporan sebelum import.
+            </div>
+          )}
+        </div>
+      )}
+      {balances?.mismatches?.length > 0 && (
+        <div className="kop-reconciliation-details kop-reconciliation-mismatch">
+          <strong>{balances.mismatches.length} selisih saldo berjalan terdeteksi</strong>
+          {balances.mismatches.slice(0, 10).map((item) => (
+            <div key={item.row_number}>
+              Baris {item.row_number}: Excel {formatRupiah(item.reported)}, hasil hitung{" "}
+              {formatRupiah(item.expected)} (selisih {formatRupiah(item.difference)}).
+            </div>
+          ))}
+          {balances.mismatches.length > 10 && (
+            <div>Masih ada {balances.mismatches.length - 10} selisih lainnya.</div>
+          )}
+        </div>
+      )}
+      {balances?.status === "unverifiable" && (
+        <div className="kop-import-warning">
+          <AlertTriangle size={14} />
+          <span>Saldo berjalan belum bisa dipastikan: {balances.reason}.</span>
+        </div>
+      )}
+      {committed ? (
+        <div className="alert alert-success small">
+          Import resmi sudah tersimpan. Tutup Inspector untuk melihat transaksi di Data Explorer.
+        </div>
+      ) : cancelled ? (
+        <div className="alert alert-secondary small">
+          Draft telah dibatalkan.{" "}
+          <button className="btn btn-link btn-sm" type="button" onClick={onReset}>
+            Inspeksi ulang
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="small text-secondary mt-2">
+            Draft belum mengubah transaksi aktif. Gunakan Review & Commit untuk mendaftarkan master
+            yang disetujui dan menyimpan hasilnya.
+          </p>
+          {error && <div className="alert alert-danger small">{error}</div>}
+          <div className="d-flex gap-2 flex-wrap my-2">
+            <button
+              type="button"
+              className="btn btn-success btn-sm"
+              disabled={busy}
+              onClick={() => setShowCommitReview((value) => !value)}
+            >
+              {showCommitReview ? "Tutup Review" : "Review & Commit"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-success btn-sm"
+              disabled={busy}
+              onClick={() => loadRows(1)}
+            >
+              Lihat hasil per baris
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm"
+              disabled={busy}
+              onClick={cancelDraft}
+            >
+              Batalkan draft
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              disabled={busy}
+              onClick={onReset}
+            >
+              Kembali ke inspector (draft tetap ada)
+            </button>
+          </div>
+          {showCommitReview && (
+            <ImportCommitReviewPanel
+              batchId={draft.batch_id}
+              onCommitted={(result) => {
+                setCommitted(true);
+                onCommitted?.(result);
+              }}
+            />
+          )}
+          {busy && (
+            <p className="small text-secondary">
+              <LoaderCircle size={14} /> Memuat...
+            </p>
+          )}
+          {rows.length > 0 && (
+            <div className="kop-import-table-wrap">
+              <table className="table table-sm align-middle">
+                <thead>
+                  <tr>
+                    <th>Baris</th>
+                    <th>Tanggal</th>
+                    <th>Keterangan</th>
+                    <th>Status</th>
+                    <th>Validasi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.row_number}</td>
+                      <td>{item.data?.transaction_date || "—"}</td>
+                      <td>{item.data?.description || "—"}</td>
+                      <td>
+                        <span className="badge text-bg-light">{item.match_status}</span>
+                      </td>
+                      <td>
+                        {item.issues?.length ? (
+                          <span className="text-danger" title={item.issues.join("; ")}>
+                            <AlertTriangle size={13} /> {item.issues[0]}
+                          </span>
+                        ) : (
+                          <span className="text-success">
+                            <CheckCircle2 size={14} /> OK
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div className="d-flex justify-content-between align-items-center small">
+              <span>
+                Halaman {page} / {totalPages}
+              </span>
+              <div className="d-flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  disabled={busy || page <= 1}
+                  onClick={() => loadRows(page - 1)}
+                >
+                  Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  disabled={busy || page >= totalPages}
+                  onClick={() => loadRows(page + 1)}
+                >
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

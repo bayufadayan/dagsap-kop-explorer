@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const source = async (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
+
+test('Saved Views route requires a login account and views.manage permission', async () => {
+  const routes = await source('features/views/views.routes.js');
+  const app = await source('app.js');
+  assert.match(app, /app\.use\("\/api\/v1\/views", viewsRoutes\)/);
+  assert.match(
+    routes,
+    /viewsRoutes\.use\(authenticate, requireLoginAccount, authorize\("views\.manage"\)\)/
+  );
+  assert.match(routes, /viewsRoutes\.get\("\/"/);
+  assert.match(routes, /viewsRoutes\.get\("\/:id"/);
+  assert.match(routes, /viewsRoutes\.post\("\/"/);
+  assert.match(routes, /viewsRoutes\.patch\("\/:id"/);
+  assert.match(routes, /viewsRoutes\.post\("\/:id\/delete"/);
+});
+
+test('Saved Views only return the owner records and soft-deleted views are hidden', async () => {
+  const service = await source('features/views/views.service.js');
+  assert.match(service, /owner_user_id: actor\.userId, deleted_at: null/g);
+  assert.match(
+    service,
+    /record\.update\(\{ deleted_at: now, version: record\.version \+ 1/
+  );
+  assert.doesNotMatch(service, /\.destroy\(/);
+  assert.doesNotMatch(service, /truncate/);
+});
+
+test('Saved Views updates and deletes have optimistic version locking', async () => {
+  const service = await source('features/views/views.service.js');
+  const validation = await source('features/views/views.validation.js');
+  assert.match(service, /lock: transaction\.LOCK\.UPDATE/g);
+  assert.match(service, /record\.version !== input\.expected_version/);
+  assert.match(service, /record\.version !== expectedVersion/);
+  assert.match(validation, /expected_version: z\.number\(\)\.int\(\)\.min\(1\)/g);
+  assert.match(service, /sequelize\.transaction\(/g);
+});
+
+test('Only known filters, sort fields, columns and view modes are accepted', async () => {
+  const validation = await source('features/views/views.validation.js');
+  assert.match(validation, /filters: filtersSchema/);
+  assert.match(validation, /columns: z\.array\(z\.enum\(VIEW_COLUMNS\)\)/);
+  assert.match(validation, /new Set\(items\)\.size === items\.length/);
+  assert.match(validation, /mode: z\.enum\(\["table", "chart", "pivot"\]\)/);
+  assert.match(validation, /chart_dimension: z\.enum/);
+  assert.match(validation, /chart_metric: z\.enum/);
+  assert.match(validation, /\.strict\(\)/);
+  assert.match(validation, /date_from.*date_to/);
+});
+
+test('Saved Views store configuration, not transaction data', async () => {
+  const service = await source('features/views/views.service.js');
+  const model = await source('database/models/saved_views.model.js');
+  assert.match(service, /\.saved_views\.create/);
+  assert.match(model, /view_config/);
+  assert.doesNotMatch(service, /db\.transactions/);
+  assert.doesNotMatch(service, /import_batches/);
+});

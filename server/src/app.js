@@ -1,72 +1,73 @@
-import 'dotenv/config';
-import express from 'express';
-import cors from 'cors';
-import morgan from 'morgan';
-import helmet from 'helmet';
+import { randomUUID } from 'node:crypto';
+
 import cookieParser from 'cookie-parser';
-import { fileURLToPath } from 'node:url';
-import sequelize from '#config/db.config';
-import { corsOptions } from '#config/cors.config';
-import { errorHandler, notFoundHandler } from '#middlewares/error.middleware';
+import cors from 'cors';
+import express from 'express';
+import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
 
-import authRoutes from '#routes/auth.routes';
-import kopImportRoutes from '#routes/kop-import.routes';
-import kopRecordRoutes from '#routes/kop-record.routes';
+import { sequelize } from './config/database.js';
+import { env } from './config/env.js';
+import { accessRoutes } from './features/access/access.routes.js';
+import { authRoutes } from './features/auth/auth.routes.js';
+import { explorerRoutes } from './features/explorer/explorer.routes.js';
+import { importsRoutes } from './features/imports/imports.routes.js';
+import { mastersRoutes } from './features/masters/masters.routes.js';
+import { permissionRoutes } from './features/permissions/permissions.routes.js';
+import { sharesRoutes } from './features/shares/shares.routes.js';
+import { viewsRoutes } from './features/views/views.routes.js';
+import { enforceCsrf, issueCsrf } from './middlewares/csrfProtection.js';
+import { errorHandler } from './middlewares/errorHandler.js';
 
-const app = express();
-const PORT = process.env.PORT;
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(morgan('dev'));
-app.use(cors(corsOptions));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+export const app = express();
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
-
-app.get('/api', (req, res) => {
-  return res.status(200).json({
-    success: true,
-    message: 'Welcome to KOP Explorer Dagsap App',
-    data: null,
-  });
+app.use((req, res, next) => {
+  res.locals.requestId = randomUUID();
+  res.setHeader('X-Request-ID', res.locals.requestId);
+  next();
 });
-
-app.get('/', (req, res) => {
-  return res.redirect('/api');
+// Financial data, session responses, and share metadata must never be stored in browser/proxy caches.
+app.use('/api/v1', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
 });
-
-app.get('/ping', (req, res) => {
-  return res.status(200).json({
-    success: true,
-    message: 'Server is running',
-    data: {
-      timestamp: new Date().toISOString(),
-    },
-  });
-});
-
-app.use('/api/auth', authRoutes);
-app.use('/api/kop-imports', kopImportRoutes);
-app.use('/api/kop-records', kopRecordRoutes);
-
-app.use(notFoundHandler);
-app.use(errorHandler);
-
-export const startServer = async () => {
+app.get('/api/v1/health/live', (req, res) =>
+  res.json({ success: true, message: 'Server berjalan' })
+);
+app.get('/api/v1/health', async (req, res) => {
   try {
     await sequelize.authenticate();
-
-    console.log('Database connected successfully');
-
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-    });
-  } catch (error) {
-    console.error('Database connection failed:', error);
-    process.exit(1);
+    return res.json({ success: true, message: 'Database terhubung' });
+  } catch {
+    return res.status(503).json({ success: false, message: 'Database belum siap' });
   }
-};
-
-const isMainModule = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (isMainModule) startServer();
-
-export default app;
+});
+app.get('/api/v1/auth/csrf', issueCsrf);
+app.use('/api/v1', enforceCsrf);
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
+app.use('/api/v1/auth/login', loginLimiter);
+app.use('/api/v1/access/redeem', loginLimiter);
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/access', accessRoutes);
+app.use('/api/v1', permissionRoutes);
+app.use('/api/v1', explorerRoutes);
+app.use('/api/v1/masters', mastersRoutes);
+app.use('/api/v1/imports', importsRoutes);
+app.use('/api/v1/views', viewsRoutes);
+app.use('/api/v1/shares', sharesRoutes);
+app.use((req, res) =>
+  res.status(404).json({
+    success: false,
+    error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan' },
+  })
+);
+app.use(errorHandler);

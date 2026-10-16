@@ -1,70 +1,168 @@
-# Dagsap Development Folder Structure
+# KOP Explorer — Foundation v1.1
 
-Template folder structure untuk memulai project full-stack dengan frontend React + Vite dan backend Express + Sequelize.
+Scaffold **baru** berdasarkan Technical Design v1.1 (17 tabel). Bukan modifikasi project KOP legacy dan **tidak** berisi transaksi perusahaan, laporan asli, atau password contoh.
 
-## Struktur
+## Apa yang sudah ada?
+
+- Monorepo sederhana: `client/` React + Vite + Bootstrap, `server/` Express + Sequelize + MySQL.
+- **17 file migration** dan **17 model**, dengan constraints/index/FK, termasuk generated unique key saldo awal aktif, audit akses, import review/rollback metadata.
+- Seed katalog **17 permissions**, tanpa roles, dan bootstrap satu user pengelola pertama melalui environment. Permission awal admin diberikan semua.
+- Auth dasar bekerja melalui opaque session di DB: login, `/auth/me`, logout, refresh (rotating credentials), endpoint share token redeem (share links belum bisa dibuat dari UI), pengecekan permission/revoke pada request.
+- Proteksi origin + CSRF header/cookie, session cookie HttpOnly, rate limit login/redeem, Helmet dan CORS.
+- API pengelolaan permission akun dengan audit `access_audit_logs` dalam database transaction yang sama.
+- React shell (login dan landing Explorer kosong) dengan karakter hijau/putih. Tidak menampilkan data palsu atau tombol fitur yang belum tersedia sebagai aksi nyata.
+- Smoke tests static untuk 17 migrations, urutan foreign key dan daftar permission.
+
+**Belum dibuat pada Foundation:** transaksi/Explorer read endpoints, import parser, master CRUD, Saved View management, pembuatan share links, ekspor, soft delete/restore, Safe Rollback engine, Temporary Excel Explorer. Tabel dan kontrak sudah siap sebagai landasan tahap selanjutnya; jangan menganggap fitur ini tersedia sekarang.
+
+## Persyaratan
+
+- Node.js **22+** dan npm **10+**
+- MySQL **8.0.16+** (CHECK constraint diperlukan; gunakan 8.0.30+ jika memungkinkan)
+- Port `3000` untuk backend dan `5173` untuk frontend
+- Koneksi ke npm registry **untuk instalasi dependency**
+
+## 1. Buat database **kosong khusus development**
+
+Login ke MySQL sebagai user admin lalu sesuaikan password pribadi di bawah:
+
+```sql
+CREATE DATABASE kop_explorer_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'kop_dev'@'127.0.0.1' IDENTIFIED BY 'PASSWORD_DEV_YANG_UNIK';
+GRANT ALL PRIVILEGES ON kop_explorer_dev.* TO 'kop_dev'@'127.0.0.1';
+```
+
+Jangan gunakan database produksi atau data perusahaan saat menguji migrasi. Password dalam contoh SQL harus diganti, jangan di-commit.
+
+## 2. Konfigurasi env
+
+Dari root project:
+
+```bash
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+```
+
+Edit `server/.env`: `DATABASE_NAME`, `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, `CLIENT_ORIGIN` (default `http://localhost:5173`). Di Windows tanpa `cp`, salin file melalui File Explorer.
+
+Untuk development, `SESSION_COOKIE_SECURE=false` diperbolehkan. Di production set true dan gunakan HTTPS (termasuk reverse proxy yang sesuai).
+
+## 3. Install, migration dan permission
+
+```bash
+npm install
+npm run db:migrate
+npm run db:seed
+npm run db:verify -w server
+```
+
+Perintah `db:migrate` memakai migration runner ESM sederhana dengan tabel bookkeeping `SequelizeMeta`. `SequelizeMeta` **bukan** tabel bisnis ke-18. Tidak ada `sequelize.sync({ alter: true })`.
+
+**Perhatian MySQL:** DDL dapat auto-commit. Jika suatu migration gagal di tengah (misalnya CHECK/index tidak kompatibel), jangan asal rerun pada schema setengah jadi. Periksa error dan gunakan database development kosong untuk mengulang pengujian. Migration `down` tersedia pada semua file, tetapi belum dipasang perintah undo otomatis agar tidak terjadi accidental data loss.
+
+## 4. Bootstrap Admin pertama
+
+Sementara tambahkan pada `server/.env`:
+
+```dotenv
+ADMIN_BOOTSTRAP_USERNAME=admin
+ADMIN_BOOTSTRAP_DISPLAY_NAME=Administrator
+ADMIN_BOOTSTRAP_PASSWORD=GANTI_DENGAN_PASSWORD_PANJANG_UNIK_MINIMAL_14_KARAKTER
+```
+
+Lalu:
+
+```bash
+npm run db:bootstrap
+```
+
+Bootstrap hanya berhasil jika **belum ada user**. Semua permissions awal diberikan ke user pertama dalam transaksi database yang sama, dan tercatat dalam `access_audit_logs` dengan actor `system/bootstrap`. Setelah selesai, **hapus baris password bootstrap** dari `.env`. Jangan menyimpan password sebagai fixture di repo.
+
+## 5. Jalankan project
+
+```bash
+npm run dev
+```
+
+Akses:
+
+- Frontend: http://localhost:5173
+- API live check: http://localhost:3000/api/v1/health/live
+- API readiness check (MySQL): http://localhost:3000/api/v1/health
+
+Login dengan akun bootstrap. Halaman Explorer yang masih kosong memang disengaja karena modul data belum dibangun.
+
+## 6. Endpoint aktif di Foundation
+
+| Method | Route (awalan `/api/v1`) | Perlindungan |
+|---|---|---|
+| GET | `/health/live` | public, hanya server |
+| GET | `/health` | public, cek database (tidak ungkap connection string) |
+| GET | `/auth/csrf` | public, set cookie CSRF |
+| POST | `/auth/login` | username/password, rate limit, CSRF |
+| GET | `/auth/me` | access session cookie |
+| POST | `/auth/refresh` | refresh cookie, rotasi credential, CSRF |
+| POST | `/auth/logout` | revoke session, CSRF |
+| POST | `/access/redeem` | share secret, rate limit, CSRF; **belum ada UI pembuat link** |
+| GET | `/permissions` | akun login + `users.permissions.manage` |
+| GET | `/users` | akun login + `users.permissions.manage` |
+| GET | `/users/:id/permissions` | akun login + `users.permissions.manage` |
+| PUT | `/users/:id/permissions` | akun login + `users.permissions.manage`, audit atomik |
+
+Sesi cookie `kop_access`, `kop_refresh` bersifat HttpOnly; `kop_csrf` dapat dibaca frontend. HTTP mutation harus membawa header `Origin: http://localhost:5173` dan `X-CSRF-Token`. Axios frontend mengurus token CSRF. Secret share ditaruh pada URL fragment `#token=...` (tidak masuk request HTTP sebelum redeem) dan langsung dibersihkan di browser.
+
+**Jangan expose** `server/.env`, database, atau admin bootstrap command ke client. Tidak ada register publik.
+
+### Contoh payload PUT permission user
+
+```json
+{
+  "permissions": ["explorer.view", "explorer.export"],
+  "reason": "Akses pengelola data saja"
+}
+```
+
+Hanya akun dengan `users.permissions.manage` yang boleh mengubah izin. Backend menolak pencabutan izin manajemen permission milik akun yang sedang melakukan operasi itu sendiri (mencegah self-lockout awal).
+
+## 7. Quality checks
+
+```bash
+npm run test
+npm run check -w server
+npm run build -w client
+```
+
+`npm run test` menjalankan `node:test`, menguji daftar permission, 17 migrations, urutan FK, dan invariant opening balance secara **static/mock**, **bukan** menjalankan MySQL. Setelah MySQL tersedia, jalankan migration pada **database dummy** lalu `db:verify -w server`, dan pastikan login/logout/permission update. Pengujian transaksi SQL sungguhan serta browser perlu dilakukan setelah dependency terpasang.
+
+## 8. Struktur proyek (bagian yang sudah diimplementasi)
 
 ```text
-.
-├── client/   # Frontend React + Bootstrap
-├── server/   # Backend API Express + Sequelize
-├── briefs/   # Brief / spesifikasi project
-├── setup.sh  # Setup untuk Git Bash / WSL / Linux
-├── setup.ps1 # Setup untuk PowerShell
-└── setup.bat # Setup untuk CMD
+kop-explorer-foundation/
+├── client/
+│   ├── src/api/client.js
+│   ├── src/features/auth/LoginPage.jsx (+ CSS)
+│   ├── src/features/home/ExplorerHome.jsx (+ CSS)
+│   ├── src/stores/useAuthStore.js
+│   ├── src/App.jsx, main.jsx, styles/global.css
+│   └── package.json, vite.config.js, .env.example
+├── server/
+│   ├── src/config/{env,database}.js
+│   ├── src/database/models/                 # 17 models + index
+│   ├── src/database/migrations/             # 17 migrations
+│   ├── src/features/auth/                   # login/me/refresh/logout
+│   ├── src/features/access/                 # redeem, session service
+│   ├── src/features/permissions/            # user permission CRUD terbatas
+│   ├── src/middlewares/                    # auth/CSRF/error handler
+│   ├── src/scripts/                        # migrate/verify/seed/bootstrap
+│   ├── tests/                              # node:test
+│   └── package.json, .env.example
+├── docs/                                   # Technical Design v1.1 asli
+├── .gitignore
+└── package.json
 ```
 
-## Cara Menjalankan Setup
+## 9. Tahap pengembangan setelah Foundation
 
-Asumsi default: pakai **CMD** di Windows.
+Ikuti `docs/KOP_EXPLORER_IMPLEMENTATION_PLAN_V1_1.md`: mulai dengan read path `reports`/`transactions` dan Explorer table/filter/detail, lanjut master, import engine, revision/rollback, sharing dan preview lokal. Jangan melakukan hard delete transaksi atau master melalui API. Semua mutasi bisnis nantinya wajib mengisi audit/revisions dan menegakkan scope di backend.
 
-### 1. CMD
-
-```bat
-setup.bat
-```
-
-### 2. PowerShell
-
-```powershell
-.\setup.ps1
-```
-
-### 3. Git Bash / WSL / Linux
-
-```bash
-bash setup.sh
-```
-
-Mode simulasi cepat:
-
-```bash
-bash setup.sh --dry-run
-```
-
-## Apa yang dilakukan setup script
-
-- meminta nama app dan deskripsi project
-- mengubah nama dan deskripsi di `client/package.json` dan `server/package.json`
-- menyalin `.env.example` menjadi `.env`
-- menjalankan `npm install` di client dan server
-- membersihkan file template yang tidak perlu
-- menanyakan apakah repository git ingin diinisialisasi ulang di akhir setup
-- mendukung `--dry-run` untuk cek alur tanpa mengubah file
-- menyiapkan project supaya langsung siap dipakai
-
-## Setelah Setup
-
-1. Sesuaikan isi `.env` di `client` dan `server`
-2. Jalankan backend dari folder `server`
-3. Jalankan frontend dari folder `client`
-4. Mulai kembangkan fitur project kamu
-
-## Teknologi
-
-- Backend: Express, Sequelize, MySQL, JWT
-- Frontend: React, Vite, Bootstrap, React Hook Form, Zustand
-
-## Catatan Git
-
-Folder upload di server sudah disiapkan agar struktur tetap ikut ke git melalui file `.gitkeep`.
+> **Status verifikasi saat ZIP dibuat:** `node --test` (4 tests) dan `node --check` backend lulus. `npm install`, migration MySQL nyata, API login end-to-end, dan Vite build **belum diuji** karena registry npm dan database MySQL tidak tersedia di lingkungan build. Jangan deploy ke production tanpa pengujian tersebut.

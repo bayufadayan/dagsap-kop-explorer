@@ -1,0 +1,67 @@
+import { z } from 'zod';
+
+const name = z.string().trim().min(1).max(150);
+const reason = z.string().trim().max(1000).optional();
+const code = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(
+    /^[\p{L}\p{N}][\p{L}\p{N}.\/_-]*$/u,
+    'Kode akun hanya boleh berisi huruf, angka, titik, garis, slash, atau underscore'
+  );
+
+export const masterTypeSchema = z.enum(['departments', 'accounts', 'pic-mappings']);
+export const masterIdSchema = z.string().uuid();
+export const masterQuerySchema = z
+  .object({
+    q: z.string().trim().max(100).optional().default(''),
+    include_inactive: z.enum(['true', 'false']).optional().default('false'),
+    department_id: z.string().uuid().optional(),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
+const schemas = {
+  departments: {
+    create: z.object({ name }).strict(),
+    update: z
+      .object({
+        expected_version: z.number().int().positive(),
+        name: name.optional(),
+        is_active: z.boolean().optional(),
+        reason,
+      })
+      .strict(),
+  },
+  accounts: {
+    create: z.object({ code, name: z.string().trim().min(1).max(180) }).strict(),
+    update: z
+      .object({
+        expected_version: z.number().int().positive(),
+        code: code.optional(),
+        name: z.string().trim().min(1).max(180).optional(),
+        is_active: z.boolean().optional(),
+        reason,
+      })
+      .strict(),
+  },
+  'pic-mappings': {
+    create: z.object({ name, department_id: z.string().uuid() }).strict(),
+    update: z
+      .object({
+        expected_version: z.number().int().positive(),
+        name: name.optional(),
+        department_id: z.string().uuid().optional(),
+        is_active: z.boolean().optional(),
+        reason,
+      })
+      .strict(),
+  },
+};
+
+export function validateMasterBody(type, action, body) {
+  return schemas[type][action].parse(body);
+}

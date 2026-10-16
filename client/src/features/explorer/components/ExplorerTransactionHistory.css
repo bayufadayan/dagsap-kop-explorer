@@ -1,0 +1,87 @@
+.explorer-history {
+  padding: 18px 22px;
+}
+
+.explorer-history-entry {
+  border: 1px solid #e1ebe4;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 11px;
+  background: #fff;
+}
+
+.explorer-history-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #2c5d42;
+}
+
+.explorer-history-heading span {
+  font-size: 11px;
+  color: #8b9e92;
+}
+
+.explorer-history-entry > p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #728678;
+  margin: 5px 0 10px;
+}
+
+.explorer-history-changes {
+  display: grid;
+  gap: 7px;
+}
+
+.explorer-history-changes > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12px;
+}
+
+.explorer-history-changes > div > span {
+  color: #789083;
+}
+
+.explorer-history-changes > div > div {
+  overflow-wrap: anywhere;
+  color: #355344;
+}
+
+.explorer-history-changes del {
+  color: #9f7676;
+}
+
+.explorer-history-changes strong {
+  font-weight: 600;
+}
+
+.explorer-history-pagination {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.explorer-history-pagination button {
+  background: #fff;
+  border: 1px solid #d6e5db;
+  border-radius: 6px;
+  padding: 5px 9px;
+  color: #34634b;
+}
+
+@media (max-width: 550px) {
+  .explorer-history {
+    padding: 14px;
+  }
+
+  .explorer-history-changes > div {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+}
