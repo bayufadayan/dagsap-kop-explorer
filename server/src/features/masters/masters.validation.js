@@ -8,6 +8,7 @@ const code = z
   .min(1)
   .max(40)
   .regex(
+    // eslint-disable-next-line no-useless-escape
     /^[\p{L}\p{N}][\p{L}\p{N}.\/_-]*$/u,
     'Kode akun hanya boleh berisi huruf, angka, titik, garis, slash, atau underscore'
   );
