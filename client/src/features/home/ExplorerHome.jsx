@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Download, Link2, FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Bookmark, Download, Link2, FileSpreadsheet, FlaskConical, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
@@ -17,6 +17,7 @@ import SavedViewsPanel from "../views/components/SavedViewsPanel";
 import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
 import ShareLinksPanel from "../shares/components/ShareLinksPanel";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
+import TemporaryExplorerModal from "../sandbox/components/TemporaryExplorerModal";
 import { getShareContext } from "../shares/api/sharesApi";
 import "./ExplorerHome.css";
 
@@ -39,6 +40,7 @@ export default function ExplorerHome() {
   const [showViews, setShowViews] = useState(false);
   const [showShares, setShowShares] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showSandbox, setShowSandbox] = useState(false);
   const [shareViewId, setShareViewId] = useState("");
   const appliedShareView = useRef(false);
   const [visibleColumns, setVisibleColumns] = useState(EXPLORER_COLUMNS.map((column) => column.key));
@@ -164,6 +166,7 @@ export default function ExplorerHome() {
       </div>
       <div className="kop-floating-toolbar" aria-label="Toolbar Data Explorer">
         {user?.permissions?.includes("imports.create") ? <button type="button" title="Periksa File Excel" aria-label="Buka Excel Inspector" onClick={() => setShowImport(true)}><FileSpreadsheet size={19}/></button> : <span title="Import membutuhkan permission imports.create" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>}
+        {user?.permissions?.includes("explorer.sandbox") ? <button type="button" title="Temporary Excel Explorer — tanpa import" aria-label="Buka Temporary Excel Explorer" onClick={() => setShowSandbox(true)}><FlaskConical size={19}/></button> : null}
         {user?.permissions?.includes("explorer.export") ? <button type="button" title="Export hasil filter ke Excel" aria-label="Export Excel" onClick={() => setShowExport(true)}><Download size={19}/></button> : null}
         {user?.permissions?.includes("transactions.restore") ? <button type="button" title="Deleted Transactions" aria-label="Buka Deleted Transactions" onClick={() => setShowTrash(true)}><Trash2 size={19}/></button> : null}
         {user?.permissions?.includes("imports.rollback") ? <button type="button" title="Safe Rollback Import" aria-label="Buka Safe Rollback" onClick={() => setShowRollback(true)}><RotateCcw size={19}/></button> : null}
@@ -177,6 +180,7 @@ export default function ExplorerHome() {
       {detailId && <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)}/>}
       {showSettings && <MasterSettingsPanel onClose={() => setShowSettings(false)}/>}
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)}/>}
+      {showSandbox && <TemporaryExplorerModal onClose={() => setShowSandbox(false)}/>}
       {showExport && <ExplorerExportModal filters={filterParams} sortBy={sortBy} sortOrder={sortOrder} total={transactionsQuery.data?.pagination?.total} onClose={() => setShowExport(false)}/>}
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}
