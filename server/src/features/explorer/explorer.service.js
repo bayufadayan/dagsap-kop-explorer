@@ -1,5 +1,6 @@
 import { Op } from "sequelize";
 import { AppError } from "../../shared/AppError.js";
+import { db } from "../../config/database.js";
 import { assertReportScope } from "../../middlewares/authenticate.js";
 import * as explorerRepository from "./explorer.repository.js";
 
@@ -46,6 +47,19 @@ export function serializeTransaction(model, actor) {
 
 function viewFilters(actor) {
   return actor.accessType === "share" ? actor.sharedView?.view_config?.filters || null : null;
+}
+
+// A shared Saved View restricts report metadata too, not only transaction rows.
+// Avoid exposing report months that contain no transaction within the fixed view.
+async function getSharedViewReportIds(actor) {
+  if (!viewFilters(actor)) return null;
+  const visibleRows = await db.transactions.findAll({
+    where: await buildTransactionWhere(actor, {}),
+    attributes: ["report_id"],
+    group: ["report_id"],
+    raw: true
+  });
+  return new Set(visibleRows.map((row) => row.report_id));
 }
 
 async function resolveReportWhere(actor, filters) {
@@ -105,6 +119,11 @@ export async function getReports(actor, filters) {
   if (fixed?.month && where.month && Number(fixed.month) !== Number(where.month)) return [];
   if (fixed?.year) where.year = Number(fixed.year);
   if (fixed?.month) where.month = Number(fixed.month);
+  const visibleReports = await getSharedViewReportIds(actor);
+  if (visibleReports) {
+    if (where.id && !visibleReports.has(where.id)) return [];
+    if (!where.id) where.id = { [Op.in]: [...visibleReports] };
+  }
   return explorerRepository.findReports(where);
 }
 
@@ -116,6 +135,8 @@ export async function getReport(actor, reportId) {
   if ((fixed?.year && Number(fixed.year) !== report.year) || (fixed?.month && Number(fixed.month) !== report.month)) {
     throw new AppError("Laporan tidak ditemukan", 404, "REPORT_NOT_FOUND");
   }
+  const visibleReports = await getSharedViewReportIds(actor);
+  if (visibleReports && !visibleReports.has(reportId)) throw new AppError("Laporan tidak ditemukan", 404, "REPORT_NOT_FOUND");
   return report;
 }
 

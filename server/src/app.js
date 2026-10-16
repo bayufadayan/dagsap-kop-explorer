@@ -24,6 +24,8 @@ app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 app.use((req, res, next) => { res.locals.requestId = randomUUID(); res.setHeader("X-Request-ID", res.locals.requestId); next(); });
+// Financial data, session responses, and share metadata must never be stored in browser/proxy caches.
+app.use("/api/v1", (req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 app.get("/api/v1/health/live", (req, res) => res.json({ success: true, message: "Server berjalan" }));
 app.get("/api/v1/health", async (req, res) => {
   try { await sequelize.authenticate(); return res.json({ success: true, message: "Database terhubung" }); }
