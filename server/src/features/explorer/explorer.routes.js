@@ -5,6 +5,8 @@ import { explorerFiltersSchema, optionsQuerySchema, reportIdSchema, reportQueryS
 import { getOptions, getReport, getReports, getSummary, getTransaction, getTransactions } from "./explorer.service.js";
 import { editTransaction, getTransactionRevisions } from "./transactionEdit.service.js";
 import { editTransactionSchema, transactionHistoryQuerySchema } from "./transactionEdit.validation.js";
+import { changeTransactionDeletion, getDeletedTransactions } from "./transactionTrash.service.js";
+import { deletedTransactionsQuerySchema, transactionTrashActionSchema } from "./transactionTrash.validation.js";
 
 export const explorerRoutes = Router();
 explorerRoutes.use(authenticate, authorize("explorer.view"));
@@ -47,4 +49,18 @@ explorerRoutes.patch("/transactions/:id", authorize("transactions.edit"), async 
 explorerRoutes.get("/transactions/:id/revisions", authorize("audit.view"), async (req, res) => {
   const result = await getTransactionRevisions(req.actor, reportIdSchema.parse(req.params.id), transactionHistoryQuerySchema.parse(req.query));
   return res.json({ success: true, message: "Berhasil", data: result.rows, meta: { request_id: res.locals.requestId, ...result.pagination } });
+});
+
+// Register before /transactions/:id so the fixed /transactions/trash path is not swallowed.
+explorerRoutes.get("/transactions/trash/list", authorize("transactions.restore"), async (req, res) => {
+  const result = await getDeletedTransactions(req.actor, deletedTransactionsQuerySchema.parse(req.query));
+  return res.json({ success: true, message: "Berhasil", data: result.rows, meta: { request_id: res.locals.requestId, ...result.pagination } });
+});
+
+explorerRoutes.post("/transactions/:id/delete", authorize("transactions.delete"), async (req, res) => {
+  return success(res, await changeTransactionDeletion(req.actor, reportIdSchema.parse(req.params.id), transactionTrashActionSchema.parse(req.body), "soft_delete"), "Transaksi dipindahkan ke Trash");
+});
+
+explorerRoutes.post("/transactions/:id/restore", authorize("transactions.restore"), async (req, res) => {
+  return success(res, await changeTransactionDeletion(req.actor, reportIdSchema.parse(req.params.id), transactionTrashActionSchema.parse(req.body), "restore"), "Transaksi berhasil dipulihkan");
 });

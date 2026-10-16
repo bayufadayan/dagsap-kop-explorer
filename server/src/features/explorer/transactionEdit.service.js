@@ -6,7 +6,7 @@ import { transactionFingerprint } from "../imports/imports.fingerprint.js";
 
 const FIELDS = ["id", "report_id", "transaction_date", "period", "record_type", "pic_name", "department_id", "department_name_snapshot", "account_id", "account_code_snapshot", "account_name_snapshot", "description", "reference_no", "debit", "credit", "reported_balance", "initial_fingerprint", "current_fingerprint", "revision_fingerprint", "fingerprint_scheme", "version", "origin_import_batch_id", "deleted_at"];
 
-function snapshot(record) {
+export function snapshotTransaction(record) {
   const plain = record.get({ plain: true });
   return Object.fromEntries(FIELDS.map((key) => [key, plain[key] ?? null]));
 }
@@ -57,7 +57,7 @@ export async function editTransaction(actor, id, input) {
       if (!pic) throw new AppError("PIC belum terdaftar pada departemen terpilih", 422, "TRANSACTION_PIC_MISSING");
     }
 
-    const before = snapshot(record);
+    const before = snapshotTransaction(record);
     const payload = {
       transaction_date: updated.transaction_date, period: updated.period, pic_name: updated.pic_name || null,
       department_id: department.id,
@@ -79,7 +79,7 @@ export async function editTransaction(actor, id, input) {
     const revisionFingerprint = transactionFingerprint(fingerprintData, report.year, report.month, true);
     const now = new Date();
     await record.update({ ...payload, current_fingerprint: currentFingerprint, revision_fingerprint: revisionFingerprint, version: before.version + 1, updated_at: now }, { transaction });
-    const after = snapshot(record);
+    const after = snapshotTransaction(record);
     await db.transaction_revisions.create({
       id: randomUUID(), transaction_id: id, version: after.version, action: "update", source: "web",
       before_data: before, after_data: after, previous_fingerprint: before.current_fingerprint,

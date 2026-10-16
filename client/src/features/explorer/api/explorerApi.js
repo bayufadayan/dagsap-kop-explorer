@@ -34,3 +34,18 @@ export async function getTransactionRevisions(id, params = {}) {
   const response = await api.get(`/transactions/${id}/revisions`, { params });
   return { rows: response.data.data, pagination: response.data.meta };
 }
+
+export async function deleteTransaction(id, payload) {
+  const response = await api.post(`/transactions/${id}/delete`, payload);
+  return response.data.data;
+}
+
+export async function getDeletedTransactions(params = {}) {
+  const response = await api.get("/transactions/trash/list", { params });
+  return { rows: response.data.data, pagination: response.data.meta };
+}
+
+export async function restoreDeletedTransaction(id, payload) {
+  const response = await api.post(`/transactions/${id}/restore`, payload);
+  return response.data.data;
+}

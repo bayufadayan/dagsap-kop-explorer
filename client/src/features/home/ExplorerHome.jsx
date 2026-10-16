@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { FileSpreadsheet, LayoutGrid, LockKeyhole, LogOut, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { getExplorerOptions, getExplorerSummary, getReports, getTransactions } from "../explorer/api/explorerApi";
@@ -11,6 +11,8 @@ import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
+import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
+import ImportRollbackPanel from "../imports/components/ImportRollbackPanel";
 import "./ExplorerHome.css";
 
 export default function ExplorerHome() {
@@ -27,6 +29,8 @@ export default function ExplorerHome() {
   const [detailId, setDetailId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
+  const [showRollback, setShowRollback] = useState(false);
   const canView = Boolean(user?.permissions?.includes("explorer.view"));
   const filterParams = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ""));
   const optionsParams = { ...(filters.year && { year: filters.year }), ...(filters.month && { month: filters.month }) };
@@ -106,6 +110,8 @@ export default function ExplorerHome() {
       </div>
       <div className="kop-floating-toolbar" aria-label="Toolbar Data Explorer">
         {user?.permissions?.includes("imports.create") ? <button type="button" title="Periksa File Excel" aria-label="Buka Excel Inspector" onClick={() => setShowImport(true)}><FileSpreadsheet size={19}/></button> : <span title="Import membutuhkan permission imports.create" className="kop-tool-disabled"><FileSpreadsheet size={19}/></span>}
+        {user?.permissions?.includes("transactions.restore") ? <button type="button" title="Deleted Transactions" aria-label="Buka Deleted Transactions" onClick={() => setShowTrash(true)}><Trash2 size={19}/></button> : null}
+        {user?.permissions?.includes("imports.rollback") ? <button type="button" title="Safe Rollback Import" aria-label="Buka Safe Rollback" onClick={() => setShowRollback(true)}><RotateCcw size={19}/></button> : null}
         <button type="button" title="Filter Data Explorer" aria-label="Tampilkan atau sembunyikan filter lanjutan" onClick={() => setShowAdvanced(!showAdvanced)}><SlidersHorizontal size={19}/></button>
         <span title="Grafik & Pivot — tahap berikutnya" className="kop-tool-disabled"><LayoutGrid size={19}/></span>
         {user?.permissions?.includes("masters.manage") ? <button type="button" title="Pengaturan Master Data" aria-label="Buka pengaturan Master Data" onClick={() => setShowSettings(true)}><Settings2 size={19}/></button> : <span title="Settings memerlukan permission masters.manage" className="kop-tool-disabled"><Settings2 size={19}/></span>}
@@ -114,6 +120,8 @@ export default function ExplorerHome() {
       {detailId && <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)}/>}
       {showSettings && <MasterSettingsPanel onClose={() => setShowSettings(false)}/>}
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)}/>}
+      {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)}/>}
+      {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)}/>}
     </main>
   );
 }

@@ -1,0 +1,6 @@
+.explorer-trash-card{width:min(100%,940px)}
+.explorer-trash-table{font-size:12px}
+.explorer-trash-table th{font-size:11px;color:#688478;background:#f5faf6}
+.explorer-trash-table td{padding:12px 8px;vertical-align:middle}
+.explorer-trash-empty{padding:50px 16px;text-align:center;color:#789082;font-size:13px;background:#f8fbf9;border:1px dashed #d4e4d9;border-radius:10px}
+.explorer-trash-confirm{background:#f6faf7;border:1px solid #d9e8de;border-radius:10px;padding:15px}

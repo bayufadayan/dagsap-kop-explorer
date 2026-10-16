@@ -14,9 +14,11 @@ export default function ExplorerTransactionHistory({ transactionId }) {
     ["transaction_date", "Tanggal"], ["period", "Periode"], ["pic_name", "PIC"],
     ["department_name_snapshot", "Departemen"], ["account_code_snapshot", "No. Akun"],
     ["account_name_snapshot", "Nama akun"], ["description", "Keterangan"],
-    ["reference_no", "Nomor referensi"], ["debit", "Debet"], ["credit", "Kredit"]
+    ["reference_no", "Nomor referensi"], ["debit", "Debet"], ["credit", "Kredit"],
+    ["deleted_at", "Status penghapusan"]
   ];
   function display(field, value) {
+    if (field === "deleted_at") return value ? `Trash (${new Date(value).toLocaleString("id-ID")})` : "Aktif";
     if (value == null || value === "") return "—";
     if (["debit", "credit"].includes(field)) return formatMoney(value);
     if (field === "transaction_date") return formatDate(value);

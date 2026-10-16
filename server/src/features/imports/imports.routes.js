@@ -7,6 +7,8 @@ import { success } from "../../shared/http.js";
 import { commitImportSchema, importIdSchema, validatePrepareFields } from "./imports.validation.js";
 import { commitOfficialImport, getImportReview } from "./imports.commit.js";
 import { cancelImportDraft, getImportDraft, getImportDraftRows, prepareOfficialImport } from "./imports.service.js";
+import { listRollbackBatches, previewImportRollback, rollbackImportBatch } from "./imports.rollback.js";
+import { rollbackBatchSchema } from "./imports.rollback.validation.js";
 
 export const importsRoutes = Router();
 importsRoutes.use(authenticate);
@@ -47,4 +49,15 @@ importsRoutes.get("/:id/review", authorize("imports.create"), async (req, res) =
 importsRoutes.post("/:id/commit", authorize("imports.create"), async (req, res) => {
   const data = await commitOfficialImport(req.actor, importIdSchema.parse(req.params.id), commitImportSchema.parse(req.body));
   return success(res, data, "Import berhasil disimpan secara atomik");
+});
+
+// Rollback is an Admin-only compensating workflow, not draft cancellation.
+importsRoutes.get("/rollback/batches", authorize("imports.rollback"), async (req, res) => {
+  return success(res, await listRollbackBatches(req.actor));
+});
+importsRoutes.get("/:id/rollback-preview", authorize("imports.rollback"), async (req, res) => {
+  return success(res, await previewImportRollback(req.actor, importIdSchema.parse(req.params.id)));
+});
+importsRoutes.post("/:id/rollback", authorize("imports.rollback"), async (req, res) => {
+  return success(res, await rollbackImportBatch(req.actor, importIdSchema.parse(req.params.id), rollbackBatchSchema.parse(req.body)), "Rollback batch diproses");
 });
