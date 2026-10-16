@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ADMIN_ONLY, linkNeedsExpiry } from "../../shared/permissions.js";
 
 export const shareIdSchema = z.string().uuid();
-export const SHAREABLE = ["explorer.view", "imports.create", "transactions.edit", "transactions.delete", "transactions.restore", "transactions.overwrite"];
+export const SHAREABLE = ["explorer.view", "explorer.export", "imports.create", "transactions.edit", "transactions.delete", "transactions.restore", "transactions.overwrite"];
 
 export const createShareSchema = z.object({
   recipient_label: z.string().trim().min(2).max(160),

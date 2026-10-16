@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { exportExplorerWorkbook } from "../export/explorerExport.service.js";
 import { db } from "../../config/database.js";
 import { Router } from "express";
 import { authenticate, authorize } from "../../middlewares/authenticate.js";
 import { success } from "../../shared/http.js";
-import { explorerFiltersSchema, optionsQuerySchema, reportIdSchema, reportQuerySchema, transactionsQuerySchema } from "./explorer.validation.js";
+import { explorerFiltersSchema, exportQuerySchema, optionsQuerySchema, reportIdSchema, reportQuerySchema, transactionsQuerySchema } from "./explorer.validation.js";
 import { getOptions, getReport, getReports, getSummary, getTransaction, getTransactions } from "./explorer.service.js";
 import { editTransaction, getTransactionRevisions } from "./transactionEdit.service.js";
 import { editTransactionSchema, transactionHistoryQuerySchema } from "./transactionEdit.validation.js";
@@ -48,6 +49,15 @@ explorerRoutes.get("/transactions/:id", async (req, res) => {
 explorerRoutes.get("/explorer/summary", async (req, res) => {
   const data = await getSummary(req.actor, explorerFiltersSchema.parse(req.query));
   return success(res, data);
+});
+
+explorerRoutes.get("/explorer/export", authorize("explorer.export"), async (req, res) => {
+  const filters = exportQuerySchema.parse(req.query);
+  const buffer = await exportExplorerWorkbook(req.actor, filters, res.locals.requestId);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", 'attachment; filename="KOP_Explorer_Export.xlsx"');
+  res.setHeader("Cache-Control", "private, no-store");
+  return res.send(buffer);
 });
 
 explorerRoutes.get("/explorer/options", async (req, res) => {

@@ -29,7 +29,7 @@ test("Share scope is tied to existing report and owned Saved View", async () => 
 
 test("Only implemented share permissions may be assigned; writes must expire", async () => {
   const code = await load("features/shares/shares.validation.js");
-  assert.match(code, /SHAREABLE = \["explorer\.view", "imports\.create", "transactions\.edit"/);
+  assert.match(code, /SHAREABLE = \["explorer\.view", "explorer\.export", "imports\.create", "transactions\.edit"/);
   assert.match(code, /linkNeedsExpiry\(codes\)/);
   assert.match(code, /Date\.parse\(value\.expires_at\) <= Date\.now\(\)/);
   assert.match(code, /linkNeedsExpiry\(codes\) && value\.saved_view_id/);

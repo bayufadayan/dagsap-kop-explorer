@@ -35,4 +35,11 @@ export const transactionsQuerySchema = baseFiltersSchema.extend({
   sort_order: z.enum(["asc", "desc"]).default("desc")
 }).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] });
 
+// Same whitelist of filters/sorting as the transactions list, but no page/limit:
+// an export always covers every matching row (up to the server cap).
+export const exportQuerySchema = baseFiltersSchema.extend({
+  sort_by: z.enum(["transaction_date", "period", "pic_name", "description", "reference_no", "debit", "credit", "created_at"]).default("transaction_date"),
+  sort_order: z.enum(["asc", "desc"]).default("desc")
+}).refine(datesInOrder, { message: "Tanggal awal tidak boleh melampaui tanggal akhir", path: ["date_to"] });
+
 export const optionsQuerySchema = reportQuerySchema;

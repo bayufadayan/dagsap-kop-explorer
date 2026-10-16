@@ -18,7 +18,7 @@ export default function ShareLinksPanel({ defaultViewId = "", canManageViews, on
   const [reportId, setReportId] = useState("");
   const [writePermissions, setWritePermissions] = useState([]);
   const canImport = writePermissions.includes("imports.create");
-  const hasWrite = writePermissions.length > 0;
+  const hasWrite = writePermissions.some((code) => code !== "explorer.export");
   const [expiry, setExpiry] = useState("");
   const [issuedLink, setIssuedLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,6 +106,7 @@ export default function ShareLinksPanel({ defaultViewId = "", canManageViews, on
             <strong>Permissions</strong>
             <p className="share-hint">explorer.view selalu aktif. Centang izin tambahan hanya bila diperlukan.</p>
             {[
+              ["explorer.export", "Export Excel (read-only)"],
               ["imports.create", "Import Excel baru"],
               ["transactions.edit", "Edit transaksi"],
               ["transactions.delete", "Hapus sementara"],
@@ -116,7 +117,7 @@ export default function ShareLinksPanel({ defaultViewId = "", canManageViews, on
                 const next = e.target.checked ? [...previous, code] : previous.filter((item) => item !== code);
                 return code === "imports.create" && !e.target.checked ? next.filter((item) => item !== "transactions.overwrite") : next;
               });
-              if (e.target.checked) setSavedViewId("");
+              if (e.target.checked && code !== "explorer.export") setSavedViewId("");
             }}/>{label}</label>)}
           </div>
           <p className="share-hint">Izin menulis wajib memiliki masa berlaku dan tidak dapat digabung dengan Saved View. Jika memberi akses semua laporan, izin menulis berlaku untuk semua laporan.</p>

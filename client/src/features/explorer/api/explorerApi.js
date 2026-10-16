@@ -49,3 +49,16 @@ export async function restoreDeletedTransaction(id, payload) {
   const response = await api.post(`/transactions/${id}/restore`, payload);
   return response.data.data;
 }
+
+// Fetch as Blob with the same cookie/session and backend-enforced filters as Explorer.
+// Keep the download in the direct click flow; URL tokens are never placed in links.
+export async function downloadExplorerExcel(params = {}) {
+  const response = await api.get("/explorer/export", { params, responseType: "blob" });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `KOP_Explorer_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(link);
+  try { link.click(); }
+  finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500); }
+}
