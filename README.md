@@ -56,11 +56,13 @@ npm run db:seed
 npm run db:verify -w server
 ```
 
-Perintah `db:migrate` memakai migration runner ESM sederhana dengan tabel bookkeeping `SequelizeMeta`. `SequelizeMeta` **bukan** tabel bisnis ke-18. Tidak ada `sequelize.sync({ alter: true })`.
+Perintah `db:migrate` memakai Sequelize CLI dengan konfigurasi `server/.sequelizerc` dan `server/src/config/sequelize-cli.cjs`. File migration memakai timestamp UTC dan CommonJS, sedangkan aplikasi tetap ESM. `SequelizeMeta` mencatat migration yang sudah dijalankan dan **bukan** tabel bisnis ke-18. Tidak ada `sequelize.sync({ alter: true })`.
 
-**Perhatian MySQL:** DDL dapat auto-commit. Jika suatu migration gagal di tengah (misalnya CHECK/index tidak kompatibel), jangan asal rerun pada schema setengah jadi. Periksa error dan gunakan database development kosong untuk mengulang pengujian. Migration `down` tersedia pada semua file, tetapi belum dipasang perintah undo otomatis agar tidak terjadi accidental data loss.
+**Database dari runner lama:** sebelum menjalankan migrate atau undo, baca [panduan perpindahan ke Sequelize CLI](docs/SEQUELIZE_CLI_MIGRATIONS.md), lalu jalankan `npm run db:migrate:adopt` sekali untuk menyesuaikan nama pada `SequelizeMeta`. Jangan menjalankan ulang migration awal pada database yang sudah berisi tabel.
 
-## 4. Bootstrap Admin pertama
+**Perhatian MySQL:** DDL dapat auto-commit. Jika suatu migration gagal di tengah (misalnya CHECK/index tidak kompatibel), jangan asal rerun pada schema setengah jadi. Periksa error dan gunakan database development kosong untuk mengulang pengujian. Gunakan `npm run db:migrate:status` untuk status, `npm run db:migrate:undo` untuk membatalkan migration terakhir, atau `npm run db:migrate:undo:all` untuk semuanya. Undo migration pembuat tabel akan menghapus tabel beserta datanya; uji di database dummy.
+
+## 4. Seeder Admin pertama
 
 Sementara tambahkan pada `server/.env`:
 
@@ -73,10 +75,12 @@ ADMIN_BOOTSTRAP_PASSWORD=GANTI_DENGAN_PASSWORD_PANJANG_UNIK_MINIMAL_14_KARAKTER
 Lalu:
 
 ```bash
-npm run db:bootstrap
+npm run db:seed:admin
 ```
 
-Bootstrap hanya berhasil jika **belum ada user**. Semua permissions awal diberikan ke user pertama dalam transaksi database yang sama, dan tercatat dalam `access_audit_logs` dengan actor `system/bootstrap`. Setelah selesai, **hapus baris password bootstrap** dari `.env`. Jangan menyimpan password sebagai fixture di repo.
+Seeder CLI membuat admin jika **belum ada user**, memberikan seluruh permission katalog, dan mencatat audit dengan actor `system/seeder` dalam transaction yang sama. Jika username sudah ada, akun tersebut dilewati tanpa mengubah password, status, atau permission. Riwayat seeder dicatat pada `SequelizeData`. Setelah selesai, **hapus baris password bootstrap** dari `.env`. Username default adalah `admin`; jangan memakai password contoh sebagai password nyata.
+
+`npm run db:seed:all` menjalankan seluruh seeder CLI. Perintah bootstrap lama `npm run db:bootstrap` tetap tersedia sebagai alternatif dan tidak perlu dijalankan bersama seeder. Seeder admin tidak mendukung undo otomatis agar akun dan audit yang sudah terhubung tidak dihapus.
 
 ## 5. Jalankan project
 
@@ -148,7 +152,8 @@ kop-explorer-foundation/
 ├── server/
 │   ├── src/config/{env,database}.js
 │   ├── src/database/models/                 # 17 models + index
-│   ├── src/database/migrations/             # 17 migrations
+│   ├── .sequelizerc                         # Sequelize CLI paths
+│   ├── src/database/migrations/             # 17 timestamped CommonJS migrations
 │   ├── src/features/auth/                   # login/me/refresh/logout
 │   ├── src/features/access/                 # redeem, session service
 │   ├── src/features/permissions/            # user permission CRUD terbatas

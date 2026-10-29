@@ -1,5 +1,5 @@
 // Migration 01/17 — reports. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('reports', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     year: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false },
@@ -16,6 +16,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('reports');
 }
+
+module.exports = { up, down };

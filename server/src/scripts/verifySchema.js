@@ -6,10 +6,10 @@ try {
   await sequelize.authenticate();
   const folder = new URL('../database/migrations/', import.meta.url);
   const migrations = (await readdir(folder)).filter((name) =>
-    /^\d\d-create-.+\.js$/.test(name)
+    /^\d{14}-create-.+\.(?:cjs|js)$/.test(name)
   );
   const expected = migrations.map((name) =>
-    name.replace(/^\d\d-create-/, '').replace(/\.js$/, '')
+    name.replace(/^\d{14}-create-/, '').replace(/\.(?:cjs|js)$/, '')
   );
   const tables = (await sequelize.getQueryInterface().showAllTables()).map(String);
   for (const table of expected) {

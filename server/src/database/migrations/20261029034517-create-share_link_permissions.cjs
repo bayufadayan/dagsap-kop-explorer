@@ -1,5 +1,5 @@
 // Migration 10/17 — share_link_permissions. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('share_link_permissions', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     share_link_id: {
@@ -25,6 +25,8 @@ export async function up(queryInterface, DataTypes) {
   );
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('share_link_permissions');
 }
+
+module.exports = { up, down };

@@ -1,5 +1,5 @@
 // Migration 12/17 — access_audit_logs. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('access_audit_logs', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     event_type: { type: DataTypes.STRING(60), allowNull: false },
@@ -56,6 +56,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('access_audit_logs');
 }
+
+module.exports = { up, down };

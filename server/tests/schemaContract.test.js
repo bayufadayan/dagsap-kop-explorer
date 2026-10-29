@@ -16,12 +16,12 @@ const fakeTypes = new Proxy(
 
 test('17 migrations, unique table names, ordered FK targets, reversible functions', async () => {
   const migrations = (await readdir(folder))
-    .filter((name) => /^\d\d-create-.*\.js$/.test(name))
+    .filter((name) => /^\d{14}-create-.*\.cjs$/.test(name))
     .sort();
   assert.equal(migrations.length, 17);
   const created = new Set();
   for (const name of migrations) {
-    const migration = await import(
+    const { default: migration } = await import(
       new URL(`../src/database/migrations/${name}`, import.meta.url)
     );
     assert.equal(typeof migration.up, 'function');
@@ -57,7 +57,10 @@ test('17 migrations, unique table names, ordered FK targets, reversible function
 });
 
 test('FK and opening balance uniqueness appear in migration SQL', async () => {
-  const migration = await import('../src/database/migrations/14-create-transactions.js');
+  const filename = (await readdir(folder)).find((name) =>
+    /^\d{14}-create-transactions\.cjs$/.test(name)
+  );
+  const { default: migration } = await import(new URL(filename, folder));
   const sql = [];
   let columns;
   const qi = {
@@ -77,13 +80,13 @@ test('FK and opening balance uniqueness appear in migration SQL', async () => {
 });
 
 // MySQL disallows CHECK constraints on columns also involved in FK referential actions.
-// Validate at the service layer until write endpoints are implemented.
+// Foreign-key requirements are validated at the service layer.
 test('migration CHECK constraints do not reference foreign-key columns', async () => {
   const migrations = (await readdir(folder))
-    .filter((name) => /^\d\d-create-.*\.js$/.test(name))
+    .filter((name) => /^\d{14}-create-.*\.cjs$/.test(name))
     .sort();
   for (const name of migrations) {
-    const migration = await import(
+    const { default: migration } = await import(
       new URL(`../src/database/migrations/${name}`, import.meta.url)
     );
     let foreignKeys = [];

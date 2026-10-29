@@ -1,5 +1,5 @@
 // Migration 04/17 — users. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('users', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     username: { type: DataTypes.STRING(80), allowNull: false },
@@ -16,6 +16,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('users');
 }
+
+module.exports = { up, down };

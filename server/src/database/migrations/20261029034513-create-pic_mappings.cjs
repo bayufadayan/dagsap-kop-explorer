@@ -1,5 +1,5 @@
 // Migration 06/17 — pic_mappings. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('pic_mappings', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     name: { type: DataTypes.STRING(150), allowNull: false },
@@ -22,6 +22,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('pic_mappings');
 }
+
+module.exports = { up, down };

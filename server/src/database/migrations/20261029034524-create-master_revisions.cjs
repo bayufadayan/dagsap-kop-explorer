@@ -1,5 +1,5 @@
 // Migration 17/17 — master_revisions. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('master_revisions', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     entity_type: {
@@ -58,6 +58,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('master_revisions');
 }
+
+module.exports = { up, down };

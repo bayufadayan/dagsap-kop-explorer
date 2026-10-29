@@ -1,5 +1,5 @@
 // Migration 08/17 — saved_views. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('saved_views', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     owner_user_id: {
@@ -23,6 +23,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('saved_views');
 }
+
+module.exports = { up, down };

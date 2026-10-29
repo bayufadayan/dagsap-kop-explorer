@@ -1,5 +1,5 @@
 // Migration 11/17 — access_sessions. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('access_sessions', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     access_type: { type: DataTypes.ENUM('user', 'share'), allowNull: false },
@@ -39,6 +39,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('access_sessions');
 }
+
+module.exports = { up, down };

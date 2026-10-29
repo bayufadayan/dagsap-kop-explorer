@@ -1,5 +1,5 @@
 // Migration 09/17 — share_links. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('share_links', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     token_hash: { type: DataTypes.STRING(64), allowNull: false },
@@ -54,6 +54,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('share_links');
 }
+
+module.exports = { up, down };

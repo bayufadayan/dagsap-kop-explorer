@@ -1,5 +1,5 @@
 // Migration 07/17 — user_permissions. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('user_permissions', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     user_id: {
@@ -24,6 +24,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('user_permissions');
 }
+
+module.exports = { up, down };

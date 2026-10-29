@@ -1,0 +1,19 @@
+{
+  "01-create-reports.js": "20261029034508-create-reports.cjs",
+  "02-create-departments.js": "20261029034509-create-departments.cjs",
+  "03-create-accounts.js": "20261029034510-create-accounts.cjs",
+  "04-create-users.js": "20261029034511-create-users.cjs",
+  "05-create-permissions.js": "20261029034512-create-permissions.cjs",
+  "06-create-pic_mappings.js": "20261029034513-create-pic_mappings.cjs",
+  "07-create-user_permissions.js": "20261029034514-create-user_permissions.cjs",
+  "08-create-saved_views.js": "20261029034515-create-saved_views.cjs",
+  "09-create-share_links.js": "20261029034516-create-share_links.cjs",
+  "10-create-share_link_permissions.js": "20261029034517-create-share_link_permissions.cjs",
+  "11-create-access_sessions.js": "20261029034518-create-access_sessions.cjs",
+  "12-create-access_audit_logs.js": "20261029034519-create-access_audit_logs.cjs",
+  "13-create-import_batches.js": "20261029034520-create-import_batches.cjs",
+  "14-create-transactions.js": "20261029034521-create-transactions.cjs",
+  "15-create-import_rows.js": "20261029034522-create-import_rows.cjs",
+  "16-create-transaction_revisions.js": "20261029034523-create-transaction_revisions.cjs",
+  "17-create-master_revisions.js": "20261029034524-create-master_revisions.cjs"
+}

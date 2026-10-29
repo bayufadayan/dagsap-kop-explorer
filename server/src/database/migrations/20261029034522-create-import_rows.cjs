@@ -1,5 +1,5 @@
 // Migration 15/17 — import_rows. Do not edit after applying in production.
-export async function up(queryInterface, DataTypes) {
+async function up(queryInterface, DataTypes) {
   await queryInterface.createTable('import_rows', {
     id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
     import_batch_id: {
@@ -92,6 +92,8 @@ export async function up(queryInterface, DataTypes) {
   });
 }
 
-export async function down(queryInterface) {
+async function down(queryInterface) {
   await queryInterface.dropTable('import_rows');
 }
+
+module.exports = { up, down };

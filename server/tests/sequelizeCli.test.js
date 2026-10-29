@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { Sequelize } from 'sequelize';
+
+const require = createRequire(import.meta.url);
+const cliRequire = createRequire(require.resolve('sequelize-cli/package.json'));
+const Umzug = cliRequire('umzug');
+const folder = new URL('../src/database/migrations/', import.meta.url);
+
+test('CLI config resolves server paths and reads database-only environment', () => {
+  const rc = require('../.sequelizerc');
+  assert.equal(rc['migrations-path'], fileURLToPath(folder).replace(/[\\/]$/, ''));
+  const child = spawnSync(
+    process.execPath,
+    [
+      '-e',
+      'const assert = require("node:assert/strict"); const config = require(process.argv[1]); for (const value of Object.values(config)) { assert.equal(value.database, "cli_config_test"); assert.equal(value.port, 3307); assert.equal(value.migrationStorageTableName, "SequelizeMeta"); }',
+      rc.config,
+    ],
+    {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        DATABASE_NAME: 'cli_config_test',
+        DATABASE_HOST: '127.0.0.1',
+        DATABASE_PORT: '3307',
+        DATABASE_USER: 'test',
+        DATABASE_PASSWORD: '',
+        CLIENT_ORIGIN: 'not-an-app-origin',
+      },
+    }
+  );
+  assert.equal(child.status, 0, child.stderr);
+});
+
+test('timestamp mapping preserves legacy dependency order and uses explicit CommonJS files', async () => {
+  const mapping = JSON.parse(
+    await readFile(
+      new URL('../src/database/legacy-migrations.json', import.meta.url),
+      'utf8'
+    )
+  );
+  const files = Object.values(mapping);
+  assert.equal(files.length, 17);
+  assert.deepEqual(files, [...files].sort());
+  assert.equal(new Set(files).size, 17);
+  const actual = (await readdir(folder)).filter((name) => name.endsWith('.cjs')).sort();
+  assert.deepEqual(actual, files);
+  assert(files.every((name) => /^\d{14}-create-.+\.cjs$/.test(name)));
+});
+
+test('Sequelize CLI migration loader runs all up/down functions in dependency order', async () => {
+  const tables = new Map();
+  const dropped = [];
+  const queryInterface = {
+    async createTable(name, columns) {
+      assert(!tables.has(name));
+      for (const column of Object.values(columns)) {
+        if (column.references)
+          assert(column.references.model === name || tables.has(column.references.model));
+      }
+      tables.set(name, columns);
+    },
+    async addIndex(name) {
+      assert(tables.has(name));
+    },
+    sequelize: { async query() {} },
+    async dropTable(name) {
+      for (const [other, columns] of tables) {
+        if (other !== name)
+          assert(
+            !Object.values(columns).some((column) => column.references?.model === name)
+          );
+      }
+      assert(tables.delete(name));
+      dropped.push(name);
+    },
+  };
+  const executed = new Set();
+  const migrator = new Umzug({
+    storage: {
+      async executed() {
+        return [...executed];
+      },
+      async logMigration(name) {
+        executed.add(name);
+      },
+      async unlogMigration(name) {
+        executed.delete(name);
+      },
+    },
+    logging: false,
+    migrations: {
+      path: fileURLToPath(folder),
+      pattern: /^\d{14}-.*\.(cjs|js)$/,
+      params: [queryInterface, Sequelize],
+    },
+  });
+  assert.equal((await migrator.pending()).length, 17);
+  await migrator.up();
+  assert.equal(tables.size, 17);
+  const creationOrder = [...tables.keys()];
+  assert.equal((await migrator.pending()).length, 0);
+  await migrator.down();
+  assert.deepEqual(dropped, [creationOrder.at(-1)]);
+  await migrator.down({ to: 0 });
+  assert.deepEqual(dropped, creationOrder.reverse());
+  assert.equal(tables.size, 0);
+  assert.equal((await migrator.executed()).length, 0);
+});

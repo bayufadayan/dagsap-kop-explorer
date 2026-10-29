@@ -8,7 +8,7 @@ async function listJavaScript(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) result.push(...(await listJavaScript(file)));
-    else if (entry.name.endsWith('.js')) result.push(file);
+    else if (/\.(?:cjs|js)$/.test(entry.name)) result.push(file);
   }
   return result;
 }
