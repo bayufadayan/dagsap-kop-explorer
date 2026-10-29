@@ -155,22 +155,47 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
             {group.title} ({group.records.length})
           </strong>
           {group.records.length ? (
-            group.records.map((item) => (
-              <label key={item.key} className="kop-review-master-choice">
+            <>
+              <label className="kop-review-master-choice kop-review-select-all">
                 <input
                   type="checkbox"
-                  disabled={!review.can_manage_master}
-                  checked={approved[group.type].includes(item.key)}
-                  onChange={(event) => toggleMaster(group.type, item.key, event.target.checked)}
+                  aria-label={`Pilih semua ${group.title.toLowerCase()}`}
+                  disabled={!review.can_manage_master || busy}
+                  checked={group.records.every((item) => approved[group.type].includes(item.key))}
+                  ref={(input) => {
+                    if (input) {
+                      input.indeterminate =
+                        approved[group.type].length > 0 &&
+                        approved[group.type].length < group.records.length;
+                    }
+                  }}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setApproved((previous) => ({
+                      ...previous,
+                      [group.type]: checked ? group.records.map((item) => item.key) : [],
+                    }));
+                  }}
                 />
-                <span>
-                  {item.code ? `${item.code}: ` : ""}
-                  {item.name}
-                  {item.department_name ? ` · ${item.department_name}` : ""}{" "}
-                  <small>(baris {item.row_number})</small>
-                </span>
+                <span>Pilih semua</span>
               </label>
-            ))
+              {group.records.map((item) => (
+                <label key={item.key} className="kop-review-master-choice">
+                  <input
+                    type="checkbox"
+                    disabled={!review.can_manage_master || busy}
+                    checked={approved[group.type].includes(item.key)}
+                    onChange={(event) => toggleMaster(group.type, item.key, event.target.checked)}
+                  />
+                  <span>
+                    {item.code ? `${item.code}: ` : ""}
+                    {item.name}
+                    {item.department_name ? ` · ${item.department_name}` : ""}{" "}
+                    <small>(baris {item.row_number})</small>
+                  </span>
+                </label>
+              ))}
+            </>
           ) : (
             <p className="small text-secondary mb-0">Tidak ada master baru.</p>
           )}

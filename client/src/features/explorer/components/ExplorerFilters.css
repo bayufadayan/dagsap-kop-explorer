@@ -10,7 +10,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
+}
+
+.explorer-filter-fields {
+  margin-top: 16px;
+}
+
+.explorer-filter-btn[aria-expanded="true"] .explorer-filter-chevron {
+  transform: rotate(180deg);
 }
 
 .explorer-search {

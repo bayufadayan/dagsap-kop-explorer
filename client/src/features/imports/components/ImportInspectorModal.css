@@ -505,6 +505,16 @@
   accent-color: var(--kop-green);
 }
 
+.kop-review-select-all {
+  min-height: 44px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.kop-review-select-all input {
+  margin-top: 0;
+}
+
 .kop-review-master-choice small {
   color: var(--kop-muted);
 }

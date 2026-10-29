@@ -1,6 +1,6 @@
 import "./ExplorerFilters.css";
 
-import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 
 import { formatMonth } from "../helper/explorerFormat";
 
@@ -45,9 +45,11 @@ export default function ExplorerFilters({
         </form>
         <button
           type="button"
+          id="explorer-filter-toggle"
           className={`btn btn-sm explorer-filter-btn ${showAdvanced ? "active" : ""}`}
           onClick={onToggleAdvanced}
           aria-expanded={showAdvanced}
+          aria-controls="explorer-filter-fields"
         >
           <SlidersHorizontal size={16} /> Filter{" "}
           {activeFilterCount > 0 && (
@@ -58,6 +60,7 @@ export default function ExplorerFilters({
               {activeFilterCount}
             </span>
           )}
+          <ChevronDown size={14} className="explorer-filter-chevron" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -70,59 +73,62 @@ export default function ExplorerFilters({
           <RotateCcw size={16} />
         </button>
       </div>
-      <div className="explorer-filter-selects">
-        <label>
-          <span>Tahun</span>
-          <select value={filters.year} onChange={(event) => onChange("year", event.target.value)}>
-            <option value="">Semua Tahun</option>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Bulan</span>
-          <select value={filters.month} onChange={(event) => onChange("month", event.target.value)}>
-            <option value="">Semua Bulan</option>
-            {availableMonths.map((month) => (
-              <option key={month} value={month}>
-                {formatMonth(month)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Periode</span>
-          <select
-            value={filters.period}
-            onChange={(event) => onChange("period", event.target.value)}
-          >
-            <option value="">Semua Periode</option>
-            {options.periods.map((period) => (
-              <option key={period} value={period}>
-                {period}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Departemen</span>
-          <select
-            value={filters.department_id}
-            onChange={(event) => onChange("department_id", event.target.value)}
-          >
-            <option value="">Semua Departemen</option>
-            {options.departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {showAdvanced && (
+      <div id="explorer-filter-fields" className="explorer-filter-fields" hidden={!showAdvanced}>
+        <div className="explorer-filter-selects">
+          <label>
+            <span>Tahun</span>
+            <select value={filters.year} onChange={(event) => onChange("year", event.target.value)}>
+              <option value="">Semua Tahun</option>
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Bulan</span>
+            <select
+              value={filters.month}
+              onChange={(event) => onChange("month", event.target.value)}
+            >
+              <option value="">Semua Bulan</option>
+              {availableMonths.map((month) => (
+                <option key={month} value={month}>
+                  {formatMonth(month)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Periode</span>
+            <select
+              value={filters.period}
+              onChange={(event) => onChange("period", event.target.value)}
+            >
+              <option value="">Semua Periode</option>
+              {options.periods.map((period) => (
+                <option key={period} value={period}>
+                  {period}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Departemen</span>
+            <select
+              value={filters.department_id}
+              onChange={(event) => onChange("department_id", event.target.value)}
+            >
+              <option value="">Semua Departemen</option>
+              {options.departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <div className="explorer-filter-advanced">
           <label>
             <span>Kode akun</span>
@@ -167,7 +173,7 @@ export default function ExplorerFilters({
             </select>
           </label>
         </div>
-      )}
+      </div>
     </section>
   );
 }

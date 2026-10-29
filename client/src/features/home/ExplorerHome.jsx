@@ -318,7 +318,6 @@ export default function ExplorerHome() {
       </header>
       <ExplorerCommandBar
         user={user}
-        showAdvanced={showAdvanced}
         onImport={() => setShowImport(true)}
         onSandbox={() => setShowSandbox(true)}
         onExport={() => setShowExport(true)}
@@ -327,10 +326,6 @@ export default function ExplorerHome() {
         onShares={() => {
           setShareViewId("");
           setShowShares(true);
-        }}
-        onFilters={() => {
-          setShowAdvanced(!showAdvanced);
-          setActiveViewName("");
         }}
         onViews={() => setShowViews(true)}
         onSettings={() => setShowSettings(true)}

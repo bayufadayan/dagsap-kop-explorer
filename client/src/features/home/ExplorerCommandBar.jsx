@@ -8,20 +8,17 @@ import {
   Link2,
   RotateCcw,
   Settings2,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 
 export default function ExplorerCommandBar({
   user,
-  showAdvanced,
   onImport,
   onSandbox,
   onExport,
   onTrash,
   onRollback,
   onShares,
-  onFilters,
   onViews,
   onSettings,
 }) {
@@ -58,15 +55,6 @@ export default function ExplorerCommandBar({
           </button>
         )}
         <span className="kop-command-divider" aria-hidden="true" />
-        <button
-          type="button"
-          className={showAdvanced ? "kop-command-active" : ""}
-          aria-expanded={showAdvanced}
-          onClick={onFilters}
-        >
-          <SlidersHorizontal size={18} />
-          <span>Filter</span>
-        </button>
         {permissions.includes("views.manage") && (
           <button type="button" onClick={onViews}>
             <Bookmark size={18} />
