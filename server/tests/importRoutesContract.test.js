@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-const load = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+import { readSource } from './helpers/readSource.js';
+const load = (path) => readSource(new URL(path, import.meta.url), 'utf8');
 
 test('staged backend import is authenticated and permission protected', async () => {
   const app = await load('../src/app.js');

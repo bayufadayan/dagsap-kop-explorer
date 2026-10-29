@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const load = (path) => readFile(new URL(`../src/${path}`, import.meta.url), 'utf8');
+import { readSource } from './helpers/readSource.js';
+
+const load = (path) => readSource(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
 test('Share management routes require login account and shares.manage', async () => {
   const code = await load('features/shares/shares.routes.js');

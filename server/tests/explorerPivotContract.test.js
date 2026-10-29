@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-const load = (name) => readFile(new URL(`../src/${name}`, import.meta.url), 'utf8');
+
+import { readSource } from './helpers/readSource.js';
+const load = (name) => readSource(new URL(`../src/${name}`, import.meta.url), 'utf8');
 
 test('pivot endpoint requires authenticated explorer.view and is share-audited', async () => {
   const routes = await load('features/explorer/explorer.routes.js');
@@ -31,7 +32,7 @@ test('pivot aggregation uses backend scoped WHERE over all rows and does not inc
 test('pivot dimensions and saved views are whitelisted and prevent same row/column dimension', async () => {
   const explorer = await load('features/explorer/explorer.validation.js');
   const view = await load('features/views/views.validation.js');
-  assert.match(explorer, /pivotQuerySchema = baseFiltersSchema\.extend\(/);
+  assert.match(explorer, /pivotQuerySchema = baseFiltersSchema\s*\.extend\(/);
   assert.match(explorer, /row_dimension !== value\.column_dimension/);
   assert.match(view, /"table", "chart", "pivot"/);
   assert.match(view, /pivot_row_dimension/);

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const load = (name) => readFile(new URL(`../src/${name}`, import.meta.url), 'utf8');
+import { readSource } from './helpers/readSource.js';
+
+const load = (name) => readSource(new URL(`../src/${name}`, import.meta.url), 'utf8');
 
 test('pivot supports daily grouping in SQL and Saved Views', async () => {
   const pivot = await load('features/explorer/explorer.pivotDimensions.js');

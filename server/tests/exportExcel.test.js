@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -8,6 +7,7 @@ import {
   moneyCell,
   safeExcelText,
 } from '../src/features/export/exportFormat.js';
+import { readSource } from './helpers/readSource.js';
 
 const example = {
   id: 'a',
@@ -96,19 +96,19 @@ test('changing data across export pages causes 409 conflict', async () => {
 });
 
 test('export endpoint and share permission use existing scope enforcement', async () => {
-  const route = await readFile(
+  const route = await readSource(
     new URL('../src/features/explorer/explorer.routes.js', import.meta.url),
     'utf8'
   );
-  const service = await readFile(
+  const service = await readSource(
     new URL('../src/features/export/explorerExport.service.js', import.meta.url),
     'utf8'
   );
-  const explorerService = await readFile(
+  const explorerService = await readSource(
     new URL('../src/features/explorer/explorer.service.js', import.meta.url),
     'utf8'
   );
-  const shareValidation = await readFile(
+  const shareValidation = await readSource(
     new URL('../src/features/shares/shares.validation.js', import.meta.url),
     'utf8'
   );

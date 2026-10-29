@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { assessTransactionRollback } from '../src/features/imports/imports.rollbackPolicy.js';
+import { readSource } from './helpers/readSource.js';
 
 const row = {
   id: 'row1',
@@ -92,11 +92,11 @@ test('skipped and already reverted rows cannot be compensated again', () => {
   );
 });
 test('routes protect trash and rollback with granular permission', async () => {
-  const explorer = await readFile(
+  const explorer = await readSource(
     new URL('../src/features/explorer/explorer.routes.js', import.meta.url),
     'utf8'
   );
-  const imports = await readFile(
+  const imports = await readSource(
     new URL('../src/features/imports/imports.routes.js', import.meta.url),
     'utf8'
   );
@@ -105,11 +105,11 @@ test('routes protect trash and rollback with granular permission', async () => {
   assert.match(imports, /authorize\("imports\.rollback"\)/);
 });
 test('all deletion and rollback writes append revisions and never hard-delete rows', async () => {
-  const trash = await readFile(
+  const trash = await readSource(
     new URL('../src/features/explorer/transactionTrash.service.js', import.meta.url),
     'utf8'
   );
-  const rollback = await readFile(
+  const rollback = await readSource(
     new URL('../src/features/imports/imports.rollback.js', import.meta.url),
     'utf8'
   );

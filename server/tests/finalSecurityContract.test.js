@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const load = (path) => readFile(new URL(`../src/${path}`, import.meta.url), 'utf8');
+import { readSource } from './helpers/readSource.js';
+
+const load = (path) => readSource(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
 test('API sends no-store before auth/session and data endpoints', async () => {
   const app = await load('app.js');
-  const policy = app.indexOf(
-    'app.use("/api/v1", (req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });'
+  const policy = app.search(
+    /app\.use\("\/api\/v1", \(req, res, next\) => \{\s*res\.setHeader\("Cache-Control", "no-store"\);\s*next\(\);\s*\}\)/
   );
   assert(policy !== -1, 'API no-store middleware missing');
   assert(policy < app.indexOf('app.get("/api/v1/auth/csrf"'));

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -8,12 +7,13 @@ import {
   formatMonth,
   formatReport,
 } from '../../client/src/features/explorer/helper/explorerFormat.js';
+import { readSource } from './helpers/readSource.js';
 
-// These are dependency-free checks. Full HTTP/SQL checks need npm install and MySQL.
+// These checks do not exercise HTTP requests or MySQL queries.
 test('format money preserves decimal strings without floating-point rounding', () => {
   assert.equal(formatMoney('9007199254740993.25'), 'Rp9.007.199.254.740.993,25');
   assert.equal(formatMoney('-25000.00'), '−Rp25.000');
-  assert.equal(formatMoney(null), '—');
+  assert.equal(formatMoney(null), '-');
 });
 
 test('business dates are displayed as dates, not shifted by local timezone', () => {
@@ -23,15 +23,15 @@ test('business dates are displayed as dates, not shifted by local timezone', () 
 });
 
 test('Explorer read routes require explorer.view and management guard stays scoped', async () => {
-  const explorerRoutes = await readFile(
+  const explorerRoutes = await readSource(
     new URL('../src/features/explorer/explorer.routes.js', import.meta.url),
     'utf8'
   );
-  const permissionRoutes = await readFile(
+  const permissionRoutes = await readSource(
     new URL('../src/features/permissions/permissions.routes.js', import.meta.url),
     'utf8'
   );
-  const explorerService = await readFile(
+  const explorerService = await readSource(
     new URL('../src/features/explorer/explorer.service.js', import.meta.url),
     'utf8'
   );

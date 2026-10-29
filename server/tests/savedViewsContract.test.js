@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const source = async (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
+import { readSource } from './helpers/readSource.js';
+
+const source = async (file) =>
+  readSource(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('Saved Views route requires a login account and views.manage permission', async () => {
   const routes = await source('features/views/views.routes.js');
@@ -43,7 +45,7 @@ test('Saved Views updates and deletes have optimistic version locking', async ()
 test('Only known filters, sort fields, columns and view modes are accepted', async () => {
   const validation = await source('features/views/views.validation.js');
   assert.match(validation, /filters: filtersSchema/);
-  assert.match(validation, /columns: z\.array\(z\.enum\(VIEW_COLUMNS\)\)/);
+  assert.match(validation, /columns: z\s*\.array\(z\.enum\(VIEW_COLUMNS\)\)/);
   assert.match(validation, /new Set\(items\)\.size === items\.length/);
   assert.match(validation, /mode: z\.enum\(\["table", "chart", "pivot"\]\)/);
   assert.match(validation, /chart_dimension: z\.enum/);

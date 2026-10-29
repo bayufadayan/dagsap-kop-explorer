@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const load = (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
+import { readSource } from './helpers/readSource.js';
+
+const load = (file) => readSource(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('chart endpoint lives behind explorer.view and share audit', async () => {
   const routes = await load('features/explorer/explorer.routes.js');

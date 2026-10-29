@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { transactionFingerprint } from '../src/features/imports/imports.fingerprint.js';
+import { readSource } from './helpers/readSource.js';
 
-const routes = await readFile(
+const routes = await readSource(
   new URL('../src/features/explorer/explorer.routes.js', import.meta.url),
   'utf8'
 );
-const service = await readFile(
+const service = await readSource(
   new URL('../src/features/explorer/transactionEdit.service.js', import.meta.url),
   'utf8'
 );
-const validation = await readFile(
+const validation = await readSource(
   new URL('../src/features/explorer/transactionEdit.validation.js', import.meta.url),
   'utf8'
 );
-const detail = await readFile(
+const detail = await readSource(
   new URL(
     '../../client/src/features/explorer/components/ExplorerDetailModal.jsx',
     import.meta.url

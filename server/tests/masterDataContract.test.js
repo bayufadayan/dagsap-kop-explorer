@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -8,9 +7,10 @@ import {
   normalizeMasterName,
   snapshotMaster,
 } from '../src/features/masters/masters.helper.js';
+import { readSource } from './helpers/readSource.js';
 
 async function source(path) {
-  return readFile(new URL(path, import.meta.url), 'utf8');
+  return readSource(new URL(path, import.meta.url), 'utf8');
 }
 
 test('names normalize whitespace, unicode and case for unique master keys', () => {

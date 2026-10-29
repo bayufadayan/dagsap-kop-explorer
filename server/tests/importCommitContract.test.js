@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -7,9 +6,10 @@ import {
   masterApprovalKey,
   validateRowDecision,
 } from '../src/features/imports/imports.commitPolicy.js';
+import { readSource } from './helpers/readSource.js';
 
 const folder = new URL('../src/features/imports/', import.meta.url);
-const textOf = async (name) => readFile(new URL(name, folder), 'utf8');
+const textOf = async (name) => readSource(new URL(name, folder), 'utf8');
 
 test('default import decisions never silently overwrite or insert ambiguous matches', () => {
   assert.equal(defaultRowDecision('new'), 'insert');
