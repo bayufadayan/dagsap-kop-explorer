@@ -5,7 +5,7 @@ KOP Explorer is an internal data workspace for operational staff who inspect, co
 - Identity: precise, calm, practical, and recognizably tied to spreadsheet work.
 - Personality: confident without feeling corporate or ornamental.
 - Palette: warm paper, near-black ink, KOP green, and quiet sage surfaces.
-- Typography: a native humanist sans stack for dense tables, clear labels, and stable numeric reading.
+- Typography: Manrope for the interface, labels, and tables; Bricolage Grotesque only for large page titles, giving them a distinct typographic voice.
 - Mood: an editorial workspace with the restraint of a well-made ledger.
 - Dial: ENERGY 2 / RHYTHM 2 / MOTION 1.
 

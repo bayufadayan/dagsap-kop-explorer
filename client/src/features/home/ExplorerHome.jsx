@@ -42,7 +42,7 @@ import SavedViewsPanel from "../views/components/SavedViewsPanel";
 import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
 import ExplorerCommandBar from "./ExplorerCommandBar";
 
-export default function ExplorerHome() {
+export default function ExplorerHome({ onTemporary }) {
   const user = useAuthStore((state) => state.user);
   const clear = useAuthStore((state) => state.clear);
   const queryClient = useQueryClient();
@@ -319,7 +319,7 @@ export default function ExplorerHome() {
       <ExplorerCommandBar
         user={user}
         onImport={() => setShowImport(true)}
-        onSandbox={() => setShowSandbox(true)}
+        onSandbox={onTemporary || (() => setShowSandbox(true))}
         onExport={() => setShowExport(true)}
         onTrash={() => setShowTrash(true)}
         onRollback={() => setShowRollback(true)}

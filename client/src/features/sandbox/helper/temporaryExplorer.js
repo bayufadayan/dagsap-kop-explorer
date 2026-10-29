@@ -25,7 +25,7 @@ export function formatTemporaryMoney(amount) {
   return `${amount?.startsWith("-") ? "-" : ""}Rp${whole},${(digits[1] || "00").padEnd(2, "0")}`;
 }
 
-function moneyToCents(amount) {
+export function moneyToCents(amount) {
   if (typeof amount !== "string" || !/^-?\d+\.\d{2}$/.test(amount)) return 0n;
   const negative = amount.startsWith("-");
   const [whole, fraction] = (negative ? amount.slice(1) : amount).split(".");
@@ -33,7 +33,7 @@ function moneyToCents(amount) {
   return negative ? -cents : cents;
 }
 
-function centsToMoney(value) {
+export function centsToMoney(value) {
   const sign = value < 0n ? "-" : "";
   const abs = value < 0n ? -value : value;
   return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
@@ -44,6 +44,21 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
     .trim()
     .toLocaleLowerCase("id-ID");
   const visible = rows.filter((row) => {
+    const localDimensions = {
+      date: row.transaction_date,
+      month: String(row.transaction_date || "").slice(0, 7),
+      period: row.period,
+      department: row.department_name,
+      account: row.account_code,
+    };
+    if (
+      Object.entries(localDimensions).some(
+        ([dimension, value]) =>
+          Object.hasOwn(filters, `local_${dimension}`) &&
+          filters[`local_${dimension}`] !== (value || ""),
+      )
+    )
+      return false;
     if (filters.year && String(row.transaction_date || "").slice(0, 4) !== filters.year)
       return false;
     if (filters.month && String(row.transaction_date || "").slice(5, 7) !== filters.month)
@@ -97,6 +112,7 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
   const currentPage = Math.min(Math.max(Number(page) || 1, 1), totalPages);
 
   return {
+    filteredRows: visible,
     rows: visible.slice((currentPage - 1) * limit, currentPage * limit),
     page: currentPage,
     pages: totalPages,

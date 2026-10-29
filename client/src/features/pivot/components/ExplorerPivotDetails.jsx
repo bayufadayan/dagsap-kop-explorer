@@ -14,6 +14,7 @@ export default function ExplorerPivotDetails({
   title,
   drilldown,
   onDrilldown,
+  getLocalDetails,
 }) {
   const [page, setPage] = useState(1);
   const params = {
@@ -27,9 +28,13 @@ export default function ExplorerPivotDetails({
   const query = useQuery({
     queryKey: ["explorer-pivot-details", params],
     queryFn: () => getExplorerPivotDetails(params),
+    enabled: !getLocalDetails,
   });
-  const rows = query.data?.rows || [];
-  const pagination = query.data?.pagination;
+  const details = getLocalDetails ? getLocalDetails(params) : query.data;
+  const rows = details?.rows || [];
+  const pagination = details?.pagination;
+  const pending = !getLocalDetails && query.isPending;
+  const success = Boolean(getLocalDetails) || query.isSuccess;
 
   return (
     <div className="kop-pivot-details" aria-label={`Rincian transaksi ${title}`}>
@@ -54,10 +59,8 @@ export default function ExplorerPivotDetails({
           </button>
         )}
       </header>
-      {query.isPending && (
-        <div className="kop-pivot-details-message">Memuat rincian transaksi...</div>
-      )}
-      {query.isError && (
+      {pending && <div className="kop-pivot-details-message">Memuat rincian transaksi...</div>}
+      {!getLocalDetails && query.isError && (
         <div className="alert alert-warning m-3 small" role="alert">
           Gagal memuat rincian: {getApiErrorMessage(query.error)}{" "}
           <button
@@ -69,10 +72,10 @@ export default function ExplorerPivotDetails({
           </button>
         </div>
       )}
-      {query.isSuccess && rows.length === 0 && (
+      {success && rows.length === 0 && (
         <div className="kop-pivot-details-message">Tidak ada transaksi untuk kelompok ini.</div>
       )}
-      {query.isSuccess && rows.length > 0 && (
+      {success && rows.length > 0 && (
         <>
           <div
             className="kop-pivot-details-scroll"
