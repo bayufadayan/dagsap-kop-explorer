@@ -1,6 +1,6 @@
 .explorer-summary {
   display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr);
   margin-bottom: 18px;
   overflow: hidden;
   border: 1px solid var(--kop-line);
@@ -13,21 +13,21 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 20px;
-  padding: 23px 25px;
-  background: var(--kop-ink);
-  color: #fff;
+  gap: 10px;
+  padding: 18px 20px;
+  background: var(--kop-green-soft);
+  color: var(--kop-green-dark);
 }
 
 .explorer-summary-primary > span {
-  color: #b9c5bd;
+  color: var(--kop-ink-soft);
   font-size: 12px;
   font-weight: 650;
 }
 
 .explorer-summary-primary strong {
   overflow-wrap: anywhere;
-  font-size: clamp(25px, 3vw, 39px);
+  font-size: clamp(22px, 2vw, 30px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.055em;
@@ -45,8 +45,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 17px;
-  padding: 23px 21px;
+  gap: 10px;
+  padding: 18px 20px;
   border-right: 1px solid var(--kop-line);
 }
 
@@ -55,7 +55,7 @@
 }
 
 .explorer-summary-list dt {
-  color: var(--kop-muted);
+  color: var(--kop-ink-soft);
   font-size: 12px;
   font-weight: 650;
 }
@@ -64,7 +64,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--kop-ink);
-  font-size: clamp(17px, 1.65vw, 25px);
+  font-size: clamp(17px, 1.5vw, 23px);
   font-weight: 690;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
@@ -78,26 +78,35 @@
   letter-spacing: 0 !important;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .explorer-summary {
     grid-template-columns: 1fr;
   }
 
   .explorer-summary-primary {
-    min-height: 126px;
+    min-height: 96px;
   }
 }
 
 @media (max-width: 620px) {
+  .explorer-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .explorer-summary-primary {
+    min-height: 0;
+    padding: 16px;
+    gap: 12px;
+    border-bottom: 1px solid var(--kop-line);
+  }
   .explorer-summary-list {
-    grid-template-columns: 1fr;
+    display: contents;
   }
 
   .explorer-summary-list > div {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 16px;
-    padding: 16px 18px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
     border-right: 0;
     border-bottom: 1px solid var(--kop-line);
   }
@@ -107,6 +116,10 @@
   }
 
   .explorer-summary-list dd {
-    text-align: right;
+    text-align: left;
+  }
+  .explorer-summary-primary strong,
+  .explorer-summary-list dd {
+    font-size: clamp(16px, 4.5vw, 22px);
   }
 }

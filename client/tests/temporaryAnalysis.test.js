@@ -89,6 +89,21 @@ test("local pivot limits ask for narrower grouping instead of silently truncatin
   assert.equal(buildTemporaryPivot(rows, "date", "none").grand_total.count, 41);
 });
 
+test("temporary date range is inclusive and excludes unparseable dates", () => {
+  const rows = [
+    row(1, { transaction_date: "2026-10-27" }),
+    row(2),
+    row(3, { transaction_date: "invalid", issues: ["Tanggal tidak valid"] }),
+  ];
+  const filtered = exploreTemporaryRows(rows, { date_from: "2026-10-28", date_to: "2026-10-28" });
+  assert.deepEqual(
+    filtered.rows.map((item) => item.row_number),
+    [2],
+  );
+  assert.equal(filtered.summary.credit, "100.25");
+  assert.equal(exploreTemporaryRows(rows, { date_to: "2026-10-27" }).total, 1);
+});
+
 test("Excel export keeps all filtered rows, selected columns, literal text and exact large amounts", async () => {
   const imported = await import("exceljs");
   const ExcelJS = imported.default || imported;

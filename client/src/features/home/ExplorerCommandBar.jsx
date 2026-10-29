@@ -21,6 +21,7 @@ export default function ExplorerCommandBar({
   onShares,
   onViews,
   onSettings,
+  showExport = true,
 }) {
   const permissions = user?.permissions || [];
 
@@ -48,7 +49,7 @@ export default function ExplorerCommandBar({
             <span>Data sementara</span>
           </button>
         )}
-        {permissions.includes("explorer.export") && (
+        {showExport && permissions.includes("explorer.export") && (
           <button type="button" onClick={onExport}>
             <Download size={18} />
             <span>Export</span>

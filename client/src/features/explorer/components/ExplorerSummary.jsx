@@ -5,16 +5,16 @@ import { formatMoney } from "../helper/explorerFormat";
 export default function ExplorerSummary({ summary, loading }) {
   const supportingItems = [
     {
-      label: "Transaksi",
-      value: (summary?.transaction_count ?? 0).toLocaleString("id-ID"),
-    },
-    {
       label: "Total Debet",
       value: formatMoney(summary?.total_debit ?? "0.00"),
     },
     {
       label: "Total Kredit",
       value: formatMoney(summary?.total_credit ?? "0.00"),
+    },
+    {
+      label: "Transaksi",
+      value: (summary?.transaction_count ?? 0).toLocaleString("id-ID"),
     },
   ];
 

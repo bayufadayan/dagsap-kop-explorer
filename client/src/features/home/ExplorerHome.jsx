@@ -4,10 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Bookmark,
+  CalendarDays,
+  Columns3,
+  Download,
   LayoutGrid,
   LockKeyhole,
   LogOut,
+  Plus,
   ShieldCheck,
+  SlidersHorizontal,
   Table2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +45,11 @@ import { getShareContext } from "../shares/api/sharesApi";
 import ShareLinksPanel from "../shares/components/ShareLinksPanel";
 import SavedViewsPanel from "../views/components/SavedViewsPanel";
 import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
+import ExplorerColumnPicker from "./ExplorerColumnPicker";
 import ExplorerCommandBar from "./ExplorerCommandBar";
+import ExplorerEmptyState from "./ExplorerEmptyState";
+import FloatingToolbar from "./FloatingToolbar";
+import FloatingToolPanel from "./FloatingToolPanel";
 
 export default function ExplorerHome({ onTemporary }) {
   const user = useAuthStore((state) => state.user);
@@ -288,219 +297,278 @@ export default function ExplorerHome({ onTemporary }) {
       />
     );
 
+  const empty = canView && reportsQuery.isSuccess && !reportsQuery.data?.length;
+  const filterControls = {
+    filters,
+    draftSearch,
+    onDraftSearch: setDraftSearch,
+    onSearch: handleSearch,
+    onChange: changeFilter,
+    onReset: resetFilters,
+    reports: reportsQuery.data || [],
+    options: optionsQuery.data || { periods: [], departments: [], accounts: [] },
+    showAdvanced,
+    onToggleAdvanced: () => {
+      setShowAdvanced(!showAdvanced);
+      setActiveViewName("");
+    },
+    loading: transactionsQuery.isFetching,
+  };
+  const tools = [
+    { key: "data", label: "Data dan ruang kerja", icon: Plus, target: "workspace-data-tools" },
+    {
+      key: "period",
+      label: "Periode data",
+      icon: CalendarDays,
+      wide: true,
+      disabled: !canView || empty,
+      panel: <ExplorerFilters {...filterControls} section="period" />,
+    },
+    {
+      key: "filters",
+      label: "Filter data",
+      icon: SlidersHorizontal,
+      wide: true,
+      disabled: !canView || empty,
+      active: Object.values(filters).some((value) => value !== ""),
+      count: Object.values(filters).filter((value) => value !== "").length,
+      panel: <ExplorerFilters {...filterControls} section="filters" />,
+    },
+    {
+      key: "columns",
+      label: "Kolom",
+      icon: Columns3,
+      disabled: !canView || empty,
+      panel: (
+        <ExplorerColumnPicker
+          columns={EXPLORER_COLUMNS}
+          selected={visibleColumns}
+          onChange={changeVisibleColumns}
+        />
+      ),
+    },
+    {
+      key: "view",
+      label: "Tampilan data",
+      icon: LayoutGrid,
+      disabled: !canView || empty,
+      target: "workspace-view-tools",
+    },
+    {
+      key: "export",
+      label: "Export Excel",
+      icon: Download,
+      disabled: !user?.permissions?.includes("explorer.export") || empty || !canView,
+      onClick: () => setShowExport(true),
+    },
+  ];
+
   return (
-    <main className="explorer-page">
-      <header className="kop-topbar">
-        <div className="kop-brand-lockup">
-          <div className="kop-logo" aria-hidden="true">
-            K
+    <main className="workspace-canvas">
+      <FloatingToolbar
+        tools={tools}
+        accountLabel="Akun"
+        accountPanel={
+          <div className="floating-menu">
+            <strong>{user?.actorLabel || "Pengelola"}</strong>
+            <p>{user?.accessType === "share" ? "Akses tautan" : "Ruang kerja"}</p>
+            <button type="button" onClick={handleLogout} disabled={loggingOut} aria-label="Logout">
+              <LogOut size={18} />
+              {loggingOut ? "Keluar..." : "Keluar"}
+            </button>
           </div>
-          <div className="kop-name">
-            KOP <span>Explorer</span>
-          </div>
-        </div>
-        <div className="kop-user-control">
-          <span className="kop-user-avatar" aria-hidden="true">
-            {(user?.actorLabel || "P").trim().charAt(0).toUpperCase()}
-          </span>
-          <span className="kop-username">{user?.actorLabel || "Pengelola"}</span>
-          <button
-            type="button"
-            className="kop-logout-button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            aria-label="Logout"
-          >
-            <LogOut size={18} />
-            <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
-          </button>
-        </div>
-      </header>
-      <ExplorerCommandBar
-        user={user}
-        onImport={() => setShowImport(true)}
-        onSandbox={onTemporary || (() => setShowSandbox(true))}
-        onExport={() => setShowExport(true)}
-        onTrash={() => setShowTrash(true)}
-        onRollback={() => setShowRollback(true)}
-        onShares={() => {
-          setShareViewId("");
-          setShowShares(true);
-        }}
-        onViews={() => setShowViews(true)}
-        onSettings={() => setShowSettings(true)}
+        }
       />
-      <div className="explorer-content">
-        <div className="explorer-heading">
-          <div>
-            <div className="explorer-kicker">Kas Operasional Pusat</div>
-            <h1>
-              Data <span>Explorer</span>
-            </h1>
-            <p>
-              Cari transaksi, baca pergerakan kas, lalu tindak lanjuti data yang perlu diperiksa.
-            </p>
-            {activeViewName && (
-              <div className="kop-active-view">
-                <Bookmark size={13} /> View aktif: {activeViewName}{" "}
-                <button
-                  type="button"
-                  onClick={resetAppliedView}
-                  aria-label="Reset ke tampilan default"
-                  title="Reset ke tampilan default"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-          </div>
-          <div className="foundation-status">
-            <ShieldCheck size={15} />{" "}
-            {user?.accessType === "share" ? "Akses Tautan" : "Session aktif"}
-          </div>
-        </div>
-        {user?.accessType === "share" && (
-          <div className="alert alert-info small">
-            Akses penerima: {user.actorLabel}.{" "}
-            {shareContextQuery.data?.saved_view
-              ? `Live View: ${shareContextQuery.data.saved_view.name}. Filter tidak dapat memperluas cakupan view.`
-              : "Data dibatasi sesuai izin dan cakupan tautan."}
-          </div>
-        )}
-        {!canView ? (
-          <div className="explorer-access-denied">
-            Akun atau tautan ini tidak memiliki permission untuk melihat Data Explorer.
-          </div>
+      <FloatingToolPanel id="workspace-data-tools" label="Data dan ruang kerja" closeOnAction>
+        <ExplorerCommandBar
+          user={user}
+          onImport={() => setShowImport(true)}
+          onSandbox={onTemporary || (() => setShowSandbox(true))}
+          onExport={() => setShowExport(true)}
+          onTrash={() => setShowTrash(true)}
+          onRollback={() => setShowRollback(true)}
+          onShares={() => {
+            setShareViewId("");
+            setShowShares(true);
+          }}
+          onViews={() => setShowViews(true)}
+          onSettings={() => setShowSettings(true)}
+          showExport={false}
+        />
+      </FloatingToolPanel>
+      <div className="workspace-content">
+        {empty ? (
+          <ExplorerEmptyState
+            onImport={() => setShowImport(true)}
+            disabled={!user?.permissions?.includes("imports.create")}
+            source={
+              user?.permissions?.includes("imports.create")
+                ? "Ruang kerja · Penyimpanan melalui import dan konfirmasi"
+                : "Akun ini tidak memiliki izin import ke database"
+            }
+          />
         ) : (
           <>
-            {reportsQuery.isError && (
-              <div className="alert alert-danger small">
-                Gagal memuat daftar laporan: {getApiErrorMessage(reportsQuery.error)}
+            <div className="workspace-context">
+              <div>
+                <h1 className="workspace-title">Data Explorer</h1>
+                <p>{reportsQuery.data?.length || 0} laporan · Kas Operasional Pusat</p>
+                {activeViewName && (
+                  <div className="kop-active-view">
+                    <Bookmark size={13} /> View aktif: {activeViewName}{" "}
+                    <button
+                      type="button"
+                      onClick={resetAppliedView}
+                      aria-label="Reset ke tampilan default"
+                      title="Reset ke tampilan default"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="workspace-source">
+                <ShieldCheck size={15} />{" "}
+                {user?.accessType === "share" ? "Akses Tautan" : "Data tersimpan"}
+              </div>
+            </div>
+            {user?.accessType === "share" && (
+              <div className="alert alert-info small">
+                Akses penerima: {user.actorLabel}.{" "}
+                {shareContextQuery.data?.saved_view
+                  ? `Live View: ${shareContextQuery.data.saved_view.name}. Filter tidak dapat memperluas cakupan view.`
+                  : "Data dibatasi sesuai izin dan cakupan tautan."}
               </div>
             )}
-            <nav className="kop-workspace-nav" aria-label="Pilihan tampilan Data Explorer">
-              <div className="kop-workspace-tabs" role="group" aria-label="Mode tampilan">
-                <button
-                  type="button"
-                  className={
-                    viewMode === "table" ? "kop-workspace-tab active" : "kop-workspace-tab"
-                  }
-                  aria-pressed={viewMode === "table"}
-                  onClick={() => setViewMode("table")}
-                >
-                  <Table2 size={17} /> Tabel
-                </button>
-                <button
-                  type="button"
-                  className={
-                    viewMode === "chart" ? "kop-workspace-tab active" : "kop-workspace-tab"
-                  }
-                  aria-pressed={viewMode === "chart"}
-                  onClick={() => setViewMode("chart")}
-                >
-                  <BarChart3 size={17} /> Grafik
-                </button>
-                <button
-                  type="button"
-                  className={
-                    viewMode === "pivot" ? "kop-workspace-tab active" : "kop-workspace-tab"
-                  }
-                  aria-pressed={viewMode === "pivot"}
-                  onClick={() => setViewMode("pivot")}
-                >
-                  <LayoutGrid size={17} /> Pivot
-                </button>
+            {!canView ? (
+              <div className="explorer-access-denied">
+                Akun atau tautan ini tidak memiliki permission untuk melihat Data Explorer.
               </div>
-              <span className="kop-workspace-hint">
-                {viewMode === "table"
-                  ? "Telusuri transaksi dan buka rinciannya"
-                  : viewMode === "chart"
-                    ? "Bandingkan nominal dan tren"
-                    : "Kelompokkan dan periksa penggunaan kas"}
-              </span>
-            </nav>
-            <ExplorerFilters
-              filters={filters}
-              draftSearch={draftSearch}
-              onDraftSearch={setDraftSearch}
-              onSearch={handleSearch}
-              onChange={changeFilter}
-              onReset={resetFilters}
-              reports={reportsQuery.data || []}
-              options={optionsQuery.data || { periods: [], departments: [], accounts: [] }}
-              showAdvanced={showAdvanced}
-              onToggleAdvanced={() => {
-                setShowAdvanced(!showAdvanced);
-                setActiveViewName("");
-              }}
-              loading={transactionsQuery.isFetching}
-            />
-            <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending} />
-            {summaryQuery.isError && (
-              <div className="alert alert-warning small">
-                Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}
-              </div>
-            )}
-            {viewMode === "table" ? (
-              <ExplorerTable
-                rows={transactionsQuery.data?.rows || []}
-                pagination={transactionsQuery.data?.pagination}
-                loading={transactionsQuery.isPending}
-                error={transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""}
-                onRetry={() => transactionsQuery.refetch()}
-                sortBy={sortBy}
-                sortOrder={sortOrder}
-                onSort={handleSort}
-                onPage={setPage}
-                onDetail={setDetailId}
-                hasReports={Boolean(reportsQuery.data?.length)}
-                visibleColumns={visibleColumns}
-              />
-            ) : viewMode === "chart" ? (
-              <ExplorerChart
-                data={chartQuery.data}
-                loading={chartQuery.isPending}
-                fetching={chartQuery.isFetching}
-                error={chartQuery.isError ? getApiErrorMessage(chartQuery.error) : ""}
-                onRetry={() => chartQuery.refetch()}
-                dimension={chartDimension}
-                metric={chartMetric}
-                onDimensionChange={(value) => {
-                  setChartDimension(value);
-                  setActiveViewName("");
-                }}
-                onMetricChange={(value) => {
-                  setChartMetric(value);
-                  setActiveViewName("");
-                }}
-                onDrilldown={drillIntoChart}
-              />
             ) : (
-              <ExplorerPivot
-                filters={filterParams}
-                data={pivotQuery.data}
-                loading={pivotQuery.isPending}
-                fetching={pivotQuery.isFetching}
-                error={pivotQuery.isError ? getApiErrorMessage(pivotQuery.error) : ""}
-                onRetry={() => pivotQuery.refetch()}
-                rowDimension={pivotRowDimension}
-                columnDimension={pivotColumnDimension}
-                metric={pivotMetric}
-                onRowChange={changePivotRow}
-                onColumnChange={changePivotColumn}
-                onMetricChange={(value) => {
-                  setPivotMetric(value);
-                  setActiveViewName("");
-                }}
-                onDrilldown={drillIntoChart}
-              />
+              <>
+                {reportsQuery.isError && (
+                  <div className="alert alert-danger small">
+                    Gagal memuat daftar laporan: {getApiErrorMessage(reportsQuery.error)}
+                  </div>
+                )}
+                <FloatingToolPanel id="workspace-view-tools" label="Tampilan data" closeOnAction>
+                  <div className="workspace-view-panel">
+                    <nav className="kop-workspace-nav" aria-label="Pilihan tampilan Data Explorer">
+                      <div className="kop-workspace-tabs" role="group" aria-label="Mode tampilan">
+                        <button
+                          type="button"
+                          className={
+                            viewMode === "table" ? "kop-workspace-tab active" : "kop-workspace-tab"
+                          }
+                          aria-pressed={viewMode === "table"}
+                          onClick={() => setViewMode("table")}
+                        >
+                          <Table2 size={17} /> Tabel
+                        </button>
+                        <button
+                          type="button"
+                          className={
+                            viewMode === "chart" ? "kop-workspace-tab active" : "kop-workspace-tab"
+                          }
+                          aria-pressed={viewMode === "chart"}
+                          onClick={() => setViewMode("chart")}
+                        >
+                          <BarChart3 size={17} /> Grafik
+                        </button>
+                        <button
+                          type="button"
+                          className={
+                            viewMode === "pivot" ? "kop-workspace-tab active" : "kop-workspace-tab"
+                          }
+                          aria-pressed={viewMode === "pivot"}
+                          onClick={() => setViewMode("pivot")}
+                        >
+                          <LayoutGrid size={17} /> Pivot
+                        </button>
+                      </div>
+                      <span className="kop-workspace-hint">
+                        {viewMode === "table"
+                          ? "Telusuri transaksi dan buka rinciannya"
+                          : viewMode === "chart"
+                            ? "Bandingkan nominal dan tren"
+                            : "Kelompokkan dan periksa penggunaan kas"}
+                      </span>
+                    </nav>
+                  </div>
+                </FloatingToolPanel>
+                <ExplorerFilters {...filterControls} section="search" />
+                <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending} />
+                {summaryQuery.isError && (
+                  <div className="alert alert-warning small">
+                    Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}
+                  </div>
+                )}
+                {viewMode === "table" ? (
+                  <ExplorerTable
+                    rows={transactionsQuery.data?.rows || []}
+                    pagination={transactionsQuery.data?.pagination}
+                    loading={transactionsQuery.isPending}
+                    error={
+                      transactionsQuery.isError ? getApiErrorMessage(transactionsQuery.error) : ""
+                    }
+                    onRetry={() => transactionsQuery.refetch()}
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={handleSort}
+                    onPage={setPage}
+                    onDetail={setDetailId}
+                    hasReports={Boolean(reportsQuery.data?.length)}
+                    visibleColumns={visibleColumns}
+                  />
+                ) : viewMode === "chart" ? (
+                  <ExplorerChart
+                    data={chartQuery.data}
+                    loading={chartQuery.isPending}
+                    fetching={chartQuery.isFetching}
+                    error={chartQuery.isError ? getApiErrorMessage(chartQuery.error) : ""}
+                    onRetry={() => chartQuery.refetch()}
+                    dimension={chartDimension}
+                    metric={chartMetric}
+                    onDimensionChange={(value) => {
+                      setChartDimension(value);
+                      setActiveViewName("");
+                    }}
+                    onMetricChange={(value) => {
+                      setChartMetric(value);
+                      setActiveViewName("");
+                    }}
+                    onDrilldown={drillIntoChart}
+                  />
+                ) : (
+                  <ExplorerPivot
+                    filters={filterParams}
+                    data={pivotQuery.data}
+                    loading={pivotQuery.isPending}
+                    fetching={pivotQuery.isFetching}
+                    error={pivotQuery.isError ? getApiErrorMessage(pivotQuery.error) : ""}
+                    onRetry={() => pivotQuery.refetch()}
+                    rowDimension={pivotRowDimension}
+                    columnDimension={pivotColumnDimension}
+                    metric={pivotMetric}
+                    onRowChange={changePivotRow}
+                    onColumnChange={changePivotColumn}
+                    onMetricChange={(value) => {
+                      setPivotMetric(value);
+                      setActiveViewName("");
+                    }}
+                    onDrilldown={drillIntoChart}
+                  />
+                )}
+              </>
             )}
           </>
         )}
       </div>
-      <footer className="kop-footnote">
-        <LockKeyhole size={13} /> Data langsung dari MySQL. KOP Explorer
-      </footer>
+      {!empty && (
+        <footer className="kop-footnote">
+          <LockKeyhole size={13} /> Data tersimpan · KOP Explorer
+        </footer>
+      )}
       {detailId && (
         <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)} />
       )}

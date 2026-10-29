@@ -44,6 +44,11 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
     .trim()
     .toLocaleLowerCase("id-ID");
   const visible = rows.filter((row) => {
+    if (filters.date_from || filters.date_to) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.transaction_date || "")) return false;
+      if (filters.date_from && row.transaction_date < filters.date_from) return false;
+      if (filters.date_to && row.transaction_date > filters.date_to) return false;
+    }
     const localDimensions = {
       date: row.transaction_date,
       month: String(row.transaction_date || "").slice(0, 7),

@@ -1,0 +1,52 @@
+.explorer-empty-state {
+  position: relative;
+  min-height: calc(100dvh - 156px);
+  display: grid;
+  place-items: center;
+  padding: 48px 0 80px;
+  text-align: center;
+}
+.explorer-empty-state h1 {
+  font-family: var(--kop-font-heading);
+  font-size: clamp(48px, 9vw, 132px);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin: 0 0 26px;
+}
+.explorer-empty-state h1 span {
+  color: var(--kop-green);
+}
+.explorer-empty-state p {
+  max-width: 760px;
+  margin: 0 auto 38px;
+  color: var(--kop-ink-soft);
+  font-size: clamp(15px, 1.5vw, 18px);
+  line-height: 1.6;
+}
+.explorer-empty-state button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+}
+.explorer-empty-state .btn-kop:focus-visible {
+  background: var(--kop-green);
+  color: white;
+}
+.explorer-empty-state small {
+  position: absolute;
+  bottom: 8px;
+  max-width: 100%;
+  padding: 0 10px;
+  color: var(--kop-ink-soft);
+  font-size: 12px;
+}
+@media (max-width: 680px) {
+  .explorer-empty-state {
+    min-height: calc(100dvh - 128px);
+  }
+  .explorer-empty-state h1 {
+    font-size: clamp(46px, 10vw, 72px);
+  }
+}

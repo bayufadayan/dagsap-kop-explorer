@@ -18,3 +18,5 @@ Major decisions:
 - Tables stay visually flat because repeated rows are the working surface, not individual cards.
 - Shadows are reserved for dialogs and floating command surfaces to communicate elevation.
 - Light mode supports long-form reading and spreadsheet review in office environments.
+- Exploration uses a shared floating toolbar and account control; tools open one popover over the canvas without shifting the table.
+- An empty workspace centers the product name and Excel entry point; loaded data fills the width below the floating controls in both access modes.
