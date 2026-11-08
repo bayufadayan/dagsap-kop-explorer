@@ -137,6 +137,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     // are released when it unmounts. No backend, storage, or import request.
     onView({
       rows: preview.rows,
+      footerSummary: preview.footerSummary,
       warnings: preview.warnings,
       counts: preview.counts,
       partial: sheet.rowCount > 20000,

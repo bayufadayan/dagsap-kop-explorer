@@ -6,8 +6,6 @@ import {
   BarChart3,
   CalendarDays,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Columns3,
   Download,
   FileSpreadsheet,
@@ -21,7 +19,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import ExplorerChart from "../../charts/components/ExplorerChart";
 import ExplorerSummary from "../../explorer/components/ExplorerSummary";
@@ -97,16 +95,17 @@ export default function TemporaryExplorerPage({
   const [pivotRowDimension, setPivotRowDimension] = useState("date");
   const [pivotColumnDimension, setPivotColumnDimension] = useState("none");
   const [pivotMetric, setPivotMetric] = useState("total_credit");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
   const [selectedRow, setSelectedRow] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [visibleColumns, setVisibleColumns] = useState(columnOptions.map((column) => column.key));
+  const tableScrollRef = useRef(null);
+  const stickyHeaderTableRef = useRef(null);
+  const [tableColumnWidths, setTableColumnWidths] = useState([]);
   const hasFile = Boolean(data.fileName);
   const results = useMemo(
-    () => exploreTemporaryRows(data.rows, filters, page, pageSize),
-    [data.rows, filters, page, pageSize],
+    () => exploreTemporaryRows(data.rows, filters, 1, Math.max(data.rows.length, 1)),
+    [data.rows, filters],
   );
   const chart = useMemo(
     () => (viewMode === "chart" ? buildTemporaryChart(results.filteredRows, chartDimension) : null),
@@ -122,7 +121,49 @@ export default function TemporaryExplorerPage({
   const activeFilterCount = Object.entries(filters).filter(
     ([key, value]) => key !== "sort" && value !== "",
   ).length;
-  const columns = columnOptions.filter((column) => visibleColumns.includes(column.key));
+  const columns = useMemo(
+    () => columnOptions.filter((column) => visibleColumns.includes(column.key)),
+    [visibleColumns],
+  );
+  const measuredTableWidth = tableColumnWidths.reduce(
+    (width, columnWidth) => width + columnWidth,
+    0,
+  );
+  const tableWidth = Math.max(1250, measuredTableWidth);
+  const tableWidths = tableColumnWidths.map((width, index) =>
+    index === tableColumnWidths.length - 1 ? width + tableWidth - measuredTableWidth : width,
+  );
+  const hasStickyHeader = columns.length > 0 && tableColumnWidths.length === columns.length;
+
+  useEffect(() => {
+    function measureColumns() {
+      const headers = tableScrollRef.current?.querySelectorAll("thead th");
+      if (!headers?.length) {
+        setTableColumnWidths([]);
+        return;
+      }
+      setTableColumnWidths(
+        Array.from(headers, (header) => Math.ceil(header.getBoundingClientRect().width)),
+      );
+    }
+
+    measureColumns();
+    window.addEventListener("resize", measureColumns);
+    return () => window.removeEventListener("resize", measureColumns);
+  }, [columns, data.rows]);
+
+  useEffect(() => {
+    if (stickyHeaderTableRef.current) {
+      const scrollLeft = tableScrollRef.current?.scrollLeft || 0;
+      stickyHeaderTableRef.current.style.transform = `translateX(-${scrollLeft}px)`;
+    }
+  }, [tableColumnWidths]);
+
+  function syncStickyHeader(event) {
+    if (stickyHeaderTableRef.current) {
+      stickyHeaderTableRef.current.style.transform = `translateX(-${event.currentTarget.scrollLeft}px)`;
+    }
+  }
 
   function changeFilter(key, value) {
     setFilters((previous) => ({
@@ -132,7 +173,6 @@ export default function TemporaryExplorerPage({
         ? { date_to: "" }
         : {}),
     }));
-    setPage(1);
   }
 
   function resetFilters() {
@@ -151,12 +191,10 @@ export default function TemporaryExplorerPage({
       sort: "row",
     });
     setDraftSearch("");
-    setPage(1);
   }
 
   function drillInto(selection) {
     setFilters((previous) => ({ ...previous, ...selection }));
-    setPage(1);
     setViewMode("table");
   }
 
@@ -353,6 +391,17 @@ export default function TemporaryExplorerPage({
               </div>
             )}
             <ExplorerSummary
+              primaryLabel="Saldo akhir"
+              primaryValue={
+                results.balanceSummary.calculated_ending_balance ??
+                data.footerSummary?.reported_balance ??
+                results.balanceSummary.ending_balance
+              }
+              balanceSummary={{
+                ...results.balanceSummary,
+                ending_balance:
+                  data.footerSummary?.reported_balance ?? results.balanceSummary.ending_balance,
+              }}
               summary={{
                 transaction_count: results.summary.transactions,
                 total_debit: results.summary.debit,
@@ -360,6 +409,18 @@ export default function TemporaryExplorerPage({
                 net_movement: results.summary.net,
               }}
             />
+            {data.footerSummary && (
+              <p className="kop-temporary-selection">
+                Rekap Excel: debet{" "}
+                {data.footerSummary.debit === null
+                  ? "tidak tersedia"
+                  : formatTemporaryMoney(data.footerSummary.debit)}
+                {" · "}kredit{" "}
+                {data.footerSummary.credit === null
+                  ? "tidak tersedia"
+                  : formatTemporaryMoney(data.footerSummary.credit)}
+              </p>
+            )}
             <p className="kop-temporary-selection">
               {results.total} baris terfilter · {results.summary.opening} saldo awal ·{" "}
               {results.summary.invalid} baris bermasalah
@@ -371,9 +432,8 @@ export default function TemporaryExplorerPage({
               </p>
             )}
             <div className="kop-temporary-explainer">
-              <AlertTriangle size={15} /> Ringkasan hanya menjumlahkan{" "}
-              <strong>transaksi dengan format valid</strong>, tanpa saldo awal. Ini bukan
-              rekonsiliasi resmi atau saldo akhir.
+              <AlertTriangle size={15} /> Mutasi hanya menjumlahkan transaksi valid. Saldo awal dan
+              saldo akhir Excel ditampilkan terpisah, tidak ditambahkan ke mutasi.
             </div>
             {viewMode === "chart" && (
               <ExplorerChart
@@ -418,29 +478,56 @@ export default function TemporaryExplorerPage({
                       detail
                     </p>
                   </div>
-                  <label>
-                    Baris per halaman
-                    <select
-                      value={pageSize}
-                      onChange={(event) => {
-                        setPageSize(Number(event.target.value));
-                        setPage(1);
-                      }}
-                    >
-                      {[25, 50, 100].map((number) => (
-                        <option key={number} value={number}>
-                          {number}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                 </div>
+                {hasStickyHeader && (
+                  <div className="kop-temporary-table-sticky-head" aria-hidden="true">
+                    <table
+                      ref={stickyHeaderTableRef}
+                      className="table table-hover align-middle mb-0"
+                      style={{ width: tableWidth, minWidth: tableWidth }}
+                    >
+                      <colgroup>
+                        {tableWidths.map((width, index) => (
+                          <col key={columns[index].key} style={{ width }} />
+                        ))}
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          {columns.map((column) => (
+                            <th
+                              key={column.key}
+                              scope="col"
+                              className={
+                                moneyColumns.includes(column.key) ? "kop-temporary-money" : ""
+                              }
+                            >
+                              {column.label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                    </table>
+                  </div>
+                )}
                 <div
+                  ref={tableScrollRef}
                   className="kop-temporary-table-scroll"
                   tabIndex={0}
                   aria-label="Tabel Excel dapat digulir horizontal"
+                  onScroll={syncStickyHeader}
+                  data-sticky-head={hasStickyHeader}
                 >
-                  <table className="table table-hover align-middle mb-0">
+                  <table
+                    className="table table-hover align-middle mb-0"
+                    style={tableWidth ? { width: tableWidth, minWidth: tableWidth } : undefined}
+                  >
+                    {tableWidths.length > 0 && (
+                      <colgroup>
+                        {tableWidths.map((width, index) => (
+                          <col key={columns[index].key} style={{ width }} />
+                        ))}
+                      </colgroup>
+                    )}
                     <thead>
                       <tr>
                         {columns.map((column) => (
@@ -515,29 +602,6 @@ export default function TemporaryExplorerPage({
                       )}
                     </tbody>
                   </table>
-                </div>
-                <div className="kop-temporary-pagination">
-                  <span>
-                    Halaman {results.page} dari {results.pages}
-                  </span>
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary btn-sm"
-                      disabled={results.page <= 1}
-                      onClick={() => setPage((value) => Math.max(1, value - 1))}
-                    >
-                      <ChevronLeft size={16} /> Sebelumnya
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary btn-sm"
-                      disabled={results.page >= results.pages}
-                      onClick={() => setPage((value) => Math.min(results.pages, value + 1))}
-                    >
-                      Berikutnya <ChevronRight size={16} />
-                    </button>
-                  </div>
                 </div>
               </section>
             )}

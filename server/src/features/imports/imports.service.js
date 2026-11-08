@@ -11,7 +11,11 @@ import {
   normalizeText,
   transactionFingerprint,
 } from './imports.fingerprint.js';
-import { inspectReconciliation, parseOfficialWorkbook } from './imports.parser.js';
+import {
+  inspectPreviousPeriodBalance,
+  inspectReconciliation,
+  parseOfficialWorkbook,
+} from './imports.parser.js';
 
 export function canMutateBatch(actor, batch) {
   if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
@@ -71,12 +75,24 @@ export async function prepareOfficialImport(actor, file, fields) {
     assertReportScope(actor, report.id);
   }
 
-  const [accounts, departments, picMappings] = await Promise.all([
+  const previousYear =
+    fields.report_month === 1 ? fields.report_year - 1 : fields.report_year;
+  const previousMonth = fields.report_month === 1 ? 12 : fields.report_month - 1;
+  const canReadPreviousReport =
+    actor.scopeType !== 'report' && !(actor.accessType === 'share' && actor.sharedView);
+
+  const [accounts, departments, picMappings, previousReport] = await Promise.all([
     db.accounts.findAll({ attributes: ['id', 'code', 'name', 'is_active'] }),
     db.departments.findAll({ attributes: ['id', 'name', 'normalized_name', 'is_active'] }),
     db.pic_mappings.findAll({
       attributes: ['id', 'normalized_name', 'department_id', 'is_active'],
     }),
+    canReadPreviousReport
+      ? db.reports.findOne({
+          where: { year: previousYear, month: previousMonth },
+          attributes: ['year', 'month', 'id'],
+        })
+      : null,
   ]);
   const accountsByCode = new Map(accounts.map((item) => [normalizeText(item.code), item]));
   const departmentsByName = new Map(
@@ -210,7 +226,32 @@ export async function prepareOfficialImport(actor, file, fields) {
     summaries[match.match_status]++;
     return { ...row, ...match };
   });
+  const previousRows = previousReport
+    ? await db.transactions.findAll({
+        where: { report_id: previousReport.id, deleted_at: null },
+        attributes: ['record_type', 'debit', 'credit', 'reported_balance'],
+        raw: true,
+      })
+    : [];
+  const openingRows = parsed.rows.filter((row) => row.record_type === 'opening_balance');
+  const previousPeriodBalanceCheck = inspectPreviousPeriodBalance(
+    openingRows.length === 1 ? openingRows[0].reported_balance : null,
+    previousRows,
+    previousReport
+  );
+  if (!canReadPreviousReport && openingRows.length === 1) {
+    previousPeriodBalanceCheck.reason =
+      'Cakupan akses tidak mencakup laporan bulan sebelumnya';
+  }
+  if (openingRows.length > 1) {
+    previousPeriodBalanceCheck.reason = 'File memiliki lebih dari satu baris saldo awal';
+  }
   const reconciliation = inspectReconciliation(parsed.rows, parsed.footer);
+  reconciliation.previous_period_balance_check = previousPeriodBalanceCheck;
+  if (previousPeriodBalanceCheck.status === 'mismatch') {
+    reconciliation.status = 'mismatch';
+    reconciliation.reason = `${reconciliation.reason}. ${previousPeriodBalanceCheck.reason}`;
+  }
   const id = randomUUID();
   const now = new Date();
   await sequelize.transaction(async (transaction) => {

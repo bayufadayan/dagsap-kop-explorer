@@ -251,15 +251,30 @@ export async function parseOfficialWorkbook(buffer, opts) {
       // Jangan diam-diam membuang transaksi jika ada subtotal di tengah tabel.
       for (let after = line + 1; after <= sheet.rowCount; after++) {
         const next = sheet.getRow(after);
-        const date = opts.column_mapping.transaction_date
-          ? valueText(next.getCell(columnIndex(opts.column_mapping.transaction_date)).value)
-          : '';
+        const dateValue = opts.column_mapping.transaction_date
+          ? next.getCell(columnIndex(opts.column_mapping.transaction_date)).value
+          : null;
+        const date = valueText(dateValue);
         const content = ['pic_name', 'account_code', 'description', 'debit', 'credit'].some(
           (field) =>
             opts.column_mapping[field] &&
             valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
         );
-        if (date && content)
+        const transactionDetails = [
+          'pic_name',
+          'department_name',
+          'account_code',
+          'account_name',
+          'reference_no',
+          'debit',
+          'credit',
+          'period',
+        ].some(
+          (field) =>
+            opts.column_mapping[field] &&
+            valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
+        );
+        if (date && content && (parseDate(dateValue) || transactionDetails))
           throw new Error(
             `Baris transaksi ditemukan setelah rekap pada baris ${after}; pilih sheet/rentang yang tepat`
           );
@@ -464,4 +479,53 @@ export function inspectReconciliation(rows, footer) {
     totals,
     balance_checks: balanceChecks,
   };
+}
+
+export function inspectPreviousPeriodBalance(
+  currentOpeningBalance,
+  previousRows,
+  previousReport
+) {
+  const result = {
+    status: 'not_available',
+    reason: '',
+    current_opening_balance: currentOpeningBalance,
+    previous_ending_balance: null,
+    difference: null,
+    previous_report: previousReport
+      ? { year: previousReport.year, month: previousReport.month }
+      : null,
+  };
+
+  if (currentOpeningBalance === null || currentOpeningBalance === undefined) {
+    result.reason = 'File tidak mencantumkan saldo awal';
+    return result;
+  }
+  if (!previousReport) {
+    result.reason = 'Laporan bulan sebelumnya belum tersimpan';
+    return result;
+  }
+
+  const openings = previousRows.filter((row) => row.record_type === 'opening_balance');
+  if (openings.length !== 1 || openings[0].reported_balance === null) {
+    result.reason = 'Saldo awal laporan bulan sebelumnya belum tersedia';
+    return result;
+  }
+
+  const previousEnding = previousRows
+    .filter((row) => row.record_type === 'transaction')
+    .reduce(
+      (balance, row) => balance + decimalCents(row.debit) - decimalCents(row.credit),
+      decimalCents(openings[0].reported_balance)
+    );
+  const currentOpening = decimalCents(currentOpeningBalance);
+  const difference = currentOpening - previousEnding;
+  result.previous_ending_balance = formatCents(previousEnding);
+  result.difference = formatCents(difference);
+  result.status = difference === 0n ? 'matched' : 'mismatch';
+  result.reason =
+    difference === 0n
+      ? 'Saldo awal sama dengan saldo akhir bulan sebelumnya'
+      : 'Saldo awal berbeda dengan saldo akhir bulan sebelumnya';
+  return result;
 }

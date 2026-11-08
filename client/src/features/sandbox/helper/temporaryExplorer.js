@@ -40,6 +40,30 @@ export function centsToMoney(value) {
 }
 
 export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
+  const openingRows = rows.filter((row) => row.record_type === "opening_balance");
+  const sourceTransactions = rows.filter((row) => row.record_type === "transaction");
+  const openingBalance = openingRows.length === 1 ? openingRows[0].reported_balance || null : null;
+  const validSourceTransactions = sourceTransactions.filter((row) => !row.issues.length);
+  const calculatedEndingBalance =
+    openingBalance == null
+      ? null
+      : centsToMoney(
+          moneyToCents(openingBalance) +
+            validSourceTransactions.reduce(
+              (sum, row) => sum + moneyToCents(row.debit) - moneyToCents(row.credit),
+              0n,
+            ),
+        );
+  const lastTransaction = sourceTransactions.at(-1);
+  const balanceSummary = {
+    opening_balance: openingBalance,
+    calculated_ending_balance: calculatedEndingBalance,
+    ending_balance:
+      lastTransaction && !lastTransaction.issues.length
+        ? lastTransaction.reported_balance || null
+        : null,
+    ending_label: "Saldo akhir Excel",
+  };
   const query = String(filters.q || "")
     .trim()
     .toLocaleLowerCase("id-ID");
@@ -119,6 +143,7 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
   return {
     filteredRows: visible,
     rows: visible.slice((currentPage - 1) * limit, currentPage * limit),
+    balanceSummary,
     page: currentPage,
     pages: totalPages,
     total: visible.length,

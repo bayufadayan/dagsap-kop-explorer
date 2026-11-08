@@ -497,7 +497,11 @@ export default function ExplorerHome({ onTemporary }) {
                   </div>
                 </FloatingToolPanel>
                 <ExplorerFilters {...filterControls} section="search" />
-                <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending} />
+                <ExplorerSummary
+                  summary={summaryQuery.data}
+                  balanceSummary={summaryQuery.data?.balance_summary}
+                  loading={summaryQuery.isPending}
+                />
                 {summaryQuery.isError && (
                   <div className="alert alert-warning small">
                     Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}
