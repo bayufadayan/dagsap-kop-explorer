@@ -10,9 +10,9 @@ export default function ExplorerEmptyState({ onImport, disabled = false, source 
           KOP <span>Explorer</span>
         </h1>
         <p>
-          Buka Excel, telusuri transaksi, dan pahami pergerakan kas.
+          Kas Operasional Pusat (KOP)
           <br />
-          Eksplorasi langsung dari browser kamu.
+          {/* Eksplorasi langsung dari browser kamu. */}
         </p>
         <button type="button" className="btn btn-kop" onClick={onImport} disabled={disabled}>
           <FileSpreadsheet size={19} /> Import Excel

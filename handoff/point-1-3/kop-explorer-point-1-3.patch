@@ -1,0 +1,1200 @@
+diff --git a/client/src/features/explorer/components/ExplorerSummary.css b/client/src/features/explorer/components/ExplorerSummary.css
+index 8a6a3fa..589fa73 100644
+--- a/client/src/features/explorer/components/ExplorerSummary.css
++++ b/client/src/features/explorer/components/ExplorerSummary.css
+@@ -71,6 +71,45 @@
+   line-height: 1.12;
+ }
+ 
++.explorer-summary-balances {
++  grid-column: 1 / -1;
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  margin: 0;
++  border-top: 1px solid var(--kop-line);
++  background: var(--kop-paper);
++}
++
++.explorer-summary-balances > div {
++  min-width: 0;
++  display: flex;
++  align-items: baseline;
++  justify-content: space-between;
++  gap: 16px;
++  padding: 12px 20px;
++}
++
++.explorer-summary-balances > div + div {
++  border-left: 1px solid var(--kop-line);
++}
++
++.explorer-summary-balances dt {
++  color: var(--kop-ink-soft);
++  font-size: 12px;
++  font-weight: 650;
++}
++
++.explorer-summary-balances dd {
++  min-width: 0;
++  margin: 0;
++  overflow-wrap: anywhere;
++  color: var(--kop-ink);
++  font-size: 15px;
++  font-weight: 690;
++  font-variant-numeric: tabular-nums;
++  text-align: right;
++}
++
+ .explorer-summary-loading {
+   color: #87948c !important;
+   font-size: 13px !important;
+@@ -118,6 +157,24 @@
+   .explorer-summary-list dd {
+     text-align: left;
+   }
++
++  .explorer-summary-balances {
++    grid-template-columns: 1fr;
++  }
++
++  .explorer-summary-balances > div {
++    padding: 12px 16px;
++  }
++
++  .explorer-summary-balances > div + div {
++    border-top: 1px solid var(--kop-line);
++    border-left: 0;
++  }
++
++  .explorer-summary-balances dd {
++    text-align: right;
++  }
++
+   .explorer-summary-primary strong,
+   .explorer-summary-list dd {
+     font-size: clamp(16px, 4.5vw, 22px);
+diff --git a/client/src/features/explorer/components/ExplorerSummary.jsx b/client/src/features/explorer/components/ExplorerSummary.jsx
+index 04dea83..058ac54 100644
+--- a/client/src/features/explorer/components/ExplorerSummary.jsx
++++ b/client/src/features/explorer/components/ExplorerSummary.jsx
+@@ -2,28 +2,46 @@ import "./ExplorerSummary.css";
+ 
+ import { formatMoney } from "../helper/explorerFormat";
+ 
+-export default function ExplorerSummary({ summary, loading }) {
++export default function ExplorerSummary({
++  summary,
++  balanceSummary,
++  loading,
++  primaryLabel = "Mutasi bersih transaksi",
++  primaryValue,
++}) {
++  const displayedPrimaryValue =
++    primaryValue === undefined ? (summary?.net_movement ?? "0.00") : primaryValue;
+   const supportingItems = [
+     {
+-      label: "Total Debet",
++      label: "Debet transaksi",
+       value: formatMoney(summary?.total_debit ?? "0.00"),
+     },
+     {
+-      label: "Total Kredit",
++      label: "Kredit transaksi",
+       value: formatMoney(summary?.total_credit ?? "0.00"),
+     },
+     {
+-      label: "Transaksi",
++      label: "Jumlah transaksi",
+       value: (summary?.transaction_count ?? 0).toLocaleString("id-ID"),
+     },
+   ];
++  const hasBalances =
++    balanceSummary?.opening_balance != null || balanceSummary?.ending_balance != null;
+ 
+   return (
+-    <section className="explorer-summary" aria-label="Ringkasan transaksi" aria-busy={loading}>
++    <section
++      className="explorer-summary"
++      aria-label="Ringkasan transaksi dan saldo laporan"
++      aria-busy={loading}
++    >
+       <div className="explorer-summary-primary">
+-        <span>Mutasi bersih</span>
++        <span>{primaryLabel}</span>
+         <strong className={loading ? "explorer-summary-loading" : ""}>
+-          {loading ? "Menghitung..." : formatMoney(summary?.net_movement ?? "0.00")}
++          {loading
++            ? "Menghitung..."
++            : displayedPrimaryValue == null
++              ? "-"
++              : formatMoney(displayedPrimaryValue)}
+         </strong>
+       </div>
+       <dl className="explorer-summary-list">
+@@ -36,6 +54,30 @@ export default function ExplorerSummary({ summary, loading }) {
+           </div>
+         ))}
+       </dl>
++      {hasBalances && (
++        <dl className="explorer-summary-balances" aria-label="Saldo laporan">
++          <div>
++            <dt>Saldo awal</dt>
++            <dd className={loading ? "explorer-summary-loading" : ""}>
++              {loading
++                ? "Memuat..."
++                : balanceSummary.opening_balance == null
++                  ? "Tidak tersedia"
++                  : formatMoney(balanceSummary.opening_balance)}
++            </dd>
++          </div>
++          <div>
++            <dt>{balanceSummary.ending_label || "Saldo akhir"}</dt>
++            <dd className={loading ? "explorer-summary-loading" : ""}>
++              {loading
++                ? "Memuat..."
++                : balanceSummary.ending_balance == null
++                  ? "Tidak tersedia"
++                  : formatMoney(balanceSummary.ending_balance)}
++            </dd>
++          </div>
++        </dl>
++      )}
+     </section>
+   );
+ }
+diff --git a/client/src/features/home/ExplorerHome.jsx b/client/src/features/home/ExplorerHome.jsx
+index 9f98ee0..9b9a2a0 100644
+--- a/client/src/features/home/ExplorerHome.jsx
++++ b/client/src/features/home/ExplorerHome.jsx
+@@ -497,7 +497,11 @@ export default function ExplorerHome({ onTemporary }) {
+                   </div>
+                 </FloatingToolPanel>
+                 <ExplorerFilters {...filterControls} section="search" />
+-                <ExplorerSummary summary={summaryQuery.data} loading={summaryQuery.isPending} />
++                <ExplorerSummary
++                  summary={summaryQuery.data}
++                  balanceSummary={summaryQuery.data?.balance_summary}
++                  loading={summaryQuery.isPending}
++                />
+                 {summaryQuery.isError && (
+                   <div className="alert alert-warning small">
+                     Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}
+diff --git a/client/src/features/imports/components/OfficialImportDraftResults.jsx b/client/src/features/imports/components/OfficialImportDraftResults.jsx
+index c28783a..8b8d586 100644
+--- a/client/src/features/imports/components/OfficialImportDraftResults.jsx
++++ b/client/src/features/imports/components/OfficialImportDraftResults.jsx
+@@ -15,13 +15,15 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+   const [committed, setCommitted] = useState(false);
+   const reconciliation = draft.reconciliation;
+   const balances = reconciliation.balance_checks;
++  const previousBalance = reconciliation.previous_period_balance_check;
+   const totals = reconciliation.totals;
+ 
+   function formatRupiah(value) {
+     if (value === null || value === undefined) return "-";
+     const [whole, fraction = "00"] = String(value).split(".");
+-    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+-    return `Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
++    const negative = whole.startsWith("-");
++    const grouped = (negative ? whole.slice(1) : whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
++    return `${negative ? "-" : ""}Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
+   }
+ 
+   async function loadRows(nextPage) {
+@@ -84,6 +86,33 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+           Rekonsiliasi: <strong>{reconciliation.status}</strong>. {reconciliation.reason}
+         </span>
+       </div>
++      {previousBalance && (
++        <div
++          className={`kop-reconciliation-details ${previousBalance.status === "mismatch" ? "kop-reconciliation-mismatch" : ""}`}
++        >
++          <strong>Pencocokan saldo antarbulan</strong>
++          {previousBalance.status === "matched" ? (
++            <div>
++              Saldo awal file {formatRupiah(previousBalance.current_opening_balance)} cocok dengan
++              saldo akhir hitung laporan{" "}
++              {String(previousBalance.previous_report.month).padStart(2, "0")}/
++              {previousBalance.previous_report.year} (
++              {formatRupiah(previousBalance.previous_ending_balance)}).
++            </div>
++          ) : previousBalance.status === "mismatch" ? (
++            <div>
++              Saldo awal file {formatRupiah(previousBalance.current_opening_balance)} berbeda dari
++              saldo akhir hitung laporan{" "}
++              {String(previousBalance.previous_report.month).padStart(2, "0")}/
++              {previousBalance.previous_report.year} (
++              {formatRupiah(previousBalance.previous_ending_balance)}). Selisih{" "}
++              {formatRupiah(previousBalance.difference)}.
++            </div>
++          ) : (
++            <div>Belum dibandingkan: {previousBalance.reason}.</div>
++          )}
++        </div>
++      )}
+       {totals?.footer && (
+         <div className="kop-reconciliation-details">
+           <strong>Rekap Excel (baris {reconciliation.footer_row})</strong>
+diff --git a/client/src/features/imports/helper/excelInspector.js b/client/src/features/imports/helper/excelInspector.js
+index 82f15fb..c767cac 100644
+--- a/client/src/features/imports/helper/excelInspector.js
++++ b/client/src/features/imports/helper/excelInspector.js
+@@ -211,6 +211,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
+       rows: [],
+       warnings: [`Mapping wajib belum lengkap: ${missing.join(", ")}`],
+       totals: null,
++      footerSummary: null,
+       counts: null,
+       ready: false,
+     };
+@@ -222,12 +223,14 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
+       rows: [],
+       warnings: ["Satu kolom Excel tidak boleh dipetakan ke dua field."],
+       totals: null,
++      footerSummary: null,
+       counts: null,
+       ready: false,
+     };
+   const rows = [];
+   const warnings = [];
+   let footerFound = false;
++  let footerSummary = null;
+   let skippedBlank = 0;
+   for (let line = headerRow + 1; line <= Math.min(worksheet.rowCount, 20001); line++) {
+     const source = worksheet.getRow(line);
+@@ -260,6 +263,11 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
+       footerAmounts.every((field) => parseAmount(raw[field]) !== null);
+     if (rows.length && footerHasNoIdentity && (labelledFooter || numericFooter)) {
+       footerFound = true;
++      footerSummary = {
++        debit: text.debit ? parseAmount(raw.debit) : null,
++        credit: text.credit ? parseAmount(raw.credit) : null,
++        reported_balance: text.reported_balance ? parseAmount(raw.reported_balance) : null,
++      };
+       break;
+     }
+     if (
+@@ -326,6 +334,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
+   return {
+     rows,
+     warnings,
++    footerSummary,
+     counts: {
+       total: rows.length,
+       transactions: rows.filter((row) => row.record_type === "transaction").length,
+diff --git a/client/src/features/sandbox/components/TemporaryExplorerModal.jsx b/client/src/features/sandbox/components/TemporaryExplorerModal.jsx
+index 0cc6a8c..c563c75 100644
+--- a/client/src/features/sandbox/components/TemporaryExplorerModal.jsx
++++ b/client/src/features/sandbox/components/TemporaryExplorerModal.jsx
+@@ -137,6 +137,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
+     // are released when it unmounts. No backend, storage, or import request.
+     onView({
+       rows: preview.rows,
++      footerSummary: preview.footerSummary,
+       warnings: preview.warnings,
+       counts: preview.counts,
+       partial: sheet.rowCount > 20000,
+diff --git a/client/src/features/sandbox/components/TemporaryExplorerPage.css b/client/src/features/sandbox/components/TemporaryExplorerPage.css
+index 748e7e0..7b1cf7b 100644
+--- a/client/src/features/sandbox/components/TemporaryExplorerPage.css
++++ b/client/src/features/sandbox/components/TemporaryExplorerPage.css
+@@ -304,7 +304,7 @@
+   background: #fff;
+   border: 1px solid #e0eae2;
+   border-radius: 14px;
+-  overflow: hidden;
++  overflow: visible;
+ }
+ 
+ .kop-temporary-table-heading {
+@@ -328,26 +328,11 @@
+   margin: 0;
+ }
+ 
+-.kop-temporary-table-heading label {
+-  display: flex;
+-  align-items: center;
+-  gap: 9px;
+-  font-size: 12px;
+-  color: #708778;
+-  white-space: nowrap;
+-}
+-
+-.kop-temporary-table-heading select {
+-  margin: 0;
+-  width: 72px;
+-  padding: 6px;
+-}
+-
+ .kop-temporary-table-scroll {
+   width: 100%;
+-  overflow: auto;
+-  max-height: max(380px, calc(100vh - 465px));
+-  min-height: 300px;
++  overflow-x: auto;
++  overflow-y: hidden;
++  border-radius: 0 0 14px 14px;
+ }
+ 
+ .kop-temporary-table-scroll table {
+@@ -356,12 +341,36 @@
+   min-width: 1250px;
+ }
+ 
+-.kop-temporary-table-scroll thead {
++.kop-temporary-table-scroll[data-sticky-head="true"] thead {
++  height: 0;
++  opacity: 0;
++}
++
++.kop-temporary-table-scroll[data-sticky-head="true"] thead th {
++  height: 0;
++  padding-top: 0;
++  padding-bottom: 0;
++  border: 0;
++  font-size: 0;
++  line-height: 0;
++}
++
++.kop-temporary-table-sticky-head {
+   position: sticky;
+-  top: 0;
+-  z-index: 1;
++  top: 96px;
++  z-index: 30;
++  width: 100%;
++  overflow: hidden;
++  background: #f2f6f3;
++}
++
++.kop-temporary-table-sticky-head table {
++  margin: 0;
++  font-size: 12px;
++  white-space: nowrap;
+ }
+ 
++.kop-temporary-table-sticky-head th,
+ .kop-temporary-table-scroll th {
+   background: #f2f6f3;
+   padding: 13px 12px;
+@@ -397,26 +406,6 @@
+   font-variant-numeric: tabular-nums;
+ }
+ 
+-.kop-temporary-pagination {
+-  display: flex;
+-  justify-content: space-between;
+-  align-items: center;
+-  padding: 13px 19px;
+-  color: #728a79;
+-  font-size: 12px;
+-}
+-
+-.kop-temporary-pagination > div {
+-  display: flex;
+-  gap: 7px;
+-}
+-
+-.kop-temporary-pagination button {
+-  display: flex;
+-  align-items: center;
+-  gap: 4px;
+-}
+-
+ .kop-temporary-bottom-note {
+   display: flex;
+   justify-content: center;
+@@ -539,6 +528,12 @@
+   }
+ }
+ 
++@media (max-width: 680px) {
++  .kop-temporary-table-sticky-head {
++    top: 80px;
++  }
++}
++
+ @media (max-width: 500px) {
+   .kop-temporary-topbar {
+     height: auto;
+@@ -601,11 +596,9 @@
+ 
+ .kop-temporary-heading-actions button,
+ .kop-temporary-control-buttons button,
+-.kop-temporary-pagination button,
+ .kop-temporary-detail-head button,
+ .kop-temporary-search input,
+-.kop-temporary-filter-grid select,
+-.kop-temporary-table-heading select {
++.kop-temporary-filter-grid select {
+   min-height: 44px;
+ }
+ 
+@@ -714,8 +707,6 @@
+ .kop-temporary-column-picker > div:first-child span,
+ .kop-temporary-stats span,
+ .kop-temporary-table-heading p,
+-.kop-temporary-table-heading label,
+-.kop-temporary-pagination,
+ .kop-temporary-bottom-note,
+ .kop-temporary-detail-body span,
+ .kop-temporary-explainer {
+@@ -733,11 +724,3 @@
+     font-size: 16px;
+   }
+ }
+-
+-@media (max-width: 500px) {
+-  .kop-temporary-pagination {
+-    flex-direction: column;
+-    align-items: flex-start;
+-    gap: 12px;
+-  }
+-}
+diff --git a/client/src/features/sandbox/components/TemporaryExplorerPage.jsx b/client/src/features/sandbox/components/TemporaryExplorerPage.jsx
+index 9638626..3e13df4 100644
+--- a/client/src/features/sandbox/components/TemporaryExplorerPage.jsx
++++ b/client/src/features/sandbox/components/TemporaryExplorerPage.jsx
+@@ -6,8 +6,6 @@ import {
+   BarChart3,
+   CalendarDays,
+   CheckCircle2,
+-  ChevronLeft,
+-  ChevronRight,
+   Columns3,
+   Download,
+   FileSpreadsheet,
+@@ -21,7 +19,7 @@ import {
+   Trash2,
+   Upload,
+ } from "lucide-react";
+-import { useMemo, useState } from "react";
++import { useEffect, useMemo, useRef, useState } from "react";
+ 
+ import ExplorerChart from "../../charts/components/ExplorerChart";
+ import ExplorerSummary from "../../explorer/components/ExplorerSummary";
+@@ -97,16 +95,17 @@ export default function TemporaryExplorerPage({
+   const [pivotRowDimension, setPivotRowDimension] = useState("date");
+   const [pivotColumnDimension, setPivotColumnDimension] = useState("none");
+   const [pivotMetric, setPivotMetric] = useState("total_credit");
+-  const [page, setPage] = useState(1);
+-  const [pageSize, setPageSize] = useState(25);
+   const [selectedRow, setSelectedRow] = useState(null);
+   const [exporting, setExporting] = useState(false);
+   const [exportError, setExportError] = useState("");
+   const [visibleColumns, setVisibleColumns] = useState(columnOptions.map((column) => column.key));
++  const tableScrollRef = useRef(null);
++  const stickyHeaderTableRef = useRef(null);
++  const [tableColumnWidths, setTableColumnWidths] = useState([]);
+   const hasFile = Boolean(data.fileName);
+   const results = useMemo(
+-    () => exploreTemporaryRows(data.rows, filters, page, pageSize),
+-    [data.rows, filters, page, pageSize],
++    () => exploreTemporaryRows(data.rows, filters, 1, Math.max(data.rows.length, 1)),
++    [data.rows, filters],
+   );
+   const chart = useMemo(
+     () => (viewMode === "chart" ? buildTemporaryChart(results.filteredRows, chartDimension) : null),
+@@ -122,7 +121,49 @@ export default function TemporaryExplorerPage({
+   const activeFilterCount = Object.entries(filters).filter(
+     ([key, value]) => key !== "sort" && value !== "",
+   ).length;
+-  const columns = columnOptions.filter((column) => visibleColumns.includes(column.key));
++  const columns = useMemo(
++    () => columnOptions.filter((column) => visibleColumns.includes(column.key)),
++    [visibleColumns],
++  );
++  const measuredTableWidth = tableColumnWidths.reduce(
++    (width, columnWidth) => width + columnWidth,
++    0,
++  );
++  const tableWidth = Math.max(1250, measuredTableWidth);
++  const tableWidths = tableColumnWidths.map((width, index) =>
++    index === tableColumnWidths.length - 1 ? width + tableWidth - measuredTableWidth : width,
++  );
++  const hasStickyHeader = columns.length > 0 && tableColumnWidths.length === columns.length;
++
++  useEffect(() => {
++    function measureColumns() {
++      const headers = tableScrollRef.current?.querySelectorAll("thead th");
++      if (!headers?.length) {
++        setTableColumnWidths([]);
++        return;
++      }
++      setTableColumnWidths(
++        Array.from(headers, (header) => Math.ceil(header.getBoundingClientRect().width)),
++      );
++    }
++
++    measureColumns();
++    window.addEventListener("resize", measureColumns);
++    return () => window.removeEventListener("resize", measureColumns);
++  }, [columns, data.rows]);
++
++  useEffect(() => {
++    if (stickyHeaderTableRef.current) {
++      const scrollLeft = tableScrollRef.current?.scrollLeft || 0;
++      stickyHeaderTableRef.current.style.transform = `translateX(-${scrollLeft}px)`;
++    }
++  }, [tableColumnWidths]);
++
++  function syncStickyHeader(event) {
++    if (stickyHeaderTableRef.current) {
++      stickyHeaderTableRef.current.style.transform = `translateX(-${event.currentTarget.scrollLeft}px)`;
++    }
++  }
+ 
+   function changeFilter(key, value) {
+     setFilters((previous) => ({
+@@ -132,7 +173,6 @@ export default function TemporaryExplorerPage({
+         ? { date_to: "" }
+         : {}),
+     }));
+-    setPage(1);
+   }
+ 
+   function resetFilters() {
+@@ -151,12 +191,10 @@ export default function TemporaryExplorerPage({
+       sort: "row",
+     });
+     setDraftSearch("");
+-    setPage(1);
+   }
+ 
+   function drillInto(selection) {
+     setFilters((previous) => ({ ...previous, ...selection }));
+-    setPage(1);
+     setViewMode("table");
+   }
+ 
+@@ -353,6 +391,17 @@ export default function TemporaryExplorerPage({
+               </div>
+             )}
+             <ExplorerSummary
++              primaryLabel="Saldo akhir"
++              primaryValue={
++                results.balanceSummary.calculated_ending_balance ??
++                data.footerSummary?.reported_balance ??
++                results.balanceSummary.ending_balance
++              }
++              balanceSummary={{
++                ...results.balanceSummary,
++                ending_balance:
++                  data.footerSummary?.reported_balance ?? results.balanceSummary.ending_balance,
++              }}
+               summary={{
+                 transaction_count: results.summary.transactions,
+                 total_debit: results.summary.debit,
+@@ -360,6 +409,18 @@ export default function TemporaryExplorerPage({
+                 net_movement: results.summary.net,
+               }}
+             />
++            {data.footerSummary && (
++              <p className="kop-temporary-selection">
++                Rekap Excel: debet{" "}
++                {data.footerSummary.debit === null
++                  ? "tidak tersedia"
++                  : formatTemporaryMoney(data.footerSummary.debit)}
++                {" · "}kredit{" "}
++                {data.footerSummary.credit === null
++                  ? "tidak tersedia"
++                  : formatTemporaryMoney(data.footerSummary.credit)}
++              </p>
++            )}
+             <p className="kop-temporary-selection">
+               {results.total} baris terfilter · {results.summary.opening} saldo awal ·{" "}
+               {results.summary.invalid} baris bermasalah
+@@ -371,9 +432,8 @@ export default function TemporaryExplorerPage({
+               </p>
+             )}
+             <div className="kop-temporary-explainer">
+-              <AlertTriangle size={15} /> Ringkasan hanya menjumlahkan{" "}
+-              <strong>transaksi dengan format valid</strong>, tanpa saldo awal. Ini bukan
+-              rekonsiliasi resmi atau saldo akhir.
++              <AlertTriangle size={15} /> Mutasi hanya menjumlahkan transaksi valid. Saldo awal dan
++              saldo akhir Excel ditampilkan terpisah, tidak ditambahkan ke mutasi.
+             </div>
+             {viewMode === "chart" && (
+               <ExplorerChart
+@@ -418,29 +478,56 @@ export default function TemporaryExplorerPage({
+                       detail
+                     </p>
+                   </div>
+-                  <label>
+-                    Baris per halaman
+-                    <select
+-                      value={pageSize}
+-                      onChange={(event) => {
+-                        setPageSize(Number(event.target.value));
+-                        setPage(1);
+-                      }}
+-                    >
+-                      {[25, 50, 100].map((number) => (
+-                        <option key={number} value={number}>
+-                          {number}
+-                        </option>
+-                      ))}
+-                    </select>
+-                  </label>
+                 </div>
++                {hasStickyHeader && (
++                  <div className="kop-temporary-table-sticky-head" aria-hidden="true">
++                    <table
++                      ref={stickyHeaderTableRef}
++                      className="table table-hover align-middle mb-0"
++                      style={{ width: tableWidth, minWidth: tableWidth }}
++                    >
++                      <colgroup>
++                        {tableWidths.map((width, index) => (
++                          <col key={columns[index].key} style={{ width }} />
++                        ))}
++                      </colgroup>
++                      <thead>
++                        <tr>
++                          {columns.map((column) => (
++                            <th
++                              key={column.key}
++                              scope="col"
++                              className={
++                                moneyColumns.includes(column.key) ? "kop-temporary-money" : ""
++                              }
++                            >
++                              {column.label}
++                            </th>
++                          ))}
++                        </tr>
++                      </thead>
++                    </table>
++                  </div>
++                )}
+                 <div
++                  ref={tableScrollRef}
+                   className="kop-temporary-table-scroll"
+                   tabIndex={0}
+                   aria-label="Tabel Excel dapat digulir horizontal"
++                  onScroll={syncStickyHeader}
++                  data-sticky-head={hasStickyHeader}
+                 >
+-                  <table className="table table-hover align-middle mb-0">
++                  <table
++                    className="table table-hover align-middle mb-0"
++                    style={tableWidth ? { width: tableWidth, minWidth: tableWidth } : undefined}
++                  >
++                    {tableWidths.length > 0 && (
++                      <colgroup>
++                        {tableWidths.map((width, index) => (
++                          <col key={columns[index].key} style={{ width }} />
++                        ))}
++                      </colgroup>
++                    )}
+                     <thead>
+                       <tr>
+                         {columns.map((column) => (
+@@ -516,29 +603,6 @@ export default function TemporaryExplorerPage({
+                     </tbody>
+                   </table>
+                 </div>
+-                <div className="kop-temporary-pagination">
+-                  <span>
+-                    Halaman {results.page} dari {results.pages}
+-                  </span>
+-                  <div>
+-                    <button
+-                      type="button"
+-                      className="btn btn-outline-secondary btn-sm"
+-                      disabled={results.page <= 1}
+-                      onClick={() => setPage((value) => Math.max(1, value - 1))}
+-                    >
+-                      <ChevronLeft size={16} /> Sebelumnya
+-                    </button>
+-                    <button
+-                      type="button"
+-                      className="btn btn-outline-secondary btn-sm"
+-                      disabled={results.page >= results.pages}
+-                      onClick={() => setPage((value) => Math.min(results.pages, value + 1))}
+-                    >
+-                      Berikutnya <ChevronRight size={16} />
+-                    </button>
+-                  </div>
+-                </div>
+               </section>
+             )}
+             <div className="kop-temporary-bottom-note">
+diff --git a/client/src/features/sandbox/helper/temporaryExplorer.js b/client/src/features/sandbox/helper/temporaryExplorer.js
+index 4c9c598..a4db3b8 100644
+--- a/client/src/features/sandbox/helper/temporaryExplorer.js
++++ b/client/src/features/sandbox/helper/temporaryExplorer.js
+@@ -40,6 +40,30 @@ export function centsToMoney(value) {
+ }
+ 
+ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
++  const openingRows = rows.filter((row) => row.record_type === "opening_balance");
++  const sourceTransactions = rows.filter((row) => row.record_type === "transaction");
++  const openingBalance = openingRows.length === 1 ? openingRows[0].reported_balance || null : null;
++  const validSourceTransactions = sourceTransactions.filter((row) => !row.issues.length);
++  const calculatedEndingBalance =
++    openingBalance == null
++      ? null
++      : centsToMoney(
++          moneyToCents(openingBalance) +
++            validSourceTransactions.reduce(
++              (sum, row) => sum + moneyToCents(row.debit) - moneyToCents(row.credit),
++              0n,
++            ),
++        );
++  const lastTransaction = sourceTransactions.at(-1);
++  const balanceSummary = {
++    opening_balance: openingBalance,
++    calculated_ending_balance: calculatedEndingBalance,
++    ending_balance:
++      lastTransaction && !lastTransaction.issues.length
++        ? lastTransaction.reported_balance || null
++        : null,
++    ending_label: "Saldo akhir Excel",
++  };
+   const query = String(filters.q || "")
+     .trim()
+     .toLocaleLowerCase("id-ID");
+@@ -119,6 +143,7 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
+   return {
+     filteredRows: visible,
+     rows: visible.slice((currentPage - 1) * limit, currentPage * limit),
++    balanceSummary,
+     page: currentPage,
+     pages: totalPages,
+     total: visible.length,
+diff --git a/client/tests/temporaryExplorer.test.js b/client/tests/temporaryExplorer.test.js
+index 696dd1e..4213daf 100644
+--- a/client/tests/temporaryExplorer.test.js
++++ b/client/tests/temporaryExplorer.test.js
+@@ -82,6 +82,26 @@ test("filtered totals only include valid transactions and exclude opening balanc
+   assert.equal(result.summary.debit, "1000.75");
+   assert.equal(result.summary.credit, "20000.00");
+   assert.equal(result.summary.net, "-18999.25");
++  assert.equal(result.balanceSummary.opening_balance, "100000.00");
++  assert.equal(result.balanceSummary.calculated_ending_balance, "81000.75");
++  assert.equal(result.balanceSummary.ending_balance, null);
++});
++
++test("temporary report balances stay separate and do not change with transaction filters", () => {
++  const rows = parsed.rows.slice(0, 3);
++  const result = exploreTemporaryRows(rows, { account: "6200" });
++  assert.equal(result.summary.transactions, 1);
++  assert.equal(result.balanceSummary.opening_balance, "100000.00");
++  assert.equal(result.balanceSummary.ending_balance, "81000.75");
++  assert.equal(result.balanceSummary.ending_label, "Saldo akhir Excel");
++});
++
++test("temporary preview retains the Excel footer totals for direct comparison", () => {
++  assert.deepEqual(parsed.footerSummary, {
++    debit: "101000.75",
++    credit: "20000.00",
++    reported_balance: "81000.75",
++  });
+ });
+ 
+ test("search, period, PIC, department, account, validity filters", () => {
+@@ -160,6 +180,29 @@ test("full-page year/month/type filters retain format validation and filter tota
+   );
+ });
+ 
++test("temporary table shows all filtered rows with a frozen header and floating tools", async () => {
++  const page = await readFile(
++    new URL("../src/features/sandbox/components/TemporaryExplorerPage.jsx", import.meta.url),
++    "utf8",
++  );
++  const styles = await readFile(
++    new URL("../src/features/sandbox/components/TemporaryExplorerPage.css", import.meta.url),
++    "utf8",
++  );
++  const toolbarStyles = await readFile(
++    new URL("../src/features/home/FloatingToolbar.css", import.meta.url),
++    "utf8",
++  );
++  assert.match(page, /Math\.max\(data\.rows\.length, 1\)/);
++  assert.match(page, /kop-temporary-table-sticky-head/);
++  assert.match(page, /primaryLabel="Saldo akhir"/);
++  assert.match(page, /calculated_ending_balance/);
++  assert.doesNotMatch(page, /kop-temporary-pagination|Baris per halaman/);
++  assert.match(styles, /\.kop-temporary-table-sticky-head\s*\{[^}]*position:\s*sticky/s);
++  assert.doesNotMatch(styles, /max-height:\s*max\(380px/);
++  assert.match(toolbarStyles, /\.floating-toolbar\s*\{[^}]*position:\s*fixed/s);
++});
++
+ test("sort by credit or debit keeps totals and row identities", () => {
+   const credit = exploreTemporaryRows(parsed.rows, { sort: "credit_desc" });
+   const debit = exploreTemporaryRows(parsed.rows, { sort: "debit_desc" });
+diff --git a/server/src/features/explorer/explorer.repository.js b/server/src/features/explorer/explorer.repository.js
+index f7f06e3..849e520 100644
+--- a/server/src/features/explorer/explorer.repository.js
++++ b/server/src/features/explorer/explorer.repository.js
+@@ -86,6 +86,14 @@ export function summarize(where) {
+   });
+ }
+ 
++export function findOpeningBalance(reportId) {
++  return db.transactions.findOne({
++    where: { report_id: reportId, deleted_at: null, record_type: 'opening_balance' },
++    attributes: ['reported_balance'],
++    raw: true,
++  });
++}
++
+ export async function findFilterOptions(where) {
+   const [periodRows, departmentRows, accountRows] = await Promise.all([
+     db.transactions.findAll({
+diff --git a/server/src/features/explorer/explorer.service.js b/server/src/features/explorer/explorer.service.js
+index 47e823a..f7510b9 100644
+--- a/server/src/features/explorer/explorer.service.js
++++ b/server/src/features/explorer/explorer.service.js
+@@ -69,6 +69,45 @@ function viewFilters(actor) {
+     : null;
+ }
+ 
++function hasDetailFilters(filters = {}) {
++  return [
++    'period',
++    'department_id',
++    'account_id',
++    'record_type',
++    'q',
++    'date_from',
++    'date_to',
++  ].some((key) => filters[key]);
++}
++
++async function getReportBalanceSummary(actor, filters) {
++  const fixed = viewFilters(actor);
++  if (hasDetailFilters(filters) || hasDetailFilters(fixed || {})) return null;
++
++  const reports = filters.report_id
++    ? [await getReport(actor, filters.report_id)]
++    : await getReports(actor, { year: filters.year, month: filters.month });
++  if (reports.length !== 1) return null;
++
++  const report = reports[0];
++  const [opening, totals] = await Promise.all([
++    explorerRepository.findOpeningBalance(report.id),
++    explorerRepository.summarize({ report_id: report.id, deleted_at: null }),
++  ]);
++  if (opening?.reported_balance === null || opening?.reported_balance === undefined)
++    return null;
++
++  const openingCents = decimalToCents(opening.reported_balance);
++  const movementCents =
++    decimalToCents(totals?.total_debit) - decimalToCents(totals?.total_credit);
++  return {
++    opening_balance: centsToDecimal(openingCents),
++    ending_balance: centsToDecimal(openingCents + movementCents),
++    ending_label: 'Saldo akhir hitung',
++  };
++}
++
+ // A shared Saved View restricts report metadata too, not only transaction rows.
+ // Avoid exposing report months that contain no transaction within the fixed view.
+ async function getSharedViewReportIds(actor) {
+@@ -215,6 +254,7 @@ export async function getSummary(actor, filters) {
+       total_debit: '0.00',
+       total_credit: '0.00',
+       net_movement: '0.00',
++      balance_summary: null,
+     };
+   }
+   const totals = await explorerRepository.summarize(where);
+@@ -225,6 +265,7 @@ export async function getSummary(actor, filters) {
+     total_debit: centsToDecimal(debit),
+     total_credit: centsToDecimal(credit),
+     net_movement: centsToDecimal(debit - credit),
++    balance_summary: await getReportBalanceSummary(actor, filters),
+   };
+ }
+ 
+diff --git a/server/src/features/imports/imports.parser.js b/server/src/features/imports/imports.parser.js
+index d5dab0e..f46f254 100644
+--- a/server/src/features/imports/imports.parser.js
++++ b/server/src/features/imports/imports.parser.js
+@@ -251,15 +251,30 @@ export async function parseOfficialWorkbook(buffer, opts) {
+       // Jangan diam-diam membuang transaksi jika ada subtotal di tengah tabel.
+       for (let after = line + 1; after <= sheet.rowCount; after++) {
+         const next = sheet.getRow(after);
+-        const date = opts.column_mapping.transaction_date
+-          ? valueText(next.getCell(columnIndex(opts.column_mapping.transaction_date)).value)
+-          : '';
++        const dateValue = opts.column_mapping.transaction_date
++          ? next.getCell(columnIndex(opts.column_mapping.transaction_date)).value
++          : null;
++        const date = valueText(dateValue);
+         const content = ['pic_name', 'account_code', 'description', 'debit', 'credit'].some(
+           (field) =>
+             opts.column_mapping[field] &&
+             valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
+         );
+-        if (date && content)
++        const transactionDetails = [
++          'pic_name',
++          'department_name',
++          'account_code',
++          'account_name',
++          'reference_no',
++          'debit',
++          'credit',
++          'period',
++        ].some(
++          (field) =>
++            opts.column_mapping[field] &&
++            valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
++        );
++        if (date && content && (parseDate(dateValue) || transactionDetails))
+           throw new Error(
+             `Baris transaksi ditemukan setelah rekap pada baris ${after}; pilih sheet/rentang yang tepat`
+           );
+@@ -465,3 +480,52 @@ export function inspectReconciliation(rows, footer) {
+     balance_checks: balanceChecks,
+   };
+ }
++
++export function inspectPreviousPeriodBalance(
++  currentOpeningBalance,
++  previousRows,
++  previousReport
++) {
++  const result = {
++    status: 'not_available',
++    reason: '',
++    current_opening_balance: currentOpeningBalance,
++    previous_ending_balance: null,
++    difference: null,
++    previous_report: previousReport
++      ? { year: previousReport.year, month: previousReport.month }
++      : null,
++  };
++
++  if (currentOpeningBalance === null || currentOpeningBalance === undefined) {
++    result.reason = 'File tidak mencantumkan saldo awal';
++    return result;
++  }
++  if (!previousReport) {
++    result.reason = 'Laporan bulan sebelumnya belum tersimpan';
++    return result;
++  }
++
++  const openings = previousRows.filter((row) => row.record_type === 'opening_balance');
++  if (openings.length !== 1 || openings[0].reported_balance === null) {
++    result.reason = 'Saldo awal laporan bulan sebelumnya belum tersedia';
++    return result;
++  }
++
++  const previousEnding = previousRows
++    .filter((row) => row.record_type === 'transaction')
++    .reduce(
++      (balance, row) => balance + decimalCents(row.debit) - decimalCents(row.credit),
++      decimalCents(openings[0].reported_balance)
++    );
++  const currentOpening = decimalCents(currentOpeningBalance);
++  const difference = currentOpening - previousEnding;
++  result.previous_ending_balance = formatCents(previousEnding);
++  result.difference = formatCents(difference);
++  result.status = difference === 0n ? 'matched' : 'mismatch';
++  result.reason =
++    difference === 0n
++      ? 'Saldo awal sama dengan saldo akhir bulan sebelumnya'
++      : 'Saldo awal berbeda dengan saldo akhir bulan sebelumnya';
++  return result;
++}
+diff --git a/server/src/features/imports/imports.service.js b/server/src/features/imports/imports.service.js
+index 93ed92a..fbe68eb 100644
+--- a/server/src/features/imports/imports.service.js
++++ b/server/src/features/imports/imports.service.js
+@@ -11,7 +11,11 @@ import {
+   normalizeText,
+   transactionFingerprint,
+ } from './imports.fingerprint.js';
+-import { inspectReconciliation, parseOfficialWorkbook } from './imports.parser.js';
++import {
++  inspectPreviousPeriodBalance,
++  inspectReconciliation,
++  parseOfficialWorkbook,
++} from './imports.parser.js';
+ 
+ export function canMutateBatch(actor, batch) {
+   if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
+@@ -71,12 +75,24 @@ export async function prepareOfficialImport(actor, file, fields) {
+     assertReportScope(actor, report.id);
+   }
+ 
+-  const [accounts, departments, picMappings] = await Promise.all([
++  const previousYear =
++    fields.report_month === 1 ? fields.report_year - 1 : fields.report_year;
++  const previousMonth = fields.report_month === 1 ? 12 : fields.report_month - 1;
++  const canReadPreviousReport =
++    actor.scopeType !== 'report' && !(actor.accessType === 'share' && actor.sharedView);
++
++  const [accounts, departments, picMappings, previousReport] = await Promise.all([
+     db.accounts.findAll({ attributes: ['id', 'code', 'name', 'is_active'] }),
+     db.departments.findAll({ attributes: ['id', 'name', 'normalized_name', 'is_active'] }),
+     db.pic_mappings.findAll({
+       attributes: ['id', 'normalized_name', 'department_id', 'is_active'],
+     }),
++    canReadPreviousReport
++      ? db.reports.findOne({
++          where: { year: previousYear, month: previousMonth },
++          attributes: ['year', 'month', 'id'],
++        })
++      : null,
+   ]);
+   const accountsByCode = new Map(accounts.map((item) => [normalizeText(item.code), item]));
+   const departmentsByName = new Map(
+@@ -210,7 +226,32 @@ export async function prepareOfficialImport(actor, file, fields) {
+     summaries[match.match_status]++;
+     return { ...row, ...match };
+   });
++  const previousRows = previousReport
++    ? await db.transactions.findAll({
++        where: { report_id: previousReport.id, deleted_at: null },
++        attributes: ['record_type', 'debit', 'credit', 'reported_balance'],
++        raw: true,
++      })
++    : [];
++  const openingRows = parsed.rows.filter((row) => row.record_type === 'opening_balance');
++  const previousPeriodBalanceCheck = inspectPreviousPeriodBalance(
++    openingRows.length === 1 ? openingRows[0].reported_balance : null,
++    previousRows,
++    previousReport
++  );
++  if (!canReadPreviousReport && openingRows.length === 1) {
++    previousPeriodBalanceCheck.reason =
++      'Cakupan akses tidak mencakup laporan bulan sebelumnya';
++  }
++  if (openingRows.length > 1) {
++    previousPeriodBalanceCheck.reason = 'File memiliki lebih dari satu baris saldo awal';
++  }
+   const reconciliation = inspectReconciliation(parsed.rows, parsed.footer);
++  reconciliation.previous_period_balance_check = previousPeriodBalanceCheck;
++  if (previousPeriodBalanceCheck.status === 'mismatch') {
++    reconciliation.status = 'mismatch';
++    reconciliation.reason = `${reconciliation.reason}. ${previousPeriodBalanceCheck.reason}`;
++  }
+   const id = randomUUID();
+   const now = new Date();
+   await sequelize.transaction(async (transaction) => {
+diff --git a/server/tests/importParser.test.js b/server/tests/importParser.test.js
+index 1f8d32a..1db1be6 100644
+--- a/server/tests/importParser.test.js
++++ b/server/tests/importParser.test.js
+@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
+ 
+ import {
+   decimalCents,
++  inspectPreviousPeriodBalance,
+   inspectReconciliation,
+   parseAmount,
+   parseDate,
+@@ -33,7 +34,24 @@ test('server parser validates money and dates conservatively', () => {
+   assert.equal(decimalCents('-0.50'), -50n);
+ });
+ 
+-test('official parse uses actual XLSX buffer and footer only for reconciliation', async () => {
++test('saldo awal dibandingkan dengan saldo akhir hitung bulan sebelumnya', () => {
++  const previousReport = { year: 2026, month: 3 };
++  const previousRows = [
++    { record_type: 'opening_balance', reported_balance: '100.00' },
++    { record_type: 'transaction', debit: '25.00', credit: '5.00' },
++  ];
++  const matched = inspectPreviousPeriodBalance('120.00', previousRows, previousReport);
++  assert.equal(matched.status, 'matched');
++  assert.equal(matched.previous_ending_balance, '120.00');
++  assert.equal(matched.difference, '0.00');
++
++  const mismatch = inspectPreviousPeriodBalance('121.50', previousRows, previousReport);
++  assert.equal(mismatch.status, 'mismatch');
++  assert.equal(mismatch.difference, '1.50');
++  assert.equal(inspectPreviousPeriodBalance('120.00', [], null).status, 'not_available');
++});
++
++test('official parse ignores notes after the footer and uses footer for reconciliation', async () => {
+   const workbook = new ExcelJS.Workbook();
+   const worksheet = workbook.addWorksheet('KOP');
+   worksheet.addRow(['Laporan KOP April 2026']);
+@@ -92,6 +110,19 @@ test('official parse uses actual XLSX buffer and footer only for reconciliation'
+     'II',
+   ]);
+   worksheet.addRow(['', '', '', '', '', 'TOTAL', '', 0, 79000, 24256000, '']);
++  worksheet.addRow([
++    'CATATAN:',
++    '',
++    '',
++    '',
++    '',
++    'Catatan di bawah rekap',
++    '',
++    '',
++    '',
++    '',
++    '',
++  ]);
+   const file = Buffer.from(await workbook.xlsx.writeBuffer());
+   const parsed = await parseOfficialWorkbook(file, {
+     sheet_name: 'KOP',
+@@ -107,6 +138,62 @@ test('official parse uses actual XLSX buffer and footer only for reconciliation'
+   assert.equal(inspectReconciliation(parsed.rows, parsed.footer).status, 'matched');
+ });
+ 
++test('official parser still rejects a transaction after the footer', async () => {
++  const workbook = new ExcelJS.Workbook();
++  const worksheet = workbook.addWorksheet('KOP');
++  worksheet.addRow([
++    'Tanggal',
++    'PIC',
++    'Departement',
++    'No Akun',
++    'Nama Akun',
++    'Keterangan',
++    'Reference No.',
++    'Debet',
++    'Kredit',
++    'Saldo',
++    'Periode',
++  ]);
++  worksheet.addRow([
++    '30-Apr-26',
++    'Eva',
++    'Legal',
++    '6200-2009',
++    'Benda Pos',
++    'Kirim dokumen',
++    'GW-01',
++    0,
++    46000,
++    24289000,
++    'II',
++  ]);
++  worksheet.addRow(['', '', '', '', '', 'TOTAL', '', 0, 46000, 24289000, '']);
++  worksheet.addRow([
++    '30-Apr-26',
++    'Eva',
++    'Legal',
++    '6200-2009',
++    'Benda Pos',
++    'Kirim lainnya',
++    'GW-02',
++    0,
++    1000,
++    24288000,
++    'II',
++  ]);
++
++  await assert.rejects(
++    parseOfficialWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()), {
++      sheet_name: 'KOP',
++      header_row: 1,
++      column_mapping: mapping,
++      report_year: 2026,
++      report_month: 4,
++    }),
++    /Baris transaksi ditemukan setelah rekap pada baris 4/
++  );
++});
++
+ test('angka-only footer termasuk saldo awal; selisih saldo berjalan tetap ditandai', async () => {
+   const workbook = new ExcelJS.Workbook();
+   const sheet = workbook.addWorksheet('KOP');
