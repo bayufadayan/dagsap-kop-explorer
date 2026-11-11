@@ -1,10 +1,13 @@
 import "./AccessPage.css";
 
 import { ArrowLeft, Plus, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const STORAGE_KEY = "kop-access-preview";
-const PERMISSIONS = [
+import api from "../../api/client";
+import { useAuthStore } from "../../stores/useAuthStore";
+import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
+
+const PERMISSION_LABELS = Object.fromEntries([
   ["explorer.view", "Lihat transaksi"],
   ["explorer.sandbox", "Preview Excel sementara"],
   ["explorer.export", "Ekspor data"],
@@ -22,41 +25,61 @@ const PERMISSIONS = [
   ["views.manage", "Kelola tampilan tersimpan"],
   ["shares.manage", "Kelola tautan berbagi"],
   ["users.permissions.manage", "Kelola akun dan akses"],
-];
+]);
 
 export default function AccessPage({ onBack, onDirtyChange }) {
-  const [accounts, setAccounts] = useState(() => {
-    try {
-      const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(stored)) return stored;
-    } catch {
-      // Storage may be unavailable in private browsing.
-    }
-    return [
-      {
-        id: "contoh",
-        name: "Nadia",
-        username: "nadia",
-        active: true,
-        permissions: ["explorer.view"],
-      },
-    ];
-  });
+  const [accounts, setAccounts] = useState([]);
+  const [permissions, setPermissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const user = useAuthStore((state) => state.user);
+  const setUser = useAuthStore((state) => state.setUser);
   const [form, setForm] = useState(null);
   const [password, setPassword] = useState("");
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  function updateAccounts(next) {
-    setAccounts(next);
+  async function loadAccounts() {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return true;
-    } catch {
-      setNotice("Data contoh hanya tersimpan selama halaman ini terbuka.");
-      return false;
+      const [accountResponse, permissionResponse] = await Promise.all([
+        api.get("/users"),
+        api.get("/permissions"),
+      ]);
+      setAccounts(accountResponse.data.data);
+      setPermissions(permissionResponse.data.data);
+      setLoadError("");
+    } catch (err) {
+      setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
+    } finally {
+      setLoading(false);
     }
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.get("/users"), api.get("/permissions")])
+      .then(([accountResponse, permissionResponse]) => {
+        if (!active) return;
+        setAccounts(accountResponse.data.data);
+        setPermissions(permissionResponse.data.data);
+      })
+      .catch((err) => {
+        if (active) setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function reloadAccounts() {
+    setLoading(true);
+    setLoadError("");
+    return loadAccounts();
   }
 
   function updateForm(changes) {
@@ -67,6 +90,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
   }
 
   function closeForm() {
+    if (busy) return;
     if (dirty && !window.confirm("Perubahan belum disimpan. Kembali ke daftar akun?")) return;
     setForm(null);
     setPassword("");
@@ -75,33 +99,68 @@ export default function AccessPage({ onBack, onDirtyChange }) {
     setError("");
   }
 
-  function save(event) {
+  async function save(event) {
     event.preventDefault();
-    const name = form.name.trim();
+    if (busy) return;
+    const name = form.display_name.trim();
     const username = form.username.trim();
     if (!name || !username || (!form.id && !password)) {
       setError("Isi nama, username, dan kata sandi untuk akun baru.");
       return;
     }
-    if (
-      accounts.some(
-        (account) =>
-          account.id !== form.id && account.username.toLowerCase() === username.toLowerCase(),
-      )
-    ) {
-      setError("Username sudah digunakan pada data contoh.");
+    if (!form.id && (password.length < 14 || new TextEncoder().encode(password).length > 72)) {
+      setError("Kata sandi minimal 14 karakter dan maksimal 72 byte.");
       return;
     }
-    const next = form.id
-      ? accounts.map((account) => (account.id === form.id ? { ...form, name, username } : account))
-      : [...accounts, { ...form, id: crypto.randomUUID(), name, username }];
-    const persisted = updateAccounts(next);
-    if (persisted) setNotice("Data contoh disimpan di tab ini.");
-    setForm(null);
-    setPassword("");
-    setDirty(false);
-    onDirtyChange(false);
     setError("");
+    setBusy(true);
+    try {
+      const payload = { display_name: name, username, permissions: form.permissions };
+      if (form.id) await api.put(`/users/${form.id}`, payload);
+      else await api.post("/users", { ...payload, password });
+      setForm(null);
+      setPassword("");
+      setDirty(false);
+      onDirtyChange(false);
+      setNotice(form.id ? "Akun dan izin diperbarui." : "Akun berhasil dibuat.");
+      await reloadAccounts();
+      if (form.id === user?.userId) {
+        try {
+          const response = await api.get("/auth/me");
+          setUser(response.data.data);
+        } catch {
+          /* Session is rechecked on the next request. */
+        }
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Gagal menyimpan akun."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeStatus(account) {
+    if (
+      busy ||
+      (account.is_active &&
+        !window.confirm(
+          `Nonaktifkan akun ${account.display_name}? Pengguna akan kehilangan akses.`,
+        ))
+    )
+      return;
+    setBusy(true);
+    setLoadError("");
+    try {
+      await api.patch(`/users/${account.id}/status`, { is_active: !account.is_active });
+      setNotice(
+        `Akun ${account.display_name} ${account.is_active ? "dinonaktifkan" : "diaktifkan"}.`,
+      );
+      await reloadAccounts();
+    } catch (err) {
+      setLoadError(getApiErrorMessage(err, "Gagal mengubah status akun."));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -128,36 +187,46 @@ export default function AccessPage({ onBack, onDirtyChange }) {
             <button
               type="button"
               className="btn btn-success"
+              disabled={loading || busy || Boolean(loadError)}
               onClick={() => {
                 setNotice("");
-                setForm({ name: "", username: "", active: true, permissions: [] });
+                setForm({ display_name: "", username: "", permissions: [] });
               }}
             >
               <Plus size={17} /> Tambah akun
             </button>
           )}
         </div>
-        <div className="access-preview-note">
-          <strong>Pratinjau frontend</strong>
-          <span>
-            Semua akun di halaman ini adalah data contoh pada tab ini. Akun belum dapat digunakan
-            untuk login.
-          </span>
-        </div>
+        {loadError && (
+          <div className="alert alert-danger" role="alert">
+            {loadError}{" "}
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm"
+              onClick={reloadAccounts}
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
         {notice && (
           <p className="access-notice" role="status">
             {notice}
           </p>
         )}
         {!form ? (
-          <section className="access-surface" aria-label="Daftar akun contoh">
+          <section className="access-surface" aria-label="Daftar akun">
             <div className="access-section-heading">
               <div>
                 <h2>Daftar akun</h2>
-                <p>{accounts.length} akun contoh</p>
+                <p>{loading ? "Memuat akun..." : `${accounts.length} akun`}</p>
               </div>
             </div>
-            {accounts.length ? (
+            {loading ? (
+              <p className="access-empty" role="status">
+                Memuat daftar akun...
+              </p>
+            ) : accounts.length ? (
               <div className="access-table-wrap">
                 <table className="access-table">
                   <thead>
@@ -173,14 +242,14 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                     {accounts.map((account) => (
                       <tr key={account.id}>
                         <td>
-                          <strong>{account.name}</strong>
+                          <strong>{account.display_name}</strong>
                         </td>
                         <td>{account.username}</td>
                         <td>
                           <span
-                            className={account.active ? "access-status active" : "access-status"}
+                            className={account.is_active ? "access-status active" : "access-status"}
                           >
-                            {account.active ? "Aktif" : "Nonaktif"}
+                            {account.is_active ? "Aktif" : "Nonaktif"}
                           </span>
                         </td>
                         <td>{account.permissions.length} izin</td>
@@ -189,6 +258,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                             <button
                               type="button"
                               className="btn btn-outline-success btn-sm"
+                              disabled={busy}
                               onClick={() => {
                                 setNotice("");
                                 setForm({ ...account, permissions: [...account.permissions] });
@@ -199,26 +269,15 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                             <button
                               type="button"
                               className="btn btn-outline-secondary btn-sm"
-                              onClick={() => {
-                                if (
-                                  !account.active ||
-                                  window.confirm(`Nonaktifkan akun contoh ${account.name}?`)
-                                ) {
-                                  const persisted = updateAccounts(
-                                    accounts.map((item) =>
-                                      item.id === account.id
-                                        ? { ...item, active: !item.active }
-                                        : item,
-                                    ),
-                                  );
-                                  if (persisted)
-                                    setNotice(
-                                      `Akun contoh ${account.name} ${account.active ? "dinonaktifkan" : "diaktifkan"}.`,
-                                    );
-                                }
-                              }}
+                              disabled={busy || (account.id === user?.userId && account.is_active)}
+                              title={
+                                account.id === user?.userId && account.is_active
+                                  ? "Akun sendiri tidak dapat dinonaktifkan"
+                                  : undefined
+                              }
+                              onClick={() => changeStatus(account)}
                             >
-                              {account.active ? "Nonaktifkan" : "Aktifkan"}
+                              {account.is_active ? "Nonaktifkan" : "Aktifkan"}
                             </button>
                           </div>
                         </td>
@@ -227,10 +286,8 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                   </tbody>
                 </table>
               </div>
-            ) : (
-              <p className="access-empty">
-                Belum ada akun contoh. Tekan Tambah akun untuk mencoba.
-              </p>
+            ) : loadError ? null : (
+              <p className="access-empty">Belum ada akun. Tekan Tambah akun untuk membuatnya.</p>
             )}
           </section>
         ) : (
@@ -242,9 +299,10 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                   Nama
                   <input
                     className="form-control"
-                    value={form.name}
+                    value={form.display_name}
                     maxLength={150}
-                    onChange={(event) => updateForm({ name: event.target.value })}
+                    disabled={busy}
+                    onChange={(event) => updateForm({ display_name: event.target.value })}
                     required
                   />
                 </label>
@@ -253,8 +311,9 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                   <input
                     className="form-control"
                     value={form.username}
-                    maxLength={100}
+                    maxLength={80}
                     autoComplete="off"
+                    disabled={busy}
                     onChange={(event) => updateForm({ username: event.target.value })}
                     required
                   />
@@ -267,6 +326,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                       type="password"
                       value={password}
                       autoComplete="new-password"
+                      disabled={busy}
                       onChange={(event) => {
                         setPassword(event.target.value);
                         setDirty(true);
@@ -274,7 +334,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                       }}
                       required
                     />
-                    <small>Kata sandi hanya untuk mencoba formulir dan tidak disimpan.</small>
+                    <small>Minimal 14 karakter, maksimal 72 byte.</small>
                   </label>
                 )}
               </div>
@@ -283,10 +343,18 @@ export default function AccessPage({ onBack, onDirtyChange }) {
               <legend>Hak akses</legend>
               <p>Pilih tindakan yang boleh dilakukan akun ini.</p>
               <div className="access-permissions">
-                {PERMISSIONS.map(([code, label]) => (
+                {permissions.map(({ code, name }) => (
                   <label key={code}>
                     <input
                       type="checkbox"
+                      disabled={
+                        busy || (form.id === user?.userId && code === "users.permissions.manage")
+                      }
+                      title={
+                        form.id === user?.userId && code === "users.permissions.manage"
+                          ? "Izin kelola akses sendiri tidak dapat dicabut"
+                          : undefined
+                      }
                       checked={form.permissions.includes(code)}
                       onChange={(event) =>
                         updateForm({
@@ -296,7 +364,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                         })
                       }
                     />
-                    <span>{label}</span>
+                    <span>{PERMISSION_LABELS[code] || name}</span>
                   </label>
                 ))}
               </div>
@@ -309,11 +377,16 @@ export default function AccessPage({ onBack, onDirtyChange }) {
             <div className="access-form-footer">
               <span>{dirty ? "Perubahan belum disimpan" : "Pilih akses yang dibutuhkan"}</span>
               <div>
-                <button type="button" className="btn btn-outline-secondary" onClick={closeForm}>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={closeForm}
+                  disabled={busy}
+                >
                   Batal
                 </button>
-                <button type="submit" className="btn btn-success">
-                  Simpan akun contoh
+                <button type="submit" className="btn btn-success" disabled={busy}>
+                  {busy ? "Menyimpan..." : "Simpan akun"}
                 </button>
               </div>
             </div>
