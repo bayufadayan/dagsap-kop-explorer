@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { formatMoney } from "../../explorer/helper/explorerFormat";
 import { prepareOfficialImport } from "../api/importsApi";
 import {
   chooseSheet,
@@ -390,8 +391,8 @@ export default function ImportInspectorModal({ onClose }) {
                           <td>{row.pic_name || "-"}</td>
                           <td>{row.account_code || "-"}</td>
                           <td className="kop-import-description">{row.description}</td>
-                          <td>{row.debit ?? "-"}</td>
-                          <td>{row.credit ?? "-"}</td>
+                          <td>{formatMoney(row.debit)}</td>
+                          <td>{formatMoney(row.credit)}</td>
                           <td>{row.period || "-"}</td>
                           <td>
                             {row.issues.length ? (

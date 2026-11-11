@@ -86,6 +86,14 @@ export function summarize(where) {
   });
 }
 
+export function findOpeningBalance(reportId) {
+  return db.transactions.findOne({
+    where: { report_id: reportId, deleted_at: null, record_type: 'opening_balance' },
+    attributes: ['reported_balance'],
+    raw: true,
+  });
+}
+
 export async function findFilterOptions(where) {
   const [periodRows, departmentRows, accountRows] = await Promise.all([
     db.transactions.findAll({

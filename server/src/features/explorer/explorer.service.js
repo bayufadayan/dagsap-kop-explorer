@@ -69,6 +69,45 @@ function viewFilters(actor) {
     : null;
 }
 
+function hasDetailFilters(filters = {}) {
+  return [
+    'period',
+    'department_id',
+    'account_id',
+    'record_type',
+    'q',
+    'date_from',
+    'date_to',
+  ].some((key) => filters[key]);
+}
+
+async function getReportBalanceSummary(actor, filters) {
+  const fixed = viewFilters(actor);
+  if (hasDetailFilters(filters) || hasDetailFilters(fixed || {})) return null;
+
+  const reports = filters.report_id
+    ? [await getReport(actor, filters.report_id)]
+    : await getReports(actor, { year: filters.year, month: filters.month });
+  if (reports.length !== 1) return null;
+
+  const report = reports[0];
+  const [opening, totals] = await Promise.all([
+    explorerRepository.findOpeningBalance(report.id),
+    explorerRepository.summarize({ report_id: report.id, deleted_at: null }),
+  ]);
+  if (opening?.reported_balance === null || opening?.reported_balance === undefined)
+    return null;
+
+  const openingCents = decimalToCents(opening.reported_balance);
+  const movementCents =
+    decimalToCents(totals?.total_debit) - decimalToCents(totals?.total_credit);
+  return {
+    opening_balance: centsToDecimal(openingCents),
+    ending_balance: centsToDecimal(openingCents + movementCents),
+    ending_label: 'Saldo akhir hitung',
+  };
+}
+
 // A shared Saved View restricts report metadata too, not only transaction rows.
 // Avoid exposing report months that contain no transaction within the fixed view.
 async function getSharedViewReportIds(actor) {
@@ -215,6 +254,7 @@ export async function getSummary(actor, filters) {
       total_debit: '0.00',
       total_credit: '0.00',
       net_movement: '0.00',
+      balance_summary: null,
     };
   }
   const totals = await explorerRepository.summarize(where);
@@ -225,6 +265,7 @@ export async function getSummary(actor, filters) {
     total_debit: centsToDecimal(debit),
     total_credit: centsToDecimal(credit),
     net_movement: centsToDecimal(debit - credit),
+    balance_summary: await getReportBalanceSummary(actor, filters),
   };
 }
 

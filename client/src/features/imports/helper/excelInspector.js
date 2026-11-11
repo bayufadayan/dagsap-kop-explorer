@@ -211,6 +211,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       rows: [],
       warnings: [`Mapping wajib belum lengkap: ${missing.join(", ")}`],
       totals: null,
+      footerSummary: null,
       counts: null,
       ready: false,
     };
@@ -222,12 +223,14 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       rows: [],
       warnings: ["Satu kolom Excel tidak boleh dipetakan ke dua field."],
       totals: null,
+      footerSummary: null,
       counts: null,
       ready: false,
     };
   const rows = [];
   const warnings = [];
   let footerFound = false;
+  let footerSummary = null;
   let skippedBlank = 0;
   for (let line = headerRow + 1; line <= Math.min(worksheet.rowCount, 20001); line++) {
     const source = worksheet.getRow(line);
@@ -260,6 +263,11 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       footerAmounts.every((field) => parseAmount(raw[field]) !== null);
     if (rows.length && footerHasNoIdentity && (labelledFooter || numericFooter)) {
       footerFound = true;
+      footerSummary = {
+        debit: text.debit ? parseAmount(raw.debit) : null,
+        credit: text.credit ? parseAmount(raw.credit) : null,
+        reported_balance: text.reported_balance ? parseAmount(raw.reported_balance) : null,
+      };
       break;
     }
     if (
@@ -326,6 +334,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
   return {
     rows,
     warnings,
+    footerSummary,
     counts: {
       total: rows.length,
       transactions: rows.filter((row) => row.record_type === "transaction").length,

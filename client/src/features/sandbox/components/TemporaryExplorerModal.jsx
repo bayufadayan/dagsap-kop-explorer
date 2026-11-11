@@ -9,7 +9,7 @@ import {
   LoaderCircle,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   chooseSheet,
@@ -23,6 +23,17 @@ import {
 import { inferReportPeriod } from "../helper/temporaryExplorer.js";
 
 export default function TemporaryExplorerModal({ onClose, onView }) {
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    dialogRef.current.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, []);
   const [file, setFile] = useState(null);
   const [workbook, setWorkbook] = useState(null);
   const [sheetName, setSheetName] = useState("");
@@ -126,6 +137,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     // are released when it unmounts. No backend, storage, or import request.
     onView({
       rows: preview.rows,
+      footerSummary: preview.footerSummary,
       warnings: preview.warnings,
       counts: preview.counts,
       partial: sheet.rowCount > 20000,
@@ -137,13 +149,13 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
   }
 
   return (
-    <div className="kop-sandbox-overlay" role="presentation">
-      <section
-        className="kop-sandbox-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="kop-sandbox-title"
-      >
+    <dialog
+      ref={dialogRef}
+      className="kop-sandbox-overlay"
+      aria-labelledby="kop-sandbox-title"
+      onCancel={onClose}
+    >
+      <section className="kop-sandbox-dialog">
         <header className="kop-sandbox-header">
           <div>
             <span className="kop-sandbox-eyebrow">
@@ -156,7 +168,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
             className="kop-sandbox-close"
             type="button"
             onClick={onClose}
-            aria-label="Tutup dan hapus data sementara"
+            aria-label="Tutup pemeriksaan Excel"
           >
             <X size={20} />
           </button>
@@ -165,9 +177,9 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
           <div className="kop-sandbox-notice">
             <CheckCircle2 size={18} />
             <span>
-              <strong>File hanya dibaca di browser.</strong> Tidak ada unggah ke server, import ke
-              MySQL, penyimpanan di localStorage atau Saved Views. Data dibuang saat keluar dari
-              halaman sementara.
+              <strong>File hanya dibaca di browser.</strong> Data tidak disimpan ke database. Tutup
+              pemeriksaan ini untuk kembali ke data sebelumnya, atau pilih Lihat Data untuk membuka
+              file baru.
             </span>
           </div>
           <div className="kop-sandbox-file">
@@ -370,6 +382,6 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
           </div>
         </footer>
       </section>
-    </div>
+    </dialog>
   );
 }

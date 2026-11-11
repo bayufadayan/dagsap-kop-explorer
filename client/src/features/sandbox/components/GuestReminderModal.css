@@ -1,0 +1,56 @@
+.guest-reminder-modal {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--kop-line);
+  border-radius: var(--kop-radius-surface);
+  background: var(--kop-paper);
+  color: var(--kop-ink);
+  box-shadow: var(--kop-shadow-dialog);
+  overflow: auto;
+}
+
+.guest-reminder-modal::backdrop {
+  background: rgba(19, 34, 25, 0.45);
+}
+
+.guest-reminder-content {
+  padding: clamp(22px, 4vw, 32px);
+}
+
+.guest-reminder-icon {
+  color: var(--kop-green-dark);
+  margin-bottom: 18px;
+}
+
+.guest-reminder-modal h2 {
+  margin: 0 0 16px;
+  font-size: clamp(23px, 3vw, 28px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.guest-reminder-modal p {
+  color: var(--kop-ink-soft);
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+
+.guest-reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.guest-reminder-actions button {
+  min-height: 44px;
+  flex: 1 1 150px;
+}
+
+.guest-reminder-actions .btn-kop:focus-visible {
+  background: var(--kop-green);
+  border-color: var(--kop-green);
+  color: white;
+}

@@ -20,6 +20,7 @@ export default function ExplorerPivot({
   onColumnChange,
   onMetricChange,
   onDrilldown,
+  getLocalDetails,
 }) {
   const dimensions = [
     { value: "date", label: "Tanggal transaksi" },
@@ -87,7 +88,8 @@ export default function ExplorerPivot({
           </p>
         </div>
         <span className="kop-pivot-live">
-          <span /> Live dari MySQL
+          {!getLocalDetails && <span />}{" "}
+          {getLocalDetails ? "Data Excel sementara" : "Live dari MySQL"}
         </span>
       </header>
       <div className="kop-pivot-controls">
@@ -252,6 +254,7 @@ export default function ExplorerPivot({
                             }
                             drilldown={combinedDrilldown(row, expanded.column)}
                             onDrilldown={onDrilldown}
+                            getLocalDetails={getLocalDetails}
                           />
                         </td>
                       </tr>

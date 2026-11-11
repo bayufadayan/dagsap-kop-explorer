@@ -25,7 +25,7 @@ export function formatTemporaryMoney(amount) {
   return `${amount?.startsWith("-") ? "-" : ""}Rp${whole},${(digits[1] || "00").padEnd(2, "0")}`;
 }
 
-function moneyToCents(amount) {
+export function moneyToCents(amount) {
   if (typeof amount !== "string" || !/^-?\d+\.\d{2}$/.test(amount)) return 0n;
   const negative = amount.startsWith("-");
   const [whole, fraction] = (negative ? amount.slice(1) : amount).split(".");
@@ -33,17 +33,61 @@ function moneyToCents(amount) {
   return negative ? -cents : cents;
 }
 
-function centsToMoney(value) {
+export function centsToMoney(value) {
   const sign = value < 0n ? "-" : "";
   const abs = value < 0n ? -value : value;
   return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
 }
 
 export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
+  const openingRows = rows.filter((row) => row.record_type === "opening_balance");
+  const sourceTransactions = rows.filter((row) => row.record_type === "transaction");
+  const openingBalance = openingRows.length === 1 ? openingRows[0].reported_balance || null : null;
+  const validSourceTransactions = sourceTransactions.filter((row) => !row.issues.length);
+  const calculatedEndingBalance =
+    openingBalance == null
+      ? null
+      : centsToMoney(
+          moneyToCents(openingBalance) +
+            validSourceTransactions.reduce(
+              (sum, row) => sum + moneyToCents(row.debit) - moneyToCents(row.credit),
+              0n,
+            ),
+        );
+  const lastTransaction = sourceTransactions.at(-1);
+  const balanceSummary = {
+    opening_balance: openingBalance,
+    calculated_ending_balance: calculatedEndingBalance,
+    ending_balance:
+      lastTransaction && !lastTransaction.issues.length
+        ? lastTransaction.reported_balance || null
+        : null,
+    ending_label: "Saldo akhir Excel",
+  };
   const query = String(filters.q || "")
     .trim()
     .toLocaleLowerCase("id-ID");
   const visible = rows.filter((row) => {
+    if (filters.date_from || filters.date_to) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.transaction_date || "")) return false;
+      if (filters.date_from && row.transaction_date < filters.date_from) return false;
+      if (filters.date_to && row.transaction_date > filters.date_to) return false;
+    }
+    const localDimensions = {
+      date: row.transaction_date,
+      month: String(row.transaction_date || "").slice(0, 7),
+      period: row.period,
+      department: row.department_name,
+      account: row.account_code,
+    };
+    if (
+      Object.entries(localDimensions).some(
+        ([dimension, value]) =>
+          Object.hasOwn(filters, `local_${dimension}`) &&
+          filters[`local_${dimension}`] !== (value || ""),
+      )
+    )
+      return false;
     if (filters.year && String(row.transaction_date || "").slice(0, 4) !== filters.year)
       return false;
     if (filters.month && String(row.transaction_date || "").slice(5, 7) !== filters.month)
@@ -97,7 +141,9 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
   const currentPage = Math.min(Math.max(Number(page) || 1, 1), totalPages);
 
   return {
+    filteredRows: visible,
     rows: visible.slice((currentPage - 1) * limit, currentPage * limit),
+    balanceSummary,
     page: currentPage,
     pages: totalPages,
     total: visible.length,

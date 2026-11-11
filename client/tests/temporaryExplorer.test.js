@@ -82,6 +82,26 @@ test("filtered totals only include valid transactions and exclude opening balanc
   assert.equal(result.summary.debit, "1000.75");
   assert.equal(result.summary.credit, "20000.00");
   assert.equal(result.summary.net, "-18999.25");
+  assert.equal(result.balanceSummary.opening_balance, "100000.00");
+  assert.equal(result.balanceSummary.calculated_ending_balance, "81000.75");
+  assert.equal(result.balanceSummary.ending_balance, null);
+});
+
+test("temporary report balances stay separate and do not change with transaction filters", () => {
+  const rows = parsed.rows.slice(0, 3);
+  const result = exploreTemporaryRows(rows, { account: "6200" });
+  assert.equal(result.summary.transactions, 1);
+  assert.equal(result.balanceSummary.opening_balance, "100000.00");
+  assert.equal(result.balanceSummary.ending_balance, "81000.75");
+  assert.equal(result.balanceSummary.ending_label, "Saldo akhir Excel");
+});
+
+test("temporary preview retains the Excel footer totals for direct comparison", () => {
+  assert.deepEqual(parsed.footerSummary, {
+    debit: "101000.75",
+    credit: "20000.00",
+    reported_balance: "81000.75",
+  });
 });
 
 test("search, period, PIC, department, account, validity filters", () => {
@@ -158,6 +178,29 @@ test("full-page year/month/type filters retain format validation and filter tota
     exploreTemporaryRows(parsed.rows, { record_type: "opening_balance" }).summary.debit,
     "0.00",
   );
+});
+
+test("temporary table shows all filtered rows with a frozen header and floating tools", async () => {
+  const page = await readFile(
+    new URL("../src/features/sandbox/components/TemporaryExplorerPage.jsx", import.meta.url),
+    "utf8",
+  );
+  const styles = await readFile(
+    new URL("../src/features/sandbox/components/TemporaryExplorerPage.css", import.meta.url),
+    "utf8",
+  );
+  const toolbarStyles = await readFile(
+    new URL("../src/features/home/FloatingToolbar.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(page, /Math\.max\(data\.rows\.length, 1\)/);
+  assert.match(page, /kop-temporary-table-sticky-head/);
+  assert.match(page, /primaryLabel="Saldo akhir"/);
+  assert.match(page, /calculated_ending_balance/);
+  assert.doesNotMatch(page, /kop-temporary-pagination|Baris per halaman/);
+  assert.match(styles, /\.kop-temporary-table-sticky-head\s*\{[^}]*position:\s*sticky/s);
+  assert.doesNotMatch(styles, /max-height:\s*max\(380px/);
+  assert.match(toolbarStyles, /\.floating-toolbar\s*\{[^}]*position:\s*fixed/s);
 });
 
 test("sort by credit or debit keeps totals and row identities", () => {

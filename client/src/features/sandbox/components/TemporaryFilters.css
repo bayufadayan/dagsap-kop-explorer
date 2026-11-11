@@ -1,0 +1,34 @@
+.temporary-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.temporary-filter-grid label {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  color: var(--kop-ink-soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+.temporary-filter-grid select,
+.temporary-filter-grid input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid var(--kop-line-strong);
+  border-radius: var(--kop-radius-control);
+  background: white;
+  color: var(--kop-ink);
+}
+.temporary-filter-form > button {
+  min-height: 44px;
+}
+@media (max-width: 420px) {
+  .temporary-filter-grid {
+    grid-template-columns: 1fr;
+  }
+}

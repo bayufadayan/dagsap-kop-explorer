@@ -17,6 +17,7 @@ export default function ExplorerChart({
   onDimensionChange,
   onMetricChange,
   onDrilldown,
+  local = false,
 }) {
   const [page, setPage] = useState(1);
   const groups = data?.groups || [];
@@ -75,7 +76,7 @@ export default function ExplorerChart({
           <p>Agregasi semua transaksi yang lolos filter, bukan hanya baris pada halaman tabel.</p>
         </div>
         <span className="kop-chart-live">
-          <span /> Live dari MySQL
+          {!local && <span />} {local ? "Data Excel sementara" : "Live dari MySQL"}
         </span>
       </header>
       <div className="kop-chart-controls">

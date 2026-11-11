@@ -1,0 +1,84 @@
+.login-modal {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--kop-line);
+  border-radius: var(--kop-radius-surface);
+  color: var(--kop-ink);
+  background: var(--kop-paper);
+  box-shadow: var(--kop-shadow-dialog);
+  overflow: auto;
+}
+
+.login-modal::backdrop {
+  background: rgba(19, 34, 25, 0.45);
+}
+
+.login-modal-content {
+  padding: clamp(22px, 4vw, 32px);
+}
+
+.login-modal header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.login-modal h2 {
+  margin: 0 0 10px;
+  font-size: clamp(23px, 3vw, 28px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.login-modal header p,
+.login-modal-note {
+  color: var(--kop-ink-soft);
+  line-height: 1.6;
+}
+
+.login-modal header button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--kop-line);
+  border-radius: var(--kop-radius-control);
+  color: var(--kop-ink-soft);
+  background: var(--kop-paper);
+}
+
+.login-modal form {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.login-modal label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.login-modal input {
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.login-modal form > button {
+  margin-top: 12px;
+}
+
+.login-modal-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 20px 0 0;
+  font-size: 12px;
+}
+
+.login-modal-note svg {
+  flex: none;
+  margin-top: 3px;
+}

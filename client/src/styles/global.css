@@ -1,12 +1,25 @@
+@font-face {
+  font-family: "Manrope";
+  src: url("../assets/fonts/Manrope-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("../assets/fonts/BricolageGrotesque-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
+  --kop-font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --kop-font-heading: "Bricolage Grotesque", var(--kop-font-body);
+  --bs-body-font-family: var(--kop-font-body);
   color-scheme: light;
-  font-family:
-    "Segoe UI Variable",
-    "Segoe UI",
-    Aptos,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--kop-font-body);
   color: #17211c;
   background: #f3f5f1;
   font-synthesis: none;
@@ -39,9 +52,17 @@ html {
 
 body {
   margin: 0;
+  font-family: var(--kop-font-body);
   min-width: 320px;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+.login-wordmark,
+.explorer-heading h1,
+.kop-temporary-heading h1 {
+  font-family: var(--kop-font-heading);
+  font-optical-sizing: auto;
 }
 
 .btn-kop {

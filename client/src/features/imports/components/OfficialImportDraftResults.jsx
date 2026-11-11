@@ -15,13 +15,15 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
   const [committed, setCommitted] = useState(false);
   const reconciliation = draft.reconciliation;
   const balances = reconciliation.balance_checks;
+  const previousBalance = reconciliation.previous_period_balance_check;
   const totals = reconciliation.totals;
 
   function formatRupiah(value) {
     if (value === null || value === undefined) return "-";
     const [whole, fraction = "00"] = String(value).split(".");
-    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return `Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
+    const negative = whole.startsWith("-");
+    const grouped = (negative ? whole.slice(1) : whole).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return `${negative ? "-" : ""}Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
   }
 
   async function loadRows(nextPage) {
@@ -84,6 +86,33 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
           Rekonsiliasi: <strong>{reconciliation.status}</strong>. {reconciliation.reason}
         </span>
       </div>
+      {previousBalance && (
+        <div
+          className={`kop-reconciliation-details ${previousBalance.status === "mismatch" ? "kop-reconciliation-mismatch" : ""}`}
+        >
+          <strong>Pencocokan saldo antarbulan</strong>
+          {previousBalance.status === "matched" ? (
+            <div>
+              Saldo awal file {formatRupiah(previousBalance.current_opening_balance)} cocok dengan
+              saldo akhir hitung laporan{" "}
+              {String(previousBalance.previous_report.month).padStart(2, "0")}/
+              {previousBalance.previous_report.year} (
+              {formatRupiah(previousBalance.previous_ending_balance)}).
+            </div>
+          ) : previousBalance.status === "mismatch" ? (
+            <div>
+              Saldo awal file {formatRupiah(previousBalance.current_opening_balance)} berbeda dari
+              saldo akhir hitung laporan{" "}
+              {String(previousBalance.previous_report.month).padStart(2, "0")}/
+              {previousBalance.previous_report.year} (
+              {formatRupiah(previousBalance.previous_ending_balance)}). Selisih{" "}
+              {formatRupiah(previousBalance.difference)}.
+            </div>
+          ) : (
+            <div>Belum dibandingkan: {previousBalance.reason}.</div>
+          )}
+        </div>
+      )}
       {totals?.footer && (
         <div className="kop-reconciliation-details">
           <strong>Rekap Excel (baris {reconciliation.footer_row})</strong>

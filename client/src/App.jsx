@@ -1,12 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import api from "./api/client";
 import { prepareCsrf } from "./api/client";
-import LoginPage from "./features/auth/LoginPage";
 import ExplorerHome from "./features/home/ExplorerHome";
+import PublicExplorer from "./features/sandbox/components/PublicExplorer";
 import { useAuthStore } from "./stores/useAuthStore";
 
 export default function App() {
+  const [temporaryData, setTemporaryData] = useState(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [guestReminderDismissed, setGuestReminderDismissed] = useState(false);
   const user = useAuthStore((state) => state.user);
   const ready = useAuthStore((state) => state.ready);
   const setUser = useAuthStore((state) => state.setUser);
@@ -44,5 +47,17 @@ export default function App() {
         <p>Menyiapkan ruang kerja KOP Explorer</p>
       </main>
     );
-  return user ? <ExplorerHome /> : <LoginPage />;
+  return user && workspaceOpen ? (
+    <ExplorerHome onTemporary={() => setWorkspaceOpen(false)} />
+  ) : (
+    <PublicExplorer
+      data={temporaryData}
+      onDataChange={setTemporaryData}
+      user={user}
+      onWorkspace={() => setWorkspaceOpen(true)}
+      onAuthenticated={() => setWorkspaceOpen(!temporaryData)}
+      showReminder={!user && !guestReminderDismissed}
+      onDismissReminder={() => setGuestReminderDismissed(true)}
+    />
+  );
 }
