@@ -4,6 +4,7 @@ import { Op } from 'sequelize';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
+import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
 import { snapshotTransaction } from '../explorer/transactionEdit.service.js';
 import { normalizeMasterName, snapshotMaster } from '../masters/masters.helper.js';
 import { assessTransactionRollback } from './imports.rollbackPolicy.js';
@@ -154,6 +155,8 @@ async function loadRollback(actor, id, transaction) {
     lock: transaction?.LOCK?.UPDATE,
   });
   if (!batch) throw new AppError('Batch tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
+  if (!canAccessOrigin(actor, batch.asal_kop))
+    throw new AppError('Batch tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
   if (!['committed', 'partially_rolled_back'].includes(batch.status))
     throw new AppError(
       'Batch bukan import aktif yang bisa dibatalkan',
@@ -210,6 +213,14 @@ async function loadRollback(actor, id, transaction) {
       recordById.get(row.transaction_id),
       revisionByRow.get(row.id)
     );
+    const record = recordById.get(row.transaction_id);
+    const revision = revisionByRow.get(row.id);
+    if (
+      verdict.state === 'safe' &&
+      (!canAccessOrigin(actor, record.asal_kop) ||
+        (revision.before_data && !canAccessOrigin(actor, revision.before_data.asal_kop)))
+    )
+      verdict = { state: 'blocked', reason: 'Transaksi berada di luar cakupan Asal KOP' };
     if (verdict.state === 'safe' && affectedCount.get(row.transaction_id) > 1)
       verdict = {
         state: 'blocked',
@@ -217,8 +228,8 @@ async function loadRollback(actor, id, transaction) {
       };
     return {
       row,
-      revision: revisionByRow.get(row.id),
-      record: recordById.get(row.transaction_id),
+      revision,
+      record,
       verdict,
     };
   });
@@ -245,7 +256,10 @@ export async function listRollbackBatches(actor) {
   if (actor.accessType !== 'user' || actor.scopeType !== 'all')
     throw new AppError('Tidak memiliki akses rollback', 403, 'FORBIDDEN');
   const records = await db.import_batches.findAll({
-    where: { status: { [Op.in]: ['committed', 'partially_rolled_back', 'rolled_back'] } },
+    where: {
+      status: { [Op.in]: ['committed', 'partially_rolled_back', 'rolled_back'] },
+      ...originScopeWhere(actor, 'import_batches'),
+    },
     order: [['committed_at', 'DESC']],
     limit: 60,
     attributes: [
@@ -287,10 +301,15 @@ export async function previewImportRollback(actor, id) {
   )) {
     const verdict = data.compensatedIds.has(revision.id)
       ? { state: 'reverted' }
-      : await evaluateMaster(revision, undefined, {
-          deletedTransactionIds,
-          deactivatedPicIds,
-        });
+      : actor.originScope !== null
+        ? {
+            state: 'blocked',
+            reason: 'Perubahan master bersama memerlukan cakupan Semua Asal KOP',
+          }
+        : await evaluateMaster(revision, undefined, {
+            deletedTransactionIds,
+            deactivatedPicIds,
+          });
     if (
       revision.entity_type === 'pic_mapping' &&
       revision.action === 'create' &&
@@ -397,6 +416,13 @@ export async function rollbackImportBatch(actor, id, input) {
     });
     for (const revision of orderedMasters) {
       if (data.compensatedIds.has(revision.id)) continue;
+      if (actor.originScope !== null) {
+        conflicts.push({
+          master_id: revision.entity_id,
+          reason: 'Perubahan master bersama memerlukan cakupan Semua Asal KOP',
+        });
+        continue;
+      }
       const verdict = await evaluateMaster(revision, transaction);
       if (verdict.state !== 'safe') {
         conflicts.push({ master_id: revision.entity_id, reason: verdict.reason });

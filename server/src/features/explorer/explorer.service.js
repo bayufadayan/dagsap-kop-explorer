@@ -3,6 +3,7 @@ import { Op } from 'sequelize';
 import { db } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
 
 function decimalToCents(value) {
@@ -54,9 +55,11 @@ export function serializeTransaction(model, actor) {
     origin_import_batch: row.origin_import_batch
       ? {
           id: row.origin_import_batch.id,
-          label: actor.permissions.includes('imports.history.view')
-            ? row.origin_import_batch.filename
-            : 'Import',
+          label:
+            actor.permissions.includes('imports.history.view') &&
+            canAccessOrigin(actor, row.origin_import_batch.asal_kop)
+              ? row.origin_import_batch.filename
+              : 'Import',
           color: row.origin_import_batch.color,
         }
       : null,
@@ -122,7 +125,7 @@ async function getReportBalanceSummary(actor, filters) {
 // A shared Saved View restricts report metadata too, not only transaction rows.
 // Avoid exposing report months that contain no transaction within the fixed view.
 async function getSharedViewReportIds(actor) {
-  if (!viewFilters(actor)) return null;
+  if (!viewFilters(actor) && actor.originScope === null) return null;
   const visibleRows = await db.transactions.findAll({
     where: await buildTransactionWhere(actor, {}),
     attributes: ['report_id'],
@@ -192,7 +195,12 @@ function filterConditions(filters) {
 
 export async function buildTransactionWhere(actor, filters) {
   const reportScope = await resolveReportWhere(actor, filters);
-  const conditions = [{ deleted_at: null }, reportScope, filterConditions(filters)];
+  const conditions = [
+    { deleted_at: null },
+    reportScope,
+    originScopeWhere(actor),
+    filterConditions(filters),
+  ];
   const fixed = viewFilters(actor);
   if (fixed) conditions.push(filterConditions(fixed));
   return { [Op.and]: conditions };

@@ -14,7 +14,7 @@ const detailIncludes = [
   {
     model: db.import_batches,
     as: 'origin_import_batch',
-    attributes: ['id', 'color', 'filename', 'committed_at'],
+    attributes: ['id', 'color', 'filename', 'committed_at', 'asal_kop'],
     required: false,
   },
 ];

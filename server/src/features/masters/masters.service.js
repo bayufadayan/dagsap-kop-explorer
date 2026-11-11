@@ -205,6 +205,12 @@ export async function createMaster(type, actor, input) {
 }
 
 export async function updateMaster(type, id, actor, input) {
+  if (actor.originScope !== null)
+    throw new AppError(
+      'Perubahan master bersama memerlukan cakupan Semua Asal KOP',
+      403,
+      'ORIGIN_SCOPE_MASTER_RESTRICTED'
+    );
   if (actor.scopeType === 'report')
     throw new AppError(
       'Pengelolaan master memerlukan akses seluruh laporan',

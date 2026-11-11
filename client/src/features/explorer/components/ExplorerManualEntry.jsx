@@ -3,6 +3,7 @@ import "./ExplorerManualEntry.css";
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useAuthStore } from "../../../stores/useAuthStore";
 import { parseAmount } from "../../imports/helper/excelInspector";
 import {
   formatMoneyInput,
@@ -74,6 +75,7 @@ export default function ExplorerManualEntry({
   canOverwrite,
   onManageMasters,
 }) {
+  const user = useAuthStore((state) => state.user);
   const formRef = useRef(null);
   const reviewRef = useRef(null);
   const inputRefs = useRef({});
@@ -349,56 +351,73 @@ export default function ExplorerManualEntry({
                       const fieldError = reviewRow?.field_errors?.[field] || localAmountError;
                       return (
                         <td key={field}>
-                          <input
-                            ref={(element) => {
-                              const key = `${index + 1}:${field}`;
-                              if (element) inputRefs.current[key] = element;
-                              else delete inputRefs.current[key];
-                            }}
-                            type={type === "date" ? "date" : "text"}
-                            inputMode={type === "money" ? "decimal" : undefined}
-                            maxLength={
-                              field === "period"
-                                ? 20
-                                : field === "department_name"
-                                  ? 150
-                                  : field === "account_code"
-                                    ? 40
-                                    : field === "account_name"
-                                      ? 180
-                                      : field === "pic_name"
-                                        ? 150
-                                        : field === "reference_no"
-                                          ? 120
-                                          : field === "description"
-                                            ? 10000
-                                            : field === "depo_cabang" || field === "asal_kop"
-                                              ? 150
-                                              : undefined
-                            }
-                            disabled={busy}
-                            value={type === "money" ? formatMoneyInput(row[field]) : row[field]}
-                            onChange={(event) => updateField(row.key, field, type, event)}
-                            onBlur={
-                              type === "money"
-                                ? () =>
-                                    setTouchedAmounts((current) => ({
-                                      ...current,
-                                      [`${row.key}:${field}`]: true,
-                                    }))
-                                : undefined
-                            }
-                            aria-label={`Baris ${index + 1}: ${label}`}
-                            aria-invalid={Boolean(fieldError)}
-                            aria-describedby={
-                              [
-                                type === "money" ? "explorer-manual-entry-hint" : null,
-                                fieldError ? fieldId : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" ") || undefined
-                            }
-                          />
+                          {field === "asal_kop" && Array.isArray(user?.originScope) ? (
+                            <select
+                              className="form-select form-select-sm"
+                              value={row.asal_kop}
+                              disabled={busy}
+                              aria-label={`Baris ${index + 1}: ${label}`}
+                              onChange={(event) => updateRow(row.key, field, event.target.value)}
+                            >
+                              <option value="">Pilih Asal KOP</option>
+                              {user.originScope.map((origin) => (
+                                <option key={origin} value={origin}>
+                                  {origin}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              ref={(element) => {
+                                const key = `${index + 1}:${field}`;
+                                if (element) inputRefs.current[key] = element;
+                                else delete inputRefs.current[key];
+                              }}
+                              type={type === "date" ? "date" : "text"}
+                              inputMode={type === "money" ? "decimal" : undefined}
+                              maxLength={
+                                field === "period"
+                                  ? 20
+                                  : field === "department_name"
+                                    ? 150
+                                    : field === "account_code"
+                                      ? 40
+                                      : field === "account_name"
+                                        ? 180
+                                        : field === "pic_name"
+                                          ? 150
+                                          : field === "reference_no"
+                                            ? 120
+                                            : field === "description"
+                                              ? 10000
+                                              : field === "depo_cabang" || field === "asal_kop"
+                                                ? 150
+                                                : undefined
+                              }
+                              disabled={busy}
+                              value={type === "money" ? formatMoneyInput(row[field]) : row[field]}
+                              onChange={(event) => updateField(row.key, field, type, event)}
+                              onBlur={
+                                type === "money"
+                                  ? () =>
+                                      setTouchedAmounts((current) => ({
+                                        ...current,
+                                        [`${row.key}:${field}`]: true,
+                                      }))
+                                  : undefined
+                              }
+                              aria-label={`Baris ${index + 1}: ${label}`}
+                              aria-invalid={Boolean(fieldError)}
+                              aria-describedby={
+                                [
+                                  type === "money" ? "explorer-manual-entry-hint" : null,
+                                  fieldError ? fieldId : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" ") || undefined
+                              }
+                            />
+                          )}
                           {fieldError && (
                             <span id={fieldId} className="explorer-manual-field-error">
                               {fieldError}

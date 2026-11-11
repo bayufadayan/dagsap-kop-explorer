@@ -5,6 +5,11 @@ import { Op } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import {
+  assertOriginScope,
+  canAccessOrigin,
+  originScopeWhere,
+} from '../../shared/originScope.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import {
   classifyImportRow,
@@ -21,6 +26,7 @@ import {
 } from './imports.parser.js';
 
 export function canMutateBatch(actor, batch) {
+  if (!canAccessOrigin(actor, batch.asal_kop)) return false;
   if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
   if (actor.accessType === 'user') return batch.initiated_by_user_id === actor.userId;
   return (
@@ -30,6 +36,7 @@ export function canMutateBatch(actor, batch) {
 }
 
 export function canAccessBatch(actor, batch) {
+  if (!canAccessOrigin(actor, batch.asal_kop)) return false;
   if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
   if (actor.accessType === 'user') {
     return (
@@ -50,6 +57,7 @@ function colorFromId(id) {
 }
 
 export async function prepareOfficialImport(actor, file, fields) {
+  assertOriginScope(actor, fields.asal_kop);
   if (
     !file ||
     !/\.xlsx?$/i.test(file.originalname) ||
@@ -174,6 +182,7 @@ export async function prepareOfficialImport(actor, file, fields) {
         where: {
           report_id: report.id,
           [Op.or]: [{ asal_kop: fields.asal_kop }, { asal_kop: null }],
+          [Op.and]: [originScopeWhere(actor)],
           deleted_at: null,
         },
         attributes: [

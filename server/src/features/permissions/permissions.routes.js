@@ -12,6 +12,11 @@ import {
 } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
+import {
+  canAccessOrigin,
+  normalizeOrigin,
+  originScopeWhere,
+} from '../../shared/originScope.js';
 
 export const permissionRoutes = Router();
 // Keep the management guard scoped to its own URLs. Other /api/v1 routes
@@ -32,7 +37,14 @@ permissionRoutes.get('/permissions', async (req, res) => {
 permissionRoutes.get('/users', async (req, res) => {
   const [rows, assignments, permissions] = await Promise.all([
     db.users.findAll({
-      attributes: ['id', 'username', 'display_name', 'is_active', 'created_at'],
+      attributes: [
+        'id',
+        'username',
+        'display_name',
+        'origin_scope',
+        'is_active',
+        'created_at',
+      ],
       order: [['created_at', 'ASC']],
     }),
     db.user_permissions.findAll({ attributes: ['user_id', 'permission_id'] }),
@@ -50,6 +62,42 @@ permissionRoutes.get('/users', async (req, res) => {
     rows.map((row) => ({ ...row.toJSON(), permissions: byUser.get(row.id) || [] }))
   );
 });
+permissionRoutes.get('/users/origins/available', async (req, res) => {
+  const rows = await db.transactions.findAll({
+    where: originScopeWhere(req.actor),
+    attributes: ['asal_kop'],
+    group: ['asal_kop'],
+    raw: true,
+  });
+  const names = [
+    ...new Set([
+      ...rows.map((row) => row.asal_kop).filter(Boolean),
+      ...(req.actor.originScope || []),
+    ]),
+  ];
+  return success(
+    res,
+    names.sort((a, b) => a.localeCompare(b, 'id'))
+  );
+});
+
+function assertManageScope(actor, scope) {
+  if (actor.originScope === null) return;
+  if (!Array.isArray(scope) || scope.some((origin) => !canAccessOrigin(actor, origin)))
+    throw new AppError(
+      'Tidak dapat mengelola akun di luar cakupan Asal KOP sendiri',
+      403,
+      'ORIGIN_OUT_OF_SCOPE'
+    );
+}
+
+function checkedScope(scope) {
+  if (scope === null) return null;
+  const cleaned = scope.map((item) => item.trim());
+  if (new Set(cleaned.map(normalizeOrigin)).size !== cleaned.length)
+    throw new AppError('Asal KOP duplikat', 422, 'DUPLICATE_ORIGIN');
+  return cleaned;
+}
 permissionRoutes.get('/users/:id/permissions', async (req, res) => {
   const rows = await db.user_permissions.findAll({ where: { user_id: req.params.id } });
   const all = await db.permissions.findAll({
@@ -72,6 +120,7 @@ permissionRoutes.put('/users/:id/permissions', async (req, res) => {
       lock: transaction.LOCK.UPDATE,
     });
     if (!target) throw new AppError('User tidak ditemukan', 404, 'USER_NOT_FOUND');
+    assertManageScope(req.actor, target.origin_scope);
     return replaceAccountPermissions(
       target,
       body.permissions,
@@ -89,6 +138,12 @@ const accountSchema = z
     username: z.string().trim().min(1).max(80),
     display_name: z.string().trim().min(1).max(150),
     permissions: z.array(z.string().max(100)).max(100),
+    origin_scope: z
+      .array(z.string().trim().min(1).max(150))
+      .min(1)
+      .max(500)
+      .nullable()
+      .optional(),
   })
   .strict();
 const createAccountSchema = accountSchema.extend({
@@ -167,12 +222,20 @@ async function saveAccount(req, res, isNew) {
     await sequelize.transaction(async (transaction) => {
       const now = new Date();
       let target;
+      const requestedScope =
+        body.origin_scope === undefined
+          ? isNew
+            ? null
+            : undefined
+          : checkedScope(body.origin_scope);
+      if (requestedScope !== undefined) assertManageScope(req.actor, requestedScope);
       if (isNew) {
         target = await db.users.create(
           {
             id,
             username: body.username,
             display_name: body.display_name,
+            origin_scope: requestedScope,
             password_hash: passwordHash,
             is_active: true,
             created_at: now,
@@ -186,10 +249,15 @@ async function saveAccount(req, res, isNew) {
           lock: transaction.LOCK.UPDATE,
         });
         if (!target) throw new AppError('Akun tidak ditemukan', 404, 'USER_NOT_FOUND');
+        assertManageScope(req.actor, target.origin_scope);
       }
       const before = isNew
         ? null
-        : { username: target.username, display_name: target.display_name };
+        : {
+            username: target.username,
+            display_name: target.display_name,
+            origin_scope: target.origin_scope,
+          };
       await replaceAccountPermissions(
         target,
         body.permissions,
@@ -199,10 +267,19 @@ async function saveAccount(req, res, isNew) {
       );
       if (!isNew)
         await target.update(
-          { username: body.username, display_name: body.display_name, updated_at: now },
+          {
+            username: body.username,
+            display_name: body.display_name,
+            ...(requestedScope !== undefined ? { origin_scope: requestedScope } : {}),
+            updated_at: now,
+          },
           { transaction }
         );
-      const after = { username: body.username, display_name: body.display_name };
+      const after = {
+        username: body.username,
+        display_name: body.display_name,
+        origin_scope: requestedScope === undefined ? target.origin_scope : requestedScope,
+      };
       if (isNew || JSON.stringify(before) !== JSON.stringify(after)) {
         await db.access_audit_logs.create(
           {
@@ -249,6 +326,7 @@ permissionRoutes.patch('/users/:id/status', async (req, res) => {
       lock: transaction.LOCK.UPDATE,
     });
     if (!target) throw new AppError('Akun tidak ditemukan', 404, 'USER_NOT_FOUND');
+    assertManageScope(req.actor, target.origin_scope);
     if (Boolean(target.is_active) === active) return;
     const now = new Date();
     await target.update({ is_active: active, updated_at: now }, { transaction });

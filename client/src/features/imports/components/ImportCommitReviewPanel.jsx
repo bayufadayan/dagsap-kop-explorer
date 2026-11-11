@@ -221,7 +221,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
                   <label className="kop-review-master-choice">
                     <input
                       type="checkbox"
-                      disabled={!review.can_manage_master}
+                      disabled={!review.can_manage_master || !review.can_update_shared_master}
                       checked={accountUpdates.some(
                         (entry) => entry.code === item.code && entry.name === item.excel_name,
                       )}

@@ -261,7 +261,16 @@ export default function MasterSettingsPanel({ onClose }) {
                                   <td className="text-secondary">{row.version}</td>
                                   <td>
                                     <div className="master-row-actions">
-                                      <button type="button" onClick={() => openEditor(row)}>
+                                      <button
+                                        type="button"
+                                        disabled={user?.originScope !== null}
+                                        title={
+                                          user?.originScope !== null
+                                            ? "Perubahan master bersama memerlukan cakupan Semua Asal KOP"
+                                            : undefined
+                                        }
+                                        onClick={() => openEditor(row)}
+                                      >
                                         Ubah
                                       </button>
                                       {canAudit && (

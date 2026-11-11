@@ -30,6 +30,8 @@ const PERMISSION_LABELS = Object.fromEntries([
 export default function AccessPage({ onBack, onDirtyChange }) {
   const [accounts, setAccounts] = useState([]);
   const [permissions, setPermissions] = useState([]);
+  const [origins, setOrigins] = useState([]);
+  const [newOrigin, setNewOrigin] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -40,15 +42,24 @@ export default function AccessPage({ onBack, onDirtyChange }) {
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const permissionCodes = permissions.map(({ code }) => code);
+  const selectedPermissionCount = permissionCodes.filter((code) =>
+    form?.permissions.includes(code),
+  ).length;
+  const allPermissionsSelected =
+    permissionCodes.length > 0 && selectedPermissionCount === permissionCodes.length;
+  const somePermissionsSelected = selectedPermissionCount > 0 && !allPermissionsSelected;
 
   async function loadAccounts() {
     try {
-      const [accountResponse, permissionResponse] = await Promise.all([
+      const [accountResponse, permissionResponse, originResponse] = await Promise.all([
         api.get("/users"),
         api.get("/permissions"),
+        api.get("/users/origins/available"),
       ]);
       setAccounts(accountResponse.data.data);
       setPermissions(permissionResponse.data.data);
+      setOrigins(originResponse.data.data);
       setLoadError("");
     } catch (err) {
       setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
@@ -59,11 +70,12 @@ export default function AccessPage({ onBack, onDirtyChange }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get("/users"), api.get("/permissions")])
-      .then(([accountResponse, permissionResponse]) => {
+    Promise.all([api.get("/users"), api.get("/permissions"), api.get("/users/origins/available")])
+      .then(([accountResponse, permissionResponse, originResponse]) => {
         if (!active) return;
         setAccounts(accountResponse.data.data);
         setPermissions(permissionResponse.data.data);
+        setOrigins(originResponse.data.data);
       })
       .catch((err) => {
         if (active) setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
@@ -112,10 +124,19 @@ export default function AccessPage({ onBack, onDirtyChange }) {
       setError("Kata sandi minimal 14 karakter dan maksimal 72 byte.");
       return;
     }
+    if (Array.isArray(form.origin_scope) && !form.origin_scope.length) {
+      setError("Pilih setidaknya satu Asal KOP atau pilih semua.");
+      return;
+    }
     setError("");
     setBusy(true);
     try {
-      const payload = { display_name: name, username, permissions: form.permissions };
+      const payload = {
+        display_name: name,
+        username,
+        permissions: form.permissions,
+        origin_scope: form.origin_scope,
+      };
       if (form.id) await api.put(`/users/${form.id}`, payload);
       else await api.post("/users", { ...payload, password });
       setForm(null);
@@ -190,7 +211,13 @@ export default function AccessPage({ onBack, onDirtyChange }) {
               disabled={loading || busy || Boolean(loadError)}
               onClick={() => {
                 setNotice("");
-                setForm({ display_name: "", username: "", permissions: [] });
+                setNewOrigin("");
+                setForm({
+                  display_name: "",
+                  username: "",
+                  permissions: [],
+                  origin_scope: user?.originScope === null ? null : [],
+                });
               }}
             >
               <Plus size={17} /> Tambah akun
@@ -261,7 +288,14 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                               disabled={busy}
                               onClick={() => {
                                 setNotice("");
-                                setForm({ ...account, permissions: [...account.permissions] });
+                                setNewOrigin("");
+                                setForm({
+                                  ...account,
+                                  permissions: [...account.permissions],
+                                  origin_scope: account.origin_scope
+                                    ? [...account.origin_scope]
+                                    : null,
+                                });
                               }}
                             >
                               Atur akses
@@ -340,8 +374,101 @@ export default function AccessPage({ onBack, onDirtyChange }) {
               </div>
             </section>
             <fieldset>
+              <legend>Cakupan Asal KOP</legend>
+              <p>
+                Pilih data Asal KOP yang dapat diakses akun ini. Data tanpa Asal KOP hanya tersedia
+                bagi akun dengan akses semua.
+              </p>
+              <div className="access-permissions">
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={busy || user?.originScope !== null}
+                    checked={form.origin_scope === null}
+                    onChange={(event) =>
+                      updateForm({ origin_scope: event.target.checked ? null : [] })
+                    }
+                  />
+                  <span>Semua Asal KOP</span>
+                </label>
+                {[...new Set([...origins, ...(form.origin_scope || [])])].map((origin) => (
+                  <label key={origin}>
+                    <input
+                      type="checkbox"
+                      disabled={
+                        busy ||
+                        form.origin_scope === null ||
+                        (user?.originScope !== null && !user?.originScope?.includes(origin))
+                      }
+                      checked={form.origin_scope === null || form.origin_scope.includes(origin)}
+                      onChange={(event) =>
+                        updateForm({
+                          origin_scope: event.target.checked
+                            ? [...form.origin_scope, origin]
+                            : form.origin_scope.filter((item) => item !== origin),
+                        })
+                      }
+                    />
+                    <span>{origin}</span>
+                  </label>
+                ))}
+              </div>
+              {form.origin_scope !== null && user?.originScope === null && (
+                <div className="access-fields">
+                  <label>
+                    Asal KOP lain
+                    <input
+                      className="form-control"
+                      value={newOrigin}
+                      maxLength={150}
+                      disabled={busy}
+                      onChange={(event) => setNewOrigin(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-outline-success"
+                    disabled={busy || !newOrigin.trim()}
+                    onClick={() => {
+                      const value = newOrigin.trim().replace(/\s+/g, " ");
+                      const existing = [...origins, ...form.origin_scope].find(
+                        (name) =>
+                          name.toLocaleLowerCase("id-ID") === value.toLocaleLowerCase("id-ID"),
+                      );
+                      const name = existing || value;
+                      if (!form.origin_scope.includes(name))
+                        updateForm({ origin_scope: [...form.origin_scope, name] });
+                      setNewOrigin("");
+                    }}
+                  >
+                    Tambahkan pilihan
+                  </button>
+                </div>
+              )}
+            </fieldset>
+            <fieldset>
               <legend>Hak akses</legend>
               <p>Pilih tindakan yang boleh dilakukan akun ini.</p>
+              <label className="access-permission-select-all">
+                <input
+                  type="checkbox"
+                  checked={allPermissionsSelected}
+                  disabled={busy || permissions.length === 0}
+                  ref={(input) => {
+                    if (input) input.indeterminate = somePermissionsSelected;
+                  }}
+                  onChange={(event) =>
+                    updateForm({
+                      permissions: event.target.checked
+                        ? permissionCodes
+                        : form.id === user?.userId
+                          ? form.permissions.filter((code) => code === "users.permissions.manage")
+                          : [],
+                    })
+                  }
+                />
+                <span>Pilih semua</span>
+              </label>
               <div className="access-permissions">
                 {permissions.map(({ code, name }) => (
                   <label key={code}>

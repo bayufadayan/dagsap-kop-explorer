@@ -461,31 +461,52 @@ export default function ImportInspectorModal({ onClose }) {
               <div className="kop-import-controls">
                 <label>
                   Asal KOP <span className="text-danger">*</span>
-                  <input
-                    className="form-control form-control-sm"
-                    value={asalKop}
-                    maxLength={150}
-                    list="kop-origin-list"
-                    onChange={(event) => {
-                      setAsalKop(event.target.value);
-                      setServerDraft(null);
-                    }}
-                    placeholder="Pilih atau ketik asal KOP"
-                  />
+                  {Array.isArray(user?.originScope) ? (
+                    <select
+                      className="form-select form-select-sm"
+                      value={asalKop}
+                      onChange={(event) => {
+                        setAsalKop(event.target.value);
+                        setServerDraft(null);
+                      }}
+                    >
+                      <option value="">Pilih Asal KOP</option>
+                      {user.originScope.map((origin) => (
+                        <option key={origin} value={origin}>
+                          {origin}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="form-control form-control-sm"
+                      value={asalKop}
+                      maxLength={150}
+                      list="kop-origin-list"
+                      onChange={(event) => {
+                        setAsalKop(event.target.value);
+                        setServerDraft(null);
+                      }}
+                      placeholder="Pilih atau ketik asal KOP"
+                    />
+                  )}
                   <datalist id="kop-origin-list">
                     {KOP_NAMES.map((name) => (
                       <option key={name} value={name} />
                     ))}
                   </datalist>
-                  {suggestOrigin(file.name) && !asalKop && (
-                    <button
-                      type="button"
-                      className="btn btn-link btn-sm p-0"
-                      onClick={() => setAsalKop(suggestOrigin(file.name))}
-                    >
-                      Gunakan saran: {suggestOrigin(file.name)}
-                    </button>
-                  )}
+                  {suggestOrigin(file.name) &&
+                    !asalKop &&
+                    (!Array.isArray(user?.originScope) ||
+                      user.originScope.includes(suggestOrigin(file.name))) && (
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0"
+                        onClick={() => setAsalKop(suggestOrigin(file.name))}
+                      >
+                        Gunakan saran: {suggestOrigin(file.name)}
+                      </button>
+                    )}
                 </label>
                 <label>
                   Sheet

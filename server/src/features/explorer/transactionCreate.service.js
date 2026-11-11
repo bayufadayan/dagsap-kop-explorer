@@ -5,6 +5,7 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import { assertOriginScope, originScopeWhere } from '../../shared/originScope.js';
 import {
   defaultRowDecision,
   validateRowDecision,
@@ -36,7 +37,13 @@ function checkReportScope(actor, report) {
   assertReportScope(actor, report.id);
 }
 
-async function prepareManualRows(input, report, transaction, lockTransactions = false) {
+async function prepareManualRows(
+  actor,
+  input,
+  report,
+  transaction,
+  lockTransactions = false
+) {
   const [accounts, departments, picMappings] = await Promise.all([
     db.accounts.findAll({
       attributes: ['id', 'code', 'name', 'is_active'],
@@ -277,7 +284,7 @@ async function prepareManualRows(input, report, transaction, lockTransactions = 
   }
 
   const currentOptions = {
-    where: { report_id: report?.id || null, deleted_at: null },
+    where: { report_id: report?.id || null, deleted_at: null, ...originScopeWhere(actor) },
     attributes: [
       'id',
       'transaction_date',
@@ -379,11 +386,12 @@ async function prepareManualRows(input, report, transaction, lockTransactions = 
 }
 
 export async function validateManualTransactions(actor, input) {
+  for (const row of input.rows) assertOriginScope(actor, row.asal_kop);
   const report = await db.reports.findOne({
     where: { year: input.report_year, month: input.report_month },
   });
   checkReportScope(actor, report);
-  const { reviewRows, master_proposals } = await prepareManualRows(input, report);
+  const { reviewRows, master_proposals } = await prepareManualRows(actor, input, report);
   return {
     report: { year: input.report_year, month: input.report_month },
     can_overwrite: actor.permissions.includes('transactions.overwrite'),
@@ -671,6 +679,7 @@ async function createRequiredManualMasters(actor, required, proposals, now, tran
 }
 
 export async function createTransactions(actor, input) {
+  for (const row of input.rows) assertOriginScope(actor, row.asal_kop);
   const decisions = getRowDecisions(input);
   const hasWriteDecision = input.decisions.some((item) =>
     ['insert', 'insert_as_new', 'overwrite'].includes(item.decision)
@@ -696,7 +705,7 @@ export async function createTransactions(actor, input) {
       );
     }
 
-    const initialReview = await prepareManualRows(input, report, transaction, true);
+    const initialReview = await prepareManualRows(actor, input, report, transaction, true);
     const initialReviewByRow = new Map(
       initialReview.reviewRows.map((row) => [row.row_number, row])
     );
@@ -720,6 +729,7 @@ export async function createTransactions(actor, input) {
     );
 
     const { prepared, current, reviewRows } = await prepareManualRows(
+      actor,
       input,
       report,
       transaction,

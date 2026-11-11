@@ -5,6 +5,7 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import { originScopeWhere } from '../../shared/originScope.js';
 import {
   cleanMasterName,
   normalizeAccountCode,
@@ -273,6 +274,7 @@ export async function getImportReview(actor, id) {
     reconciliation_reason: batch.validation_summary?.reason,
     can_manage_master:
       actor.permissions.includes('masters.manage') && actor.scopeType !== 'report',
+    can_update_shared_master: actor.originScope === null,
     can_overwrite: actor.permissions.includes('transactions.overwrite'),
     can_override_reconciliation: actor.permissions.includes('imports.validation.override'),
     has_discrepancy:
@@ -402,6 +404,7 @@ export async function commitOfficialImport(actor, id, input) {
         where: {
           report_id: report.id,
           [Op.or]: [{ asal_kop: batch.asal_kop }, { asal_kop: null }],
+          [Op.and]: [originScopeWhere(actor)],
           deleted_at: null,
         },
         transaction,
@@ -475,6 +478,12 @@ export async function commitOfficialImport(actor, id, input) {
       const requestedMasterChange =
         Object.values(input.approved_masters).some((list) => list.length) ||
         input.account_updates.length;
+      if (input.account_updates.length && actor.originScope !== null)
+        throw new AppError(
+          'Perubahan master bersama memerlukan cakupan Semua Asal KOP',
+          403,
+          'ORIGIN_SCOPE_MASTER_RESTRICTED'
+        );
       if (
         requestedMasterChange &&
         (!actor.permissions.includes('masters.manage') || actor.scopeType === 'report')

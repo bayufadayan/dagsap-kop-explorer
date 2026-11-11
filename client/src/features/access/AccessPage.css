@@ -165,8 +165,19 @@
   gap: 10px;
   cursor: pointer;
 }
+.access-permission-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  cursor: pointer;
+}
 .access-permissions input {
   margin-top: 4px;
+  accent-color: #087c43;
+}
+.access-permission-select-all input {
+  margin-top: 0;
   accent-color: #087c43;
 }
 .access-error {
