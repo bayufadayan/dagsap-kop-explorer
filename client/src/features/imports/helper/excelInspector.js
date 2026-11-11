@@ -224,7 +224,16 @@ export function parseAmount(value) {
     if (value.result === undefined || value.result === null) return null;
     value = value.result;
   }
-  if (typeof value === "number" && Math.abs(value) >= Number.MAX_SAFE_INTEGER) return null;
+  if (typeof value === "number") {
+    if (
+      !Number.isFinite(value) ||
+      Math.abs(value) >= Number.MAX_SAFE_INTEGER ||
+      !/^-?\d+(?:\.\d{1,2})?$/.test(String(value))
+    )
+      return null;
+    const [whole, fraction = ""] = String(value).split(".");
+    return `${whole}.${fraction.padEnd(2, "0")}`;
+  }
   let input = String(value)
     .trim()
     .replace(/^(?:Rp\.?\s*)/i, "")
@@ -257,7 +266,7 @@ export function parseAmount(value) {
   return `${negative ? "-" : ""}${integer}.${decimal.padEnd(2, "0")}`;
 }
 
-export function inspectRows(worksheet, headerRow, mapping, year, month) {
+export function inspectRows(worksheet, headerRow, mapping, year, month, adjustments = {}) {
   const validPeriod =
     Number(year) >= 2000 && Number(year) <= 2100 && Number(month) >= 1 && Number(month) <= 12;
   const start = validPeriod
@@ -300,10 +309,11 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
     const raw = Object.fromEntries(
       IMPORT_FIELDS.map((field) => [field.key, getCell(source, mapping[field.key])]),
     );
+    Object.assign(raw, adjustments.edits?.[line] || {});
     const text = Object.fromEntries(
       IMPORT_FIELDS.map((field) => [field.key, textValue(raw[field.key])]),
     );
-    if (Object.values(text).every((value) => !value)) {
+    if (Object.values(text).every((value) => !value || /^[-–—]+$/.test(value))) {
       skippedBlank++;
       continue;
     }
@@ -315,8 +325,24 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       "account_code",
       "reference_no",
       "period",
-    ].some((field) => text[field]);
+    ].some((field) => text[field] && !/^[-–—]+$/.test(text[field]));
     const footerAmounts = ["debit", "credit", "reported_balance"].filter((field) => text[field]);
+    const grandTotalInIdentity = [
+      "transaction_date",
+      "pic_name",
+      "department_name",
+      "account_code",
+      "reference_no",
+      "period",
+    ].some((field) => /^grand\s+total$/i.test(text[field]));
+    const onlyGrandTotalIdentity = [
+      "transaction_date",
+      "pic_name",
+      "department_name",
+      "account_code",
+      "reference_no",
+      "period",
+    ].every((field) => !text[field] || /^grand\s+total$/i.test(text[field]));
     const labelledFooter =
       /^(?:total|jumlah|saldo akhir|subtotal|grand total|rekap)\b/.test(footerText) &&
       footerAmounts.length > 0;
@@ -324,7 +350,11 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       !footerText &&
       footerAmounts.length === 3 &&
       footerAmounts.every((field) => parseAmount(raw[field]) !== null);
-    if (rows.length && footerHasNoIdentity && (labelledFooter || numericFooter)) {
+    if (
+      rows.length &&
+      ((footerHasNoIdentity && (labelledFooter || numericFooter)) ||
+        (grandTotalInIdentity && onlyGrandTotalIdentity && footerAmounts.length > 0 && !footerText))
+    ) {
       footerFound = true;
       footerSummary = {
         debit: text.debit ? parseAmount(raw.debit) : null,
@@ -347,10 +377,12 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
     const debit = parseAmount(raw.debit);
     const credit = parseAmount(raw.credit);
     const balance = text.reported_balance ? parseAmount(raw.reported_balance) : null;
-    const opening =
+    const detectedOpening =
       /saldo awal/i.test(footerText) ||
       (text.account_code === "0" && !text.pic_name && !!text.reported_balance) ||
       (rows.length === 0 && !text.pic_name && !text.description && !!text.reported_balance);
+    const opening = adjustments.openingRow ? line === adjustments.openingRow : detectedOpening;
+    const skipped = Boolean(adjustments.skippedRows?.includes(line));
     const issues = [];
     if (!date) issues.push("Tanggal tidak valid");
     if (!opening && !text.description) issues.push("Keterangan kosong");
@@ -380,6 +412,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       reported_balance: balance,
       period: text.period,
       depo_cabang: text.depo_cabang,
+      skipped,
       issues,
     });
   }
@@ -391,18 +424,19 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
     );
   if (skippedBlank) warnings.push(`${skippedBlank} baris kosong dilewati.`);
   if (!validPeriod) warnings.push("Pilih tahun dan bulan laporan.");
-  const invalid = rows.filter((row) => row.issues.length).length;
+  const included = rows.filter((row) => !row.skipped);
+  const invalid = included.filter((row) => row.issues.length).length;
   return {
     rows,
     warnings,
     footerSummary,
     counts: {
       total: rows.length,
-      transactions: rows.filter((row) => row.record_type === "transaction").length,
-      opening: rows.filter((row) => row.record_type === "opening_balance").length,
+      transactions: included.filter((row) => row.record_type === "transaction").length,
+      opening: included.filter((row) => row.record_type === "opening_balance").length,
       invalid,
     },
-    ready: validPeriod && rows.length > 0 && invalid === 0 && !missing.length,
+    ready: validPeriod && included.length > 0 && invalid === 0 && !missing.length,
   };
 }
 

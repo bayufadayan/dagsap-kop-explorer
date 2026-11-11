@@ -12,7 +12,12 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [approved, setApproved] = useState({ accounts: [], departments: [], pics: [] });
+  const [approved, setApproved] = useState({
+    accounts: [],
+    departments: [],
+    pics: [],
+    branches: [],
+  });
   const [accountUpdates, setAccountUpdates] = useState([]);
   const [decisions, setDecisions] = useState({});
   const [reason, setReason] = useState("");
@@ -135,6 +140,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
     { type: "departments", title: "Departemen baru", records: missing.departments },
     { type: "accounts", title: "Akun baru", records: missing.accounts },
     { type: "pics", title: "PIC mapping baru", records: missing.pics },
+    { type: "branches", title: "Depo/Cabang baru", records: missing.branches || [] },
   ];
 
   return (

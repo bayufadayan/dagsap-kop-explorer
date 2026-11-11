@@ -119,6 +119,7 @@ export async function changeTransactionDeletion(actor, id, input, action) {
         where: {
           report_id: report.id,
           asal_kop: record.asal_kop,
+          origin_import_batch_id: record.origin_import_batch_id,
           record_type: 'opening_balance',
           deleted_at: null,
         },

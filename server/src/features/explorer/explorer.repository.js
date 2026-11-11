@@ -87,9 +87,18 @@ export function summarize(where) {
 }
 
 export function findOpeningBalance(where) {
-  return db.transactions.findOne({
+  return db.transactions.findAll({
     where: { ...where, record_type: 'opening_balance' },
     attributes: ['reported_balance'],
+    raw: true,
+  });
+}
+
+export function findBalanceSources(where) {
+  return db.transactions.findAll({
+    where,
+    attributes: ['origin_import_batch_id'],
+    group: ['origin_import_batch_id'],
     raw: true,
   });
 }

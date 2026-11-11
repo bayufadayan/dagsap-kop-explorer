@@ -74,7 +74,9 @@ async function logMaster(
       ? 'accounts'
       : type === 'department'
         ? 'departments'
-        : 'pic-mappings';
+        : type === 'depo_cabang'
+          ? 'depo-cabang'
+          : 'pic-mappings';
   const after = snapshotMaster(key, record);
   await db.master_revisions.create(
     {
@@ -119,14 +121,16 @@ async function logTransaction(record, actor, rowId, transaction, before = null) 
 }
 
 async function readMasters(transaction) {
-  const [accounts, departments, pics] = await Promise.all([
+  const [accounts, departments, pics, branches] = await Promise.all([
     db.accounts.findAll({ transaction }),
     db.departments.findAll({ transaction }),
     db.pic_mappings.findAll({ transaction }),
+    db.depo_cabang_masters.findAll({ transaction }),
   ]);
   return {
     accounts: new Map(accounts.map((item) => [normalizeAccountCode(item.code), item])),
     departments: new Map(departments.map((item) => [normalizeMasterName(item.name), item])),
+    branches: new Map(branches.map((item) => [normalizeMasterName(item.name), item])),
     pics: new Map(
       pics.map((item) => [`${item.department_id}::${normalizeMasterName(item.name)}`, item])
     ),
@@ -137,11 +141,28 @@ function getMissing(rows, masters) {
   const accounts = new Map();
   const departments = new Map();
   const pics = new Map();
+  const branches = new Map();
   const conflicts = new Map();
   const inactive = new Map();
   for (const item of rows) {
     const row = item.normalized_data;
-    if (!row || row.record_type === 'opening_balance') continue;
+    if (!row) continue;
+    if (row.depo_cabang) {
+      const key = normalizeMasterName(row.depo_cabang);
+      const branch = masters.branches.get(key);
+      if (branch && !branch.is_active)
+        inactive.set(
+          `b:${key}`,
+          `Depo/Cabang ${row.depo_cabang} nonaktif; aktifkan lewat Settings.`
+        );
+      if (!branch && !branches.has(key))
+        branches.set(key, {
+          key,
+          name: cleanMasterName(row.depo_cabang),
+          row_number: item.row_number,
+        });
+    }
+    if (row.record_type === 'opening_balance') continue;
     const accountKey = masterApprovalKey('account', row);
     const departmentKey = masterApprovalKey('department', row);
     const picKey = masterApprovalKey('pic_mapping', row);
@@ -216,6 +237,7 @@ function getMissing(rows, masters) {
     accounts: [...accounts.values()],
     departments: [...departments.values()],
     pics: [...pics.values()],
+    branches: [...branches.values()],
     conflicts: [...conflicts.values()],
     inactive: [...inactive.values()],
   };
@@ -232,7 +254,11 @@ export async function getImportReview(actor, id) {
     order: [['row_number', 'ASC']],
   });
   const missing = getMissing(rows, await readMasters());
-  const count = missing.accounts.length + missing.departments.length + missing.pics.length;
+  const count =
+    missing.accounts.length +
+    missing.departments.length +
+    missing.pics.length +
+    missing.branches.length;
   if (count > MAX_PREVIEW_MASTERS)
     throw new AppError(
       'Terlalu banyak master baru; pecah Excel menjadi beberapa file',
@@ -387,6 +413,16 @@ export async function commitOfficialImport(actor, id, input) {
       const unassigned = batch.asal_kop
         ? existingIncludingUnassigned.filter((item) => item.asal_kop === null)
         : [];
+      const sameFiles = await db.import_batches.findAll({
+        where: {
+          file_sha256: batch.file_sha256,
+          sheet_name: batch.sheet_name,
+          status: 'committed',
+        },
+        attributes: ['id'],
+        transaction,
+      });
+      const sameFileIds = new Set(sameFiles.map((entry) => entry.id));
       const priorIds = new Set(existingIncludingUnassigned.map((item) => item.id));
       const previousRevisions = priorIds.size
         ? await db.transaction_revisions.findAll({
@@ -402,8 +438,9 @@ export async function commitOfficialImport(actor, id, input) {
         accounts: new Set(proposed.accounts.map((item) => item.key)),
         departments: new Set(proposed.departments.map((item) => item.key)),
         pics: new Set(proposed.pics.map((item) => item.key)),
+        branches: new Set(proposed.branches.map((item) => item.key)),
       };
-      for (const type of ['accounts', 'departments', 'pics']) {
+      for (const type of ['accounts', 'departments', 'pics', 'branches']) {
         if (
           new Set(input.approved_masters[type]).size !==
             input.approved_masters[type].length ||
@@ -449,6 +486,30 @@ export async function commitOfficialImport(actor, id, input) {
         );
       const firstMasterRow = (number) =>
         allRows.find((item) => item.row_number === number)?.id;
+      for (const item of proposed.branches) {
+        if (!input.approved_masters.branches.includes(item.key)) continue;
+        const record = await db.depo_cabang_masters.create(
+          {
+            id: randomUUID(),
+            name: item.name,
+            normalized_name: item.key,
+            aliases: [],
+            is_active: true,
+            version: 1,
+            created_at: now,
+            updated_at: now,
+          },
+          { transaction }
+        );
+        await logMaster(
+          record,
+          'depo_cabang',
+          actor,
+          id,
+          firstMasterRow(item.row_number),
+          transaction
+        );
+      }
       for (const item of proposed.departments) {
         if (!input.approved_masters.departments.includes(item.key)) continue;
         const record = await db.departments.create(
@@ -603,7 +664,7 @@ export async function commitOfficialImport(actor, id, input) {
       const unassignedIndex = indexUnassignedOrigins(unassigned, previousRevisions);
       const updated = [];
       const totals = { inserted: 0, updated: 0, skipped: 0, rejected: 0 };
-      let activeOpening = existing.some((row) => row.record_type === 'opening_balance');
+      let activeOpening = false;
       for (const item of allRows) {
         const row = { ...item.normalized_data };
         if (
@@ -670,11 +731,26 @@ export async function commitOfficialImport(actor, id, input) {
         );
         let match = classifyImportRow(
           { ...row, issues: [], row_number: item.row_number },
-          existing,
-          currentHistory,
+          row.record_type === 'opening_balance' ? [] : existing,
+          row.record_type === 'opening_balance' ? [] : currentHistory,
           seenInFile
         );
-        match = flagUnassignedOriginMatch(match, row, unassignedIndex);
+        if (row.record_type !== 'opening_balance')
+          match = flagUnassignedOriginMatch(match, row, unassignedIndex);
+        if (
+          row.record_type === 'opening_balance' &&
+          match.match_status === 'new' &&
+          existing.some(
+            (entry) =>
+              entry.record_type === 'opening_balance' &&
+              sameFileIds.has(entry.origin_import_batch_id)
+          )
+        )
+          match = {
+            match_status: 'ambiguous',
+            matched_transaction_id: null,
+            match_details: { source: 'same_source_file' },
+          };
         if (
           row.record_type === 'opening_balance' &&
           activeOpening &&

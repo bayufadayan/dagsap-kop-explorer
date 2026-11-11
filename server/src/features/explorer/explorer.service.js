@@ -99,10 +99,13 @@ async function getReportBalanceSummary(actor, filters) {
     report_id: report.id,
     asal_kop: filters.asal_kop,
   });
-  const [opening, totals] = await Promise.all([
+  const [openings, totals, sources] = await Promise.all([
     explorerRepository.findOpeningBalance(scopedWhere),
     explorerRepository.summarize(scopedWhere),
+    explorerRepository.findBalanceSources(scopedWhere),
   ]);
+  if (openings.length !== 1 || sources.length !== 1) return null;
+  const opening = openings[0];
   if (opening?.reported_balance === null || opening?.reported_balance === undefined)
     return null;
 

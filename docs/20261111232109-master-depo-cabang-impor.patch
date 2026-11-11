@@ -1,0 +1,337 @@
+--- a/client/src/features/imports/components/ImportInspectorModal.jsx
++++ b/client/src/features/imports/components/ImportInspectorModal.jsx
+@@ -132,13 +132,14 @@
+       const value = overridden ? branchOverrides[row.row_number] : row.depo_cabang;
+       const canonical = branchLookup.canonical.get(normalizeName(value));
+       const matches = value ? branchLookup.map.get(normalizeName(value)) : null;
+-      const valid = !value || Boolean(canonical) || matches?.size === 1;
++      const valid = !value || Boolean(canonical) || !matches || matches.size === 1;
+       if (!valid && !row.skipped) unresolved++;
+       return {
+         ...row,
+         source_depo_cabang: row.depo_cabang,
+         depo_cabang: canonical || (valid && matches ? [...matches][0] : value),
+         branch_unresolved: !valid,
++        branch_new: Boolean(value && !canonical && !matches),
+       };
+     });
+     return {
+@@ -682,6 +683,11 @@
+                   Pilih nama master pada baris tersebut.
+                 </div>
+               )}
++              {result?.rows.some((row) => !row.skipped && row.branch_new) && (
++                <p className="text-secondary small">
++                  Nama Depo/Cabang baru dari Excel akan diajukan untuk disetujui saat review impor.
++                </p>
++              )}
+               {[
+                 ...new Set(
+                   (result?.rows || [])
+@@ -818,6 +824,11 @@
+                               {row.branch_unresolved && (
+                                 <option value="__unknown__" disabled>
+                                   Belum dikenali: {row.source_depo_cabang}
++                                </option>
++                              )}
++                              {row.branch_new && (
++                                <option value={row.depo_cabang}>
++                                  {row.depo_cabang} (master baru)
+                                 </option>
+                               )}
+                               {branches.map((branch) => (
+--- a/client/src/features/imports/components/ImportCommitReviewPanel.jsx
++++ b/client/src/features/imports/components/ImportCommitReviewPanel.jsx
+@@ -12,7 +12,12 @@
+   const [rows, setRows] = useState([]);
+   const [page, setPage] = useState(1);
+   const [totalPages, setTotalPages] = useState(1);
+-  const [approved, setApproved] = useState({ accounts: [], departments: [], pics: [] });
++  const [approved, setApproved] = useState({
++    accounts: [],
++    departments: [],
++    pics: [],
++    branches: [],
++  });
+   const [accountUpdates, setAccountUpdates] = useState([]);
+   const [decisions, setDecisions] = useState({});
+   const [reason, setReason] = useState("");
+@@ -135,6 +140,7 @@
+     { type: "departments", title: "Departemen baru", records: missing.departments },
+     { type: "accounts", title: "Akun baru", records: missing.accounts },
+     { type: "pics", title: "PIC mapping baru", records: missing.pics },
++    { type: "branches", title: "Depo/Cabang baru", records: missing.branches || [] },
+   ];
+ 
+   return (
+--- a/client/src/features/imports/helper/excelInspector.js
++++ b/client/src/features/imports/helper/excelInspector.js
+@@ -304,7 +304,7 @@
+     const text = Object.fromEntries(
+       IMPORT_FIELDS.map((field) => [field.key, textValue(raw[field.key])]),
+     );
+-    if (Object.values(text).every((value) => !value)) {
++    if (Object.values(text).every((value) => !value || /^[-–—]+$/.test(value))) {
+       skippedBlank++;
+       continue;
+     }
+@@ -316,7 +316,7 @@
+       "account_code",
+       "reference_no",
+       "period",
+-    ].some((field) => text[field]);
++    ].some((field) => text[field] && !/^[-–—]+$/.test(text[field]));
+     const footerAmounts = ["debit", "credit", "reported_balance"].filter((field) => text[field]);
+     const grandTotalInIdentity = [
+       "transaction_date",
+--- a/server/src/features/imports/imports.service.js
++++ b/server/src/features/imports/imports.service.js
+@@ -123,8 +123,9 @@
+       continue;
+     }
+     const matches = branchNames.get(normalizeMasterName(value));
+-    if (!matches || matches.size !== 1)
+-      row.issues.push(`Depo/Cabang ${value} belum dikenali atau ambigu; pilih dari master`);
++    if (!matches) row.issues.push(`Depo/Cabang ${value} belum terdaftar`);
++    else if (matches.size !== 1)
++      row.issues.push(`Depo/Cabang ${value} ambigu; pilih dari master`);
+     else row.depo_cabang = [...matches][0];
+   }
+   const report = await db.reports.findOne({
+--- a/server/src/features/imports/imports.validation.js
++++ b/server/src/features/imports/imports.validation.js
+@@ -140,6 +140,7 @@
+         accounts: z.array(z.string().trim().min(1).max(40)).max(500).default([]),
+         departments: z.array(z.string().trim().min(1).max(150)).max(500).default([]),
+         pics: z.array(z.string().trim().min(1).max(310)).max(500).default([]),
++        branches: z.array(z.string().trim().min(1).max(150)).max(500).default([]),
+       })
+       .strict(),
+     account_updates: z
+--- a/server/src/features/imports/imports.commit.js
++++ b/server/src/features/imports/imports.commit.js
+@@ -74,7 +74,9 @@
+       ? 'accounts'
+       : type === 'department'
+         ? 'departments'
+-        : 'pic-mappings';
++        : type === 'depo_cabang'
++          ? 'depo-cabang'
++          : 'pic-mappings';
+   const after = snapshotMaster(key, record);
+   await db.master_revisions.create(
+     {
+@@ -119,14 +121,16 @@
+ }
+ 
+ async function readMasters(transaction) {
+-  const [accounts, departments, pics] = await Promise.all([
++  const [accounts, departments, pics, branches] = await Promise.all([
+     db.accounts.findAll({ transaction }),
+     db.departments.findAll({ transaction }),
+     db.pic_mappings.findAll({ transaction }),
++    db.depo_cabang_masters.findAll({ transaction }),
+   ]);
+   return {
+     accounts: new Map(accounts.map((item) => [normalizeAccountCode(item.code), item])),
+     departments: new Map(departments.map((item) => [normalizeMasterName(item.name), item])),
++    branches: new Map(branches.map((item) => [normalizeMasterName(item.name), item])),
+     pics: new Map(
+       pics.map((item) => [`${item.department_id}::${normalizeMasterName(item.name)}`, item])
+     ),
+@@ -137,11 +141,28 @@
+   const accounts = new Map();
+   const departments = new Map();
+   const pics = new Map();
++  const branches = new Map();
+   const conflicts = new Map();
+   const inactive = new Map();
+   for (const item of rows) {
+     const row = item.normalized_data;
+-    if (!row || row.record_type === 'opening_balance') continue;
++    if (!row) continue;
++    if (row.depo_cabang) {
++      const key = normalizeMasterName(row.depo_cabang);
++      const branch = masters.branches.get(key);
++      if (branch && !branch.is_active)
++        inactive.set(
++          `b:${key}`,
++          `Depo/Cabang ${row.depo_cabang} nonaktif; aktifkan lewat Settings.`
++        );
++      if (!branch && !branches.has(key))
++        branches.set(key, {
++          key,
++          name: cleanMasterName(row.depo_cabang),
++          row_number: item.row_number,
++        });
++    }
++    if (row.record_type === 'opening_balance') continue;
+     const accountKey = masterApprovalKey('account', row);
+     const departmentKey = masterApprovalKey('department', row);
+     const picKey = masterApprovalKey('pic_mapping', row);
+@@ -216,6 +237,7 @@
+     accounts: [...accounts.values()],
+     departments: [...departments.values()],
+     pics: [...pics.values()],
++    branches: [...branches.values()],
+     conflicts: [...conflicts.values()],
+     inactive: [...inactive.values()],
+   };
+@@ -232,7 +254,11 @@
+     order: [['row_number', 'ASC']],
+   });
+   const missing = getMissing(rows, await readMasters());
+-  const count = missing.accounts.length + missing.departments.length + missing.pics.length;
++  const count =
++    missing.accounts.length +
++    missing.departments.length +
++    missing.pics.length +
++    missing.branches.length;
+   if (count > MAX_PREVIEW_MASTERS)
+     throw new AppError(
+       'Terlalu banyak master baru; pecah Excel menjadi beberapa file',
+@@ -412,8 +438,9 @@
+         accounts: new Set(proposed.accounts.map((item) => item.key)),
+         departments: new Set(proposed.departments.map((item) => item.key)),
+         pics: new Set(proposed.pics.map((item) => item.key)),
++        branches: new Set(proposed.branches.map((item) => item.key)),
+       };
+-      for (const type of ['accounts', 'departments', 'pics']) {
++      for (const type of ['accounts', 'departments', 'pics', 'branches']) {
+         if (
+           new Set(input.approved_masters[type]).size !==
+             input.approved_masters[type].length ||
+@@ -459,6 +486,30 @@
+         );
+       const firstMasterRow = (number) =>
+         allRows.find((item) => item.row_number === number)?.id;
++      for (const item of proposed.branches) {
++        if (!input.approved_masters.branches.includes(item.key)) continue;
++        const record = await db.depo_cabang_masters.create(
++          {
++            id: randomUUID(),
++            name: item.name,
++            normalized_name: item.key,
++            aliases: [],
++            is_active: true,
++            version: 1,
++            created_at: now,
++            updated_at: now,
++          },
++          { transaction }
++        );
++        await logMaster(
++          record,
++          'depo_cabang',
++          actor,
++          id,
++          firstMasterRow(item.row_number),
++          transaction
++        );
++      }
+       for (const item of proposed.departments) {
+         if (!input.approved_masters.departments.includes(item.key)) continue;
+         const record = await db.departments.create(
+--- a/server/src/features/imports/imports.rollback.js
++++ b/server/src/features/imports/imports.rollback.js
+@@ -33,11 +33,13 @@
+   account: 'accounts',
+   department: 'departments',
+   pic_mapping: 'pic_mappings',
++  depo_cabang: 'depo_cabang_masters',
+ };
+ const MASTER_RESTORE_FIELDS = {
+   account: ['name', 'is_active'],
+   department: ['name', 'normalized_name', 'is_active'],
+   pic_mapping: ['name', 'normalized_name', 'is_active'],
++  depo_cabang: ['name', 'normalized_name', 'aliases', 'is_active'],
+ };
+ 
+ function masterSnapshotType(type) {
+@@ -45,7 +47,9 @@
+     ? 'accounts'
+     : type === 'department'
+       ? 'departments'
+-      : 'pic-mappings';
++      : type === 'depo_cabang'
++        ? 'depo-cabang'
++        : 'pic-mappings';
+ }
+ 
+ async function evaluateMaster(revision, transaction, projected = {}) {
+@@ -102,6 +106,14 @@
+     ) {
+       return { state: 'blocked', reason: 'Departemen memiliki transaksi atau PIC aktif' };
+     }
++  } else if (revision.entity_type === 'depo_cabang') {
++    if (
++      await db.transactions.count({
++        where: { ...transactionScope, depo_cabang: record.name },
++        transaction,
++      })
++    )
++      return { state: 'blocked', reason: 'Depo/Cabang digunakan transaksi aktif' };
+   } else if (
+     await db.transactions.count({
+       where: {
+@@ -269,7 +281,7 @@
+     .map(({ record }) => record.id);
+   const deactivatedPicIds = [];
+   const masterItems = [];
+-  const priority = { pic_mapping: 0, account: 1, department: 2 };
++  const priority = { pic_mapping: 0, account: 1, depo_cabang: 1, department: 2 };
+   for (const revision of [...data.masters].sort(
+     (a, b) => priority[a.entity_type] - priority[b.entity_type]
+   )) {
+@@ -380,7 +392,7 @@
+     }
+     let revertedMasters = 0;
+     const orderedMasters = [...data.masters].sort((a, b) => {
+-      const priority = { pic_mapping: 0, account: 1, department: 2 };
++      const priority = { pic_mapping: 0, account: 1, depo_cabang: 1, department: 2 };
+       return priority[a.entity_type] - priority[b.entity_type];
+     });
+     for (const revision of orderedMasters) {
+--- a/server/src/features/imports/imports.parser.js
++++ b/server/src/features/imports/imports.parser.js
+@@ -290,7 +290,7 @@
+       'account_code',
+       'reference_no',
+       'period',
+-    ].some((field) => raw[field])
++    ].some((field) => raw[field] && !/^[-–—]+$/.test(raw[field]))
+   )
+     return false;
+   const label = `${raw.description} ${raw.account_name}`.trim();
+@@ -352,7 +352,7 @@
+           : '',
+       ])
+     );
+-    if (Object.values(raw).every((value) => !value)) continue;
++    if (Object.values(raw).every((value) => !value || /^[-–—]+$/.test(value))) continue;
+     if (addressed.has(line)) found.add(line);
+     if (skipped.has(line)) continue;
+     if (isReconciliationFooter(raw, rows.length > 0)) {
+@@ -388,7 +388,9 @@
+         const hasAmount = ['debit', 'credit'].some(
+           (field) =>
+             opts.column_mapping[field] &&
+-            valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
++            valueText(next.getCell(columnIndex(opts.column_mapping[field])).value) &&
++            parseAmount(next.getCell(columnIndex(opts.column_mapping[field])).value) !==
++              null
+         );
+         if (
+           date &&
+--- /dev/null
++++ b/docs/20261111232109-master-depo-cabang-impor.md
+@@ -0,0 +1,9 @@
++# Usulan master Depo/Cabang saat impor
++
++Nama Depo/Cabang baru yang terisi di Excel tidak lagi menghalangi preview. Pada Review & Commit, nama tersebut ditampilkan sebagai usulan master dengan pilihan satu per satu dan pilih semua. Nama kosong tidak diajukan; alias yang ambigu masih perlu dipilih secara manual.
++
++Master yang disetujui dibuat bersama transaksi dalam satu transaksi database dan dicatat dalam riwayat master. Rollback memeriksa pemakaian Depo/Cabang sebelum menonaktifkan master yang dibuat melalui impor.
++
++Pembacaan rekap yang memakai tanda `-` sebagai pengisi juga disesuaikan agar bagian rincian saldo pada contoh KOP Surabaya tidak diajukan sebagai Depo/Cabang baru.
++
++Perubahan diterapkan di fitur impor frontend dan backend. Tidak ada migration atau seed baru; mulai ulang frontend dan backend sebelum mencoba.

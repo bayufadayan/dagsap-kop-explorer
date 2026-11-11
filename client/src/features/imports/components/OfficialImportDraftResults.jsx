@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { cancelOfficialImport, getOfficialImportRows } from "../api/importsApi";
 import ImportCommitReviewPanel from "./ImportCommitReviewPanel";
@@ -13,6 +13,10 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
   const [cancelled, setCancelled] = useState(false);
   const [showCommitReview, setShowCommitReview] = useState(false);
   const [committed, setCommitted] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [showRows, setShowRows] = useState(false);
+  const rowsRef = useRef(null);
+  const requestRef = useRef(0);
   const reconciliation = draft.reconciliation;
   const balances = reconciliation.balance_checks;
   const previousBalance = reconciliation.previous_period_balance_check;
@@ -26,20 +30,49 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
     return `${negative ? "-" : ""}Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
   }
 
-  async function loadRows(nextPage) {
+  async function loadRows(nextPage, nextFilter = filter) {
+    const request = ++requestRef.current;
+    if (nextFilter !== filter) setRows([]);
+    setFilter(nextFilter);
+    setShowRows(true);
     setBusy(true);
     setError("");
     try {
-      const result = await getOfficialImportRows(draft.batch_id, nextPage);
+      const result = await getOfficialImportRows(draft.batch_id, nextPage, 50, nextFilter);
+      if (request !== requestRef.current) return;
       setRows(result.rows);
       setPage(nextPage);
       setTotalPages(Math.max(1, result.pagination.total_pages));
     } catch (err) {
+      if (request !== requestRef.current) return;
+      setRows([]);
       setError(err.response?.data?.error?.message || "Gagal memuat hasil review");
     } finally {
-      setBusy(false);
+      if (request === requestRef.current) setBusy(false);
     }
   }
+
+  function selectFilter(value) {
+    loadRows(1, value === filter && showRows && value !== "all" ? "all" : value);
+    requestAnimationFrame(() =>
+      rowsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+  }
+
+  const firstFilters = [
+    ["all", `${draft.counts.rows} baris`],
+    ...(draft.counts.manual > 0 ? [["manual", `${draft.counts.manual} input manual`]] : []),
+    ["new", `${draft.counts.new} baru`],
+    ["exact_duplicate", `${draft.counts.exact_duplicate} duplikat`],
+    ["ambiguous", `${draft.counts.ambiguous} ambigu`],
+    ["invalid", `${draft.counts.invalid} invalid`],
+  ];
+  const secondFilters = [
+    ["historical_match", `${draft.counts.historical_match} kecocokan historis`],
+    ["period_candidate", `${draft.counts.period_candidate} revisi periode`],
+    ["amount_candidate", `${draft.counts.amount_candidate} revisi nominal`],
+    ["master_conflicts", `${draft.master_conflicts_count} masalah/perbedaan master`],
+  ];
 
   async function cancelDraft() {
     if (
@@ -64,20 +97,37 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
         <span>Draft #{draft.batch_id.slice(0, 8)}</span>
       </div>
       <div className="kop-import-stats">
-        <span>{draft.counts.rows} baris</span>
-        {draft.counts.manual > 0 && <span>{draft.counts.manual} input manual</span>}
-        <span>{draft.counts.new} baru</span>
-        <span>{draft.counts.exact_duplicate} duplikat</span>
-        <span>{draft.counts.ambiguous} ambigu</span>
-        <span className={draft.counts.invalid ? "text-danger" : "text-success"}>
-          {draft.counts.invalid} invalid
-        </span>
+        {firstFilters.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={showRows && filter === value}
+            disabled={cancelled || committed}
+            className={
+              value === "invalid"
+                ? draft.counts.invalid
+                  ? "text-danger"
+                  : "text-success"
+                : undefined
+            }
+            onClick={() => selectFilter(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       <div className="kop-import-stats">
-        <span>{draft.counts.historical_match} kecocokan historis</span>
-        <span>{draft.counts.period_candidate} revisi periode</span>
-        <span>{draft.counts.amount_candidate} revisi nominal</span>
-        <span>{draft.master_conflicts_count} masalah/perbedaan master</span>
+        {secondFilters.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={showRows && filter === value}
+            disabled={cancelled || committed}
+            onClick={() => selectFilter(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       <div
         className={`kop-import-warning ${reconciliation.status === "mismatch" ? "kop-import-danger" : ""}`}
@@ -194,7 +244,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
               type="button"
               className="btn btn-outline-success btn-sm"
               disabled={busy}
-              onClick={() => loadRows(1)}
+              onClick={() => loadRows(1, "all")}
             >
               Lihat hasil per baris
             </button>
@@ -229,6 +279,15 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
               <LoaderCircle size={14} /> Memuat...
             </p>
           )}
+          <div ref={rowsRef} aria-live="polite">
+            {showRows && !busy && !error && (
+              <p className="small text-secondary">
+                Menampilkan:{" "}
+                {[...firstFilters, ...secondFilters].find(([value]) => value === filter)?.[1]}.
+                {rows.length === 0 && " Tidak ada baris untuk kategori ini."}
+              </p>
+            )}
+          </div>
           {rows.length > 0 && (
             <div className="kop-import-table-wrap">
               <table className="table table-sm align-middle">

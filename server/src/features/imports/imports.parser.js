@@ -94,10 +94,11 @@ export function parseAmount(value) {
     if (
       !Number.isFinite(value) ||
       Math.abs(value) >= Number.MAX_SAFE_INTEGER ||
-      Math.abs(value * 100 - Math.round(value * 100)) > 0.000001
+      !/^-?\d+(?:\.\d{1,2})?$/.test(String(value))
     )
       return null;
-    return value.toFixed(2);
+    const [whole, fraction = ''] = String(value).split('.');
+    return `${whole}.${fraction.padEnd(2, '0')}`;
   }
   let text = String(value)
     .trim()
@@ -142,12 +143,14 @@ function normalizeRowData(
   year,
   month,
   importRange = false,
-  isFirst = false
+  isFirst = false,
+  openingOverride = null
 ) {
   const opening =
-    /saldo awal/i.test(`${rawData.description} ${rawData.account_name}`) ||
-    (rawData.account_code === '0' && !rawData.pic_name && !!rawData.reported_balance) ||
-    (isFirst && !rawData.pic_name && !rawData.description && !!rawData.reported_balance);
+    openingOverride ??
+    (/saldo awal/i.test(`${rawData.description} ${rawData.account_name}`) ||
+      (rawData.account_code === '0' && !rawData.pic_name && !!rawData.reported_balance) ||
+      (isFirst && !rawData.pic_name && !rawData.description && !!rawData.reported_balance));
   const debit = parseAmount(values.debit);
   const credit = parseAmount(values.credit);
   const balance = rawData.reported_balance ? parseAmount(values.reported_balance) : null;
@@ -193,7 +196,16 @@ function normalizeRowData(
   };
 }
 
-function makeRow(worksheetRow, mapping, line, year, month, isFirst) {
+function makeRow(
+  worksheetRow,
+  mapping,
+  line,
+  year,
+  month,
+  isFirst,
+  edits,
+  openingOverride
+) {
   const rawData = Object.fromEntries(
     FIELD_NAMES.map((field) => [
       field,
@@ -208,7 +220,19 @@ function makeRow(worksheetRow, mapping, line, year, month, isFirst) {
       mapping[field] ? worksheetRow.getCell(columnIndex(mapping[field])).value : '',
     ])
   );
-  return normalizeRowData(rawData, values, line, year, month, true, isFirst);
+  const effective = { ...rawData, ...edits };
+  const normalized = normalizeRowData(
+    effective,
+    { ...values, ...edits },
+    line,
+    year,
+    month,
+    true,
+    isFirst,
+    openingOverride
+  );
+  normalized.raw_data = rawData;
+  return normalized;
 }
 
 export function parseManualImportRows(
@@ -240,6 +264,24 @@ export function parseManualImportRows(
 // Rekap dapat berupa baris TOTAL berlabel atau baris angka-only pada akhir tabel.
 // Jangan salah menganggap transaksi/note sebagai footer: identitas transaksi harus kosong.
 export function isReconciliationFooter(raw, hasDataRows) {
+  const identity = [
+    'transaction_date',
+    'pic_name',
+    'department_name',
+    'account_code',
+    'reference_no',
+    'period',
+  ];
+  const grandTotalIdentity = identity.some((field) => /^grand\s+total$/i.test(raw[field]));
+  if (
+    hasDataRows &&
+    grandTotalIdentity &&
+    identity.every((field) => !raw[field] || /^grand\s+total$/i.test(raw[field])) &&
+    !raw.description &&
+    !raw.account_name &&
+    [raw.debit, raw.credit, raw.reported_balance].some(Boolean)
+  )
+    return true;
   if (
     !hasDataRows ||
     [
@@ -249,7 +291,7 @@ export function isReconciliationFooter(raw, hasDataRows) {
       'account_code',
       'reference_no',
       'period',
-    ].some((field) => raw[field])
+    ].some((field) => raw[field] && !/^[-–—]+$/.test(raw[field]))
   )
     return false;
   const label = `${raw.description} ${raw.account_name}`.trim();
@@ -283,6 +325,19 @@ export async function parseOfficialWorkbook(buffer, opts) {
   if (sheetRows.length <= opts.header_row)
     throw new Error('Tidak ada baris data setelah header');
   const rows = [];
+  const adjustments = opts.row_adjustments || {
+    edits: [],
+    skipped_rows: [],
+    opening_row: null,
+  };
+  const edits = new Map(adjustments.edits.map((entry) => [entry.row_number, entry.values]));
+  const skipped = new Set(adjustments.skipped_rows);
+  const addressed = new Set([
+    ...edits.keys(),
+    ...skipped,
+    ...(adjustments.opening_row ? [adjustments.opening_row] : []),
+  ]);
+  const found = new Set();
   let footer = null;
   for (let line = opts.header_row + 1; line <= sheetRows.length; line++) {
     const row = {
@@ -298,7 +353,9 @@ export async function parseOfficialWorkbook(buffer, opts) {
           : '',
       ])
     );
-    if (Object.values(raw).every((value) => !value)) continue;
+    if (Object.values(raw).every((value) => !value || /^[-–—]+$/.test(value))) continue;
+    if (addressed.has(line)) found.add(line);
+    if (skipped.has(line)) continue;
     if (isReconciliationFooter(raw, rows.length > 0)) {
       footer = { row_number: line, raw };
       // Jangan diam-diam membuang transaksi jika ada subtotal di tengah tabel.
@@ -324,22 +381,23 @@ export async function parseOfficialWorkbook(buffer, opts) {
             opts.column_mapping[field] &&
             valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
         );
-        const transactionDetails = [
-          'pic_name',
-          'department_name',
-          'account_code',
-          'account_name',
-          'reference_no',
-          'depo_cabang',
-          'debit',
-          'credit',
-          'period',
-        ].some(
+        const hasIdentity = ['pic_name', 'department_name', 'account_code'].some(
           (field) =>
             opts.column_mapping[field] &&
             valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
         );
-        if (date && content && (parseDate(dateValue) || transactionDetails))
+        const hasAmount = ['debit', 'credit'].some(
+          (field) =>
+            opts.column_mapping[field] &&
+            valueText(next.getCell(columnIndex(opts.column_mapping[field])).value) &&
+            parseAmount(next.getCell(columnIndex(opts.column_mapping[field])).value) !==
+              null
+        );
+        if (
+          date &&
+          content &&
+          (parseDate(dateValue) || /^\d/.test(date) || (hasIdentity && hasAmount))
+        )
           throw new Error(
             `Baris transaksi ditemukan setelah rekap pada baris ${after}; pilih sheet/rentang yang tepat`
           );
@@ -355,11 +413,22 @@ export async function parseOfficialWorkbook(buffer, opts) {
         line,
         opts.report_year,
         opts.report_month,
-        rows.length === 0
+        rows.length === 0,
+        edits.get(line),
+        adjustments.opening_row ? line === adjustments.opening_row : null
       )
     );
   }
   if (!rows.length) throw new Error('File tidak berisi transaksi atau saldo awal');
+  if ([...addressed].some((line) => !found.has(line)))
+    throw new Error('Baris yang diubah tidak ditemukan dalam data Excel');
+  if (
+    adjustments.opening_row &&
+    !rows.some(
+      (row) => row.row_number === adjustments.opening_row && row.reported_balance !== null
+    )
+  )
+    throw new Error('Saldo awal yang dipilih harus memiliki nilai saldo yang valid');
   return { rows, footer };
 }
 

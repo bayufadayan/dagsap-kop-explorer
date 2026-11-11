@@ -44,6 +44,7 @@ export function validatePrepareFields(body) {
       column_mapping: z.string().min(2).max(3000),
       manual_rows: z.string().max(2000000).optional().default('[]'),
       depo_overrides: z.string().max(6000000).optional().default('[]'),
+      row_adjustments: z.string().max(6000000).optional().default('{}'),
     })
     .strict()
     .parse(body);
@@ -91,11 +92,43 @@ export function validatePrepareFields(body) {
     .parse(depoOverrides);
   if (new Set(depoOverrides.map((row) => row.row_number)).size !== depoOverrides.length)
     throw new Error('Pilihan Depo/Cabang duplikat');
+  let adjustments;
+  try {
+    adjustments = JSON.parse(parsed.row_adjustments);
+  } catch {
+    throw new Error('Perubahan baris harus berupa JSON valid');
+  }
+  adjustments = z
+    .object({
+      edits: z
+        .array(
+          z
+            .object({
+              row_number: z.number().int().positive(),
+              values: manualRowSchema.partial(),
+            })
+            .strict()
+        )
+        .max(20000)
+        .default([]),
+      skipped_rows: z.array(z.number().int().positive()).max(20000).default([]),
+      opening_row: z.number().int().positive().nullable().default(null),
+    })
+    .strict()
+    .parse(adjustments);
+  if (
+    new Set(adjustments.skipped_rows).size !== adjustments.skipped_rows.length ||
+    new Set(adjustments.edits.map((row) => row.row_number)).size !==
+      adjustments.edits.length ||
+    adjustments.skipped_rows.includes(adjustments.opening_row)
+  )
+    throw new Error('Pilihan perubahan baris tidak valid');
   return {
     ...parsed,
     column_mapping: result,
     manual_rows: manualRows,
     depo_overrides: depoOverrides,
+    row_adjustments: adjustments,
   };
 }
 
@@ -107,6 +140,7 @@ export const commitImportSchema = z
         accounts: z.array(z.string().trim().min(1).max(40)).max(500).default([]),
         departments: z.array(z.string().trim().min(1).max(150)).max(500).default([]),
         pics: z.array(z.string().trim().min(1).max(310)).max(500).default([]),
+        branches: z.array(z.string().trim().min(1).max(150)).max(500).default([]),
       })
       .strict(),
     account_updates: z

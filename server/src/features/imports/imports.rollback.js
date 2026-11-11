@@ -33,11 +33,13 @@ const MASTER_MODELS = {
   account: 'accounts',
   department: 'departments',
   pic_mapping: 'pic_mappings',
+  depo_cabang: 'depo_cabang_masters',
 };
 const MASTER_RESTORE_FIELDS = {
   account: ['name', 'is_active'],
   department: ['name', 'normalized_name', 'is_active'],
   pic_mapping: ['name', 'normalized_name', 'is_active'],
+  depo_cabang: ['name', 'normalized_name', 'aliases', 'is_active'],
 };
 
 function masterSnapshotType(type) {
@@ -45,7 +47,9 @@ function masterSnapshotType(type) {
     ? 'accounts'
     : type === 'department'
       ? 'departments'
-      : 'pic-mappings';
+      : type === 'depo_cabang'
+        ? 'depo-cabang'
+        : 'pic-mappings';
 }
 
 async function evaluateMaster(revision, transaction, projected = {}) {
@@ -102,6 +106,14 @@ async function evaluateMaster(revision, transaction, projected = {}) {
     ) {
       return { state: 'blocked', reason: 'Departemen memiliki transaksi atau PIC aktif' };
     }
+  } else if (revision.entity_type === 'depo_cabang') {
+    if (
+      await db.transactions.count({
+        where: { ...transactionScope, depo_cabang: record.name },
+        transaction,
+      })
+    )
+      return { state: 'blocked', reason: 'Depo/Cabang digunakan transaksi aktif' };
   } else if (
     await db.transactions.count({
       where: {
@@ -269,7 +281,7 @@ export async function previewImportRollback(actor, id) {
     .map(({ record }) => record.id);
   const deactivatedPicIds = [];
   const masterItems = [];
-  const priority = { pic_mapping: 0, account: 1, department: 2 };
+  const priority = { pic_mapping: 0, account: 1, depo_cabang: 1, department: 2 };
   for (const revision of [...data.masters].sort(
     (a, b) => priority[a.entity_type] - priority[b.entity_type]
   )) {
@@ -380,7 +392,7 @@ export async function rollbackImportBatch(actor, id, input) {
     }
     let revertedMasters = 0;
     const orderedMasters = [...data.masters].sort((a, b) => {
-      const priority = { pic_mapping: 0, account: 1, department: 2 };
+      const priority = { pic_mapping: 0, account: 1, depo_cabang: 1, department: 2 };
       return priority[a.entity_type] - priority[b.entity_type];
     });
     for (const revision of orderedMasters) {

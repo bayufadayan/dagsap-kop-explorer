@@ -20,6 +20,7 @@ import {
   textValue,
 } from "../helper/excelInspector";
 import ImportManualRows from "./ImportManualRows";
+import ImportRowEditor from "./ImportRowEditor";
 import OfficialImportDraftResults from "./OfficialImportDraftResults";
 
 const EMPTY_BRANCHES = [];
@@ -80,6 +81,11 @@ export default function ImportInspectorModal({ onClose }) {
   const [branchError, setBranchError] = useState("");
   const user = useAuthStore((state) => state.user);
   const [previewPage, setPreviewPage] = useState(1);
+  const [rowEdits, setRowEdits] = useState({});
+  const [skippedRows, setSkippedRows] = useState([]);
+  const [openingRow, setOpeningRow] = useState(null);
+  const [problemOnly, setProblemOnly] = useState(false);
+  const [editingRow, setEditingRow] = useState(null);
   const branchesQuery = useQuery({
     queryKey: ["import-depo-cabang"],
     queryFn: async () => {
@@ -108,8 +114,15 @@ export default function ImportInspectorModal({ onClose }) {
   }, [branches]);
   const sheet = useMemo(() => workbook?.getWorksheet(sheetName), [workbook, sheetName]);
   const parsedResult = useMemo(
-    () => (sheet ? inspectRows(sheet, headerRow, mapping, year, month) : null),
-    [sheet, headerRow, mapping, year, month],
+    () =>
+      sheet
+        ? inspectRows(sheet, headerRow, mapping, year, month, {
+            edits: rowEdits,
+            skippedRows,
+            openingRow,
+          })
+        : null,
+    [sheet, headerRow, mapping, year, month, rowEdits, skippedRows, openingRow],
   );
   const result = useMemo(() => {
     if (!parsedResult) return null;
@@ -119,13 +132,14 @@ export default function ImportInspectorModal({ onClose }) {
       const value = overridden ? branchOverrides[row.row_number] : row.depo_cabang;
       const canonical = branchLookup.canonical.get(normalizeName(value));
       const matches = value ? branchLookup.map.get(normalizeName(value)) : null;
-      const valid = !value || Boolean(canonical) || matches?.size === 1;
-      if (!valid) unresolved++;
+      const valid = !value || Boolean(canonical) || !matches || matches.size === 1;
+      if (!valid && !row.skipped) unresolved++;
       return {
         ...row,
         source_depo_cabang: row.depo_cabang,
         depo_cabang: canonical || (valid && matches ? [...matches][0] : value),
         branch_unresolved: !valid,
+        branch_new: Boolean(value && !canonical && !matches),
       };
     });
     return {
@@ -191,6 +205,11 @@ export default function ImportInspectorModal({ onClose }) {
   }, [onClose]);
 
   async function handleFile(event) {
+    setRowEdits({});
+    setSkippedRows([]);
+    setOpeningRow(null);
+    setProblemOnly(false);
+    setEditingRow(null);
     setServerDraft(null);
     const next = event.target.files?.[0];
     setError("");
@@ -251,6 +270,10 @@ export default function ImportInspectorModal({ onClose }) {
   }
 
   function selectSheet(name) {
+    setRowEdits({});
+    setSkippedRows([]);
+    setOpeningRow(null);
+    setEditingRow(null);
     const worksheet = workbook.getWorksheet(name);
     const detected = detectHeader(worksheet);
     setServerDraft(null);
@@ -268,6 +291,10 @@ export default function ImportInspectorModal({ onClose }) {
   }
 
   function changeHeader(row) {
+    setRowEdits({});
+    setSkippedRows([]);
+    setOpeningRow(null);
+    setEditingRow(null);
     const next = Number(row);
     setServerDraft(null);
     setHeaderRow(next);
@@ -295,10 +322,20 @@ export default function ImportInspectorModal({ onClose }) {
         headerRow,
         mapping,
         asalKop: asalKop.trim(),
-        depoOverrides: Object.entries(branchOverrides).map(([rowNumber, value]) => ({
-          row_number: Number(rowNumber),
-          depo_cabang: value,
-        })),
+        rowAdjustments: {
+          edits: Object.entries(rowEdits).map(([rowNumber, values]) => ({
+            row_number: Number(rowNumber),
+            values,
+          })),
+          skipped_rows: skippedRows,
+          opening_row: openingRow,
+        },
+        depoOverrides: Object.entries(branchOverrides)
+          .filter(([rowNumber]) => !skippedRows.includes(Number(rowNumber)))
+          .map(([rowNumber, value]) => ({
+            row_number: Number(rowNumber),
+            depo_cabang: value,
+          })),
         manualRows: manualRows.map((row) =>
           Object.fromEntries(Object.entries(row).filter(([field]) => field !== "key")),
         ),
@@ -329,11 +366,11 @@ export default function ImportInspectorModal({ onClose }) {
   }
 
   const previewSize = showAll ? 50 : 15;
-  const previewPages = Math.max(1, Math.ceil((result?.rows.length || 0) / previewSize));
-  const previews = (result?.rows || []).slice(
-    (previewPage - 1) * previewSize,
-    previewPage * previewSize,
+  const visibleRows = (result?.rows || []).filter(
+    (row) => !problemOnly || (!row.skipped && (row.issues.length || row.branch_unresolved)),
   );
+  const previewPages = Math.max(1, Math.ceil(visibleRows.length / previewSize));
+  const previews = visibleRows.slice((previewPage - 1) * previewSize, previewPage * previewSize);
 
   return (
     <div
@@ -646,6 +683,11 @@ export default function ImportInspectorModal({ onClose }) {
                   Pilih nama master pada baris tersebut.
                 </div>
               )}
+              {result?.rows.some((row) => !row.skipped && row.branch_new) && (
+                <p className="text-secondary small">
+                  Nama Depo/Cabang baru dari Excel akan diajukan untuk disetujui saat review impor.
+                </p>
+              )}
               {[
                 ...new Set(
                   (result?.rows || [])
@@ -693,9 +735,23 @@ export default function ImportInspectorModal({ onClose }) {
                   <span>{result.counts.total} baris data</span>
                   <span>{result.counts.transactions} transaksi</span>
                   <span>{result.counts.opening} saldo awal</span>
-                  <span className={result.counts.invalid ? "text-danger" : "text-success"}>
-                    {result.counts.invalid} baris bermasalah
-                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    aria-pressed={problemOnly}
+                    onClick={() => {
+                      setProblemOnly(!problemOnly);
+                      setPreviewPage(1);
+                    }}
+                  >
+                    {
+                      result.rows.filter(
+                        (row) => !row.skipped && (row.issues.length || row.branch_unresolved),
+                      ).length
+                    }{" "}
+                    baris bermasalah {problemOnly ? "(tampilkan semua)" : "(lihat)"}
+                  </button>
+                  {skippedRows.length > 0 && <span>{skippedRows.length} baris dilewati</span>}
                 </div>
               )}
               {result?.warnings?.map((warning, index) => (
@@ -704,6 +760,18 @@ export default function ImportInspectorModal({ onClose }) {
                   {warning}
                 </div>
               ))}
+              {editingRow && (
+                <ImportRowEditor
+                  key={editingRow.row_number}
+                  row={editingRow}
+                  onCancel={() => setEditingRow(null)}
+                  onSave={(values) => {
+                    setRowEdits((previous) => ({ ...previous, [editingRow.row_number]: values }));
+                    setServerDraft(null);
+                    setEditingRow(null);
+                  }}
+                />
+              )}
               {previews.length > 0 && (
                 <div className="kop-import-table-wrap">
                   <table className="table table-sm table-hover align-middle">
@@ -716,9 +784,11 @@ export default function ImportInspectorModal({ onClose }) {
                         <th>Keterangan</th>
                         <th>Debet</th>
                         <th>Kredit</th>
+                        <th>Saldo</th>
                         <th>Periode</th>
                         <th>Depo/Cabang</th>
                         <th>Validasi</th>
+                        <th>Tindakan</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -731,6 +801,11 @@ export default function ImportInspectorModal({ onClose }) {
                           <td className="kop-import-description">{row.description}</td>
                           <td>{formatMoney(row.debit)}</td>
                           <td>{formatMoney(row.credit)}</td>
+                          <td>
+                            {row.reported_balance === null
+                              ? "-"
+                              : formatMoney(row.reported_balance)}
+                          </td>
                           <td>{row.period || "-"}</td>
                           <td>
                             <select
@@ -751,6 +826,11 @@ export default function ImportInspectorModal({ onClose }) {
                                   Belum dikenali: {row.source_depo_cabang}
                                 </option>
                               )}
+                              {row.branch_new && (
+                                <option value={row.depo_cabang}>
+                                  {row.depo_cabang} (master baru)
+                                </option>
+                              )}
                               {branches.map((branch) => (
                                 <option key={branch.id} value={branch.name}>
                                   {branch.name}
@@ -759,7 +839,9 @@ export default function ImportInspectorModal({ onClose }) {
                             </select>
                           </td>
                           <td>
-                            {row.issues.length ? (
+                            {row.skipped ? (
+                              <span>Dilewati</span>
+                            ) : row.issues.length ? (
                               <span className="text-danger" title={row.issues.join("; ")}>
                                 <AlertTriangle size={15} /> {row.issues[0]}
                               </span>
@@ -769,11 +851,78 @@ export default function ImportInspectorModal({ onClose }) {
                               </span>
                             )}
                           </td>
+                          <td>
+                            <div className="d-flex gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm"
+                                onClick={() => setEditingRow(row)}
+                              >
+                                Perbaiki
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm"
+                                onClick={() => {
+                                  if (
+                                    !row.skipped &&
+                                    !window.confirm(
+                                      `Lewati baris ${row.row_number}? Baris ini tidak akan diimpor.`,
+                                    )
+                                  )
+                                    return;
+                                  setSkippedRows((previous) =>
+                                    row.skipped
+                                      ? previous.filter((n) => n !== row.row_number)
+                                      : [...previous, row.row_number],
+                                  );
+                                  if (!row.skipped && openingRow === row.row_number)
+                                    setOpeningRow(null);
+                                  setServerDraft(null);
+                                }}
+                              >
+                                {row.skipped ? "Batalkan lewati" : "Lewati"}
+                              </button>
+                              {!row.skipped && row.record_type !== "opening_balance" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-secondary btn-sm"
+                                  onClick={() => {
+                                    if (row.reported_balance === null) {
+                                      setError(
+                                        "Isi saldo yang valid pada baris tersebut terlebih dahulu.",
+                                      );
+                                      return;
+                                    }
+                                    if (
+                                      window.confirm(
+                                        `Jadikan baris ${row.row_number} sebagai saldo awal file ini? Tanggal: ${row.transaction_date}, saldo: ${formatMoney(row.reported_balance)}.`,
+                                      )
+                                    ) {
+                                      setOpeningRow(row.row_number);
+                                      setServerDraft(null);
+                                      setError("");
+                                    }
+                                  }}
+                                >
+                                  Jadikan saldo awal
+                                </button>
+                              )}
+                              {row.record_type === "opening_balance" && !row.skipped && (
+                                <span>Saldo awal</span>
+                              )}
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+              )}
+              {problemOnly && visibleRows.length === 0 && (
+                <p className="small text-secondary">
+                  Tidak ada baris bermasalah. Tekan tombol baris bermasalah untuk menampilkan semua.
+                </p>
               )}
               {(result?.rows?.length || 0) > 15 && (
                 <button
@@ -822,16 +971,6 @@ export default function ImportInspectorModal({ onClose }) {
                   pemeriksaan resmi.
                 </div>
               )}
-              {result?.ready && !serverDraft && (
-                <button
-                  type="button"
-                  className="btn btn-kop kop-import-validate"
-                  disabled={serverLoading}
-                  onClick={handleOfficialPrepare}
-                >
-                  {serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}
-                </button>
-              )}
               {serverDraft && (
                 <OfficialImportDraftResults
                   draft={serverDraft}
@@ -852,8 +991,22 @@ export default function ImportInspectorModal({ onClose }) {
         </div>
         <footer className="kop-import-footer">
           <span>
-            Validasi resmi membuat draft di server. Menutup modal tidak membatalkan draft tersebut.
+            {serverDraft
+              ? "Hasil validasi tersedia di atas."
+              : !file
+                ? "Pilih file Excel untuk memulai."
+                : !result?.ready
+                  ? "Lengkapi Asal KOP dan mapping, lalu perbaiki atau lewati baris bermasalah sebelum validasi."
+                  : "Validasi membuat draft di server."}
           </span>
+          <button
+            type="button"
+            className="btn btn-kop"
+            disabled={!result?.ready || serverLoading || Boolean(serverDraft)}
+            onClick={handleOfficialPrepare}
+          >
+            {serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}
+          </button>
           <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose}>
             Tutup
           </button>
