@@ -65,6 +65,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
       </div>
       <div className="kop-import-stats">
         <span>{draft.counts.rows} baris</span>
+        {draft.counts.manual > 0 && <span>{draft.counts.manual} input manual</span>}
         <span>{draft.counts.new} baru</span>
         <span>{draft.counts.exact_duplicate} duplikat</span>
         <span>{draft.counts.ambiguous} ambigu</span>
@@ -234,6 +235,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                 <thead>
                   <tr>
                     <th>Baris</th>
+                    <th>Sumber</th>
                     <th>Tanggal</th>
                     <th>Keterangan</th>
                     <th>Status</th>
@@ -244,6 +246,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                   {rows.map((item) => (
                     <tr key={item.id}>
                       <td>{item.row_number}</td>
+                      <td>{item.data?.source === "manual" ? "Input manual" : "Excel"}</td>
                       <td>{item.data?.transaction_date || "-"}</td>
                       <td>{item.data?.description || "-"}</td>
                       <td>

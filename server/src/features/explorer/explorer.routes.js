@@ -27,6 +27,14 @@ import {
   reportQuerySchema,
   transactionsQuerySchema,
 } from './explorer.validation.js';
+import {
+  createTransactions,
+  validateManualTransactions,
+} from './transactionCreate.service.js';
+import {
+  createTransactionsSchema,
+  validateTransactionsSchema,
+} from './transactionCreate.validation.js';
 import { editTransaction, getTransactionRevisions } from './transactionEdit.service.js';
 import {
   editTransactionSchema,
@@ -139,6 +147,35 @@ explorerRoutes.patch(
       res,
       result,
       result.changed ? 'Transaksi berhasil diperbarui' : 'Tidak ada perubahan'
+    );
+  }
+);
+
+explorerRoutes.post(
+  '/transactions/manual/validate',
+  authorize('transactions.create'),
+  async (req, res) => {
+    const result = await validateManualTransactions(
+      req.actor,
+      validateTransactionsSchema.parse(req.body)
+    );
+    return success(res, result, 'Hasil validasi transaksi tersedia');
+  }
+);
+
+explorerRoutes.post(
+  '/transactions/manual/commit',
+  authorize('transactions.create'),
+  async (req, res) => {
+    const result = await createTransactions(
+      req.actor,
+      createTransactionsSchema.parse(req.body)
+    );
+    return success(
+      res,
+      result,
+      `${result.inserted} transaksi ditambahkan, ${result.updated} ditimpa, ${result.skipped} dilewati`,
+      201
     );
   }
 );

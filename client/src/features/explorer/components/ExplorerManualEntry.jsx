@@ -1,0 +1,528 @@
+import "./ExplorerManualEntry.css";
+
+import { Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+
+import { parseAmount } from "../../imports/helper/excelInspector";
+import {
+  formatMoneyInput,
+  getApiErrorMessage,
+  getMoneyInputCaretPosition,
+  parseMoneyInput,
+} from "../helper/explorerFormat";
+import ExplorerManualEntryReview from "./ExplorerManualEntryReview";
+
+const MONTHS = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+function blankRow() {
+  return {
+    key: `${Date.now()}-${Math.random()}`,
+    transaction_date: "",
+    period: "",
+    department_name: "",
+    account_code: "",
+    account_name: "",
+    pic_name: "",
+    description: "",
+    reference_no: "",
+    debit: "0",
+    credit: "0",
+    reported_balance: "",
+  };
+}
+
+const FIELDS = [
+  ["transaction_date", "Tanggal", "date"],
+  ["period", "Periode", "text"],
+  ["department_name", "Departemen", "text"],
+  ["account_code", "Kode akun", "text"],
+  ["account_name", "Nama akun", "text"],
+  ["pic_name", "PIC", "text"],
+  ["description", "Keterangan", "text"],
+  ["reference_no", "Referensi", "text"],
+  ["debit", "Debet", "money"],
+  ["credit", "Kredit", "money"],
+  ["reported_balance", "Saldo Excel", "money"],
+];
+const WRITE_DECISIONS = new Set(["insert", "insert_as_new", "overwrite"]);
+
+export default function ExplorerManualEntry({
+  defaultYear,
+  defaultMonth,
+  onSave,
+  onValidate,
+  onCancel,
+  onSaved,
+  canManageMasters,
+  canOverwrite,
+  onManageMasters,
+}) {
+  const formRef = useRef(null);
+  const reviewRef = useRef(null);
+  const inputRefs = useRef({});
+  const [year, setYear] = useState(defaultYear);
+  const [month, setMonth] = useState(defaultMonth);
+  const [rows, setRows] = useState([blankRow()]);
+  const [review, setReview] = useState(null);
+  const [decisions, setDecisions] = useState({});
+  const [reasons, setReasons] = useState({});
+  const [touchedAmounts, setTouchedAmounts] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  function resetReview() {
+    setReview(null);
+    setDecisions({});
+    setReasons({});
+    setError("");
+  }
+
+  function focusRowField(rowNumber, field = "debit") {
+    const input =
+      inputRefs.current[`${rowNumber}:${field}`] || inputRefs.current[`${rowNumber}:debit`];
+    input?.focus();
+    input?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  }
+
+  function updateRow(key, field, value) {
+    setRows((current) =>
+      current.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
+    );
+    resetReview();
+  }
+
+  function updateField(rowKey, field, type, event) {
+    if (type !== "money") {
+      updateRow(rowKey, field, event.target.value);
+      return;
+    }
+
+    const input = event.target;
+    const rawValue = input.value;
+    const value = parseMoneyInput(rawValue);
+    const formattedValue = formatMoneyInput(value);
+    const caretPosition = getMoneyInputCaretPosition(
+      rawValue,
+      input.selectionStart,
+      formattedValue,
+    );
+    updateRow(rowKey, field, value);
+    window.requestAnimationFrame(() => input.setSelectionRange(caretPosition, caretPosition));
+  }
+
+  function payloadRows() {
+    return rows.map((row) =>
+      Object.fromEntries(Object.entries(row).filter(([field]) => field !== "key")),
+    );
+  }
+
+  function requestPayload() {
+    return {
+      report_year: Number(year),
+      report_month: Number(month),
+      rows: payloadRows(),
+    };
+  }
+
+  async function validateRows() {
+    if (!formRef.current?.reportValidity()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await onValidate(requestPayload());
+      setReview(result);
+      setDecisions(
+        Object.fromEntries(result.rows.map((row) => [row.row_number, row.default_decision])),
+      );
+      setReasons({});
+      window.requestAnimationFrame(() =>
+        reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveChoices() {
+    if (!review) return;
+    if (firstInvalidRow) {
+      setError(`Baris ${firstInvalidRow.row_number} perlu diperbaiki sebelum disimpan.`);
+      focusRowField(firstInvalidRow.row_number, Object.keys(firstInvalidRow.field_errors || {})[0]);
+      return;
+    }
+    if (pendingRow) {
+      setError(`Pilih keputusan untuk baris ${pendingRow.row_number}.`);
+      reviewRef.current
+        ?.querySelector(`[aria-label="Keputusan baris ${pendingRow.row_number}"]`)
+        ?.focus();
+      return;
+    }
+    if (!selectedRows.length) {
+      setError("Belum ada transaksi yang dipilih untuk disimpan.");
+      return;
+    }
+    if (needsMasterPermission) {
+      setError("Pembuatan master baru memerlukan izin Kelola master.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const decisionsToSave = review.rows.map((row) => {
+        const decision = decisions[row.row_number] || row.default_decision;
+        return {
+          row_number: row.row_number,
+          decision,
+          ...(decision === "overwrite"
+            ? {
+                expected_transaction_version: row.matched_transaction?.version,
+                reason: reasons[row.row_number] || "",
+              }
+            : {}),
+        };
+      });
+      const result = await onSave({
+        ...requestPayload(),
+        decisions: decisionsToSave,
+        approved_masters: Object.fromEntries(
+          Object.entries(selectedMasterProposals).map(([type, items]) => [
+            type,
+            items.map((item) => item.key),
+          ]),
+        ),
+      });
+      onSaved(result);
+    } catch (err) {
+      const message = getApiErrorMessage(err, "Gagal menyimpan transaksi.");
+      if (err.response?.status === 409) {
+        resetReview();
+        setError(`${message} Validasi ulang sebelum mencoba lagi.`);
+      } else setError(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const reviewedRows = review?.rows || [];
+  const getDecision = (row) => decisions[row.row_number] ?? row.default_decision;
+  const firstInvalidRow = reviewedRows.find(
+    (row) => row.status === "invalid" && getDecision(row) !== "skip",
+  );
+  const pendingRow = reviewedRows.find((row) => getDecision(row) === "pending");
+  const selectedRows = reviewedRows.filter((row) => WRITE_DECISIONS.has(getDecision(row)));
+  const requiredMasterKeys = { accounts: new Set(), departments: new Set(), pics: new Set() };
+  for (const row of selectedRows) {
+    for (const [type, keys] of Object.entries(row.master_refs || {})) {
+      for (const key of keys) requiredMasterKeys[type].add(key);
+    }
+  }
+  const selectedMasterProposals = Object.fromEntries(
+    Object.entries(requiredMasterKeys).map(([type, keys]) => [
+      type,
+      (review?.master_proposals?.[type] || []).filter((item) => keys.has(item.key)),
+    ]),
+  );
+  const needsMasterPermission =
+    Object.values(selectedMasterProposals).some((items) => items.length > 0) &&
+    !(canManageMasters && review?.can_manage_masters);
+  const reviewBlocker = firstInvalidRow
+    ? `Baris ${firstInvalidRow.row_number} perlu diperbaiki: ${firstInvalidRow.issues[0]}. Edit kolom yang ditandai, lalu validasi ulang.`
+    : pendingRow
+      ? `Baris ${pendingRow.row_number} memerlukan keputusan sebelum disimpan.`
+      : needsMasterPermission
+        ? "Akun ini tidak punya izin untuk membuat master baru."
+        : selectedRows.length === 0 && review
+          ? "Semua baris dilewati. Pilih transaksi yang akan disimpan atau batalkan."
+          : "";
+
+  return (
+    <form
+      ref={formRef}
+      className="explorer-manual-entry"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (review) saveChoices();
+        else validateRows();
+      }}
+    >
+      <div className="explorer-manual-entry-heading">
+        <div>
+          <h3>Tambah transaksi manual</h3>
+          <p>
+            {review
+              ? "Hasil validasi ada di bawah. Baris ini tetap bisa diedit; perubahan perlu divalidasi ulang."
+              : "Isi baris lalu validasi sebelum menyimpan."}
+          </p>
+        </div>
+        <div className="explorer-manual-report">
+          <label>
+            Tahun laporan
+            <input
+              type="number"
+              min="2000"
+              max="2100"
+              required
+              disabled={busy}
+              value={year}
+              onChange={(event) => {
+                setYear(event.target.value);
+                resetReview();
+              }}
+            />
+          </label>
+          <label>
+            Bulan laporan
+            <select
+              required
+              disabled={busy}
+              value={month}
+              onChange={(event) => {
+                setMonth(Number(event.target.value));
+                resetReview();
+              }}
+            >
+              {MONTHS.map((name, index) => (
+                <option key={name} value={index + 1}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+      <>
+        <p id="explorer-manual-entry-hint" className="explorer-manual-entry-hint">
+          PIC dan Saldo Excel boleh kosong. Jika akun belum terdaftar, isi Nama akun. Nominal
+          diformat otomatis, misalnya 1.000.000 atau 1.000.000,50.
+        </p>
+        <div className="explorer-manual-entry-scroll">
+          <table className="explorer-manual-entry-table">
+            <thead>
+              <tr>
+                <th scope="col">Baris</th>
+                {FIELDS.map(([, label]) => (
+                  <th scope="col" key={label}>
+                    {label}
+                  </th>
+                ))}
+                <th scope="col">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => {
+                const reviewRow = review?.rows[index];
+                return (
+                  <tr
+                    key={row.key}
+                    className={
+                      reviewRow?.status === "invalid" ? "explorer-manual-invalid-row" : undefined
+                    }
+                  >
+                    <th scope="row">{index + 1}</th>
+                    {FIELDS.map(([field, label, type]) => {
+                      const fieldId = `explorer-manual-field-${index + 1}-${field}`;
+                      const localAmountError =
+                        type === "money" &&
+                        touchedAmounts[`${row.key}:${field}`] &&
+                        parseAmount(row[field]) === null
+                          ? `${label} tidak valid. Gunakan angka maksimal dua desimal.`
+                          : "";
+                      const fieldError = reviewRow?.field_errors?.[field] || localAmountError;
+                      return (
+                        <td key={field}>
+                          <input
+                            ref={(element) => {
+                              const key = `${index + 1}:${field}`;
+                              if (element) inputRefs.current[key] = element;
+                              else delete inputRefs.current[key];
+                            }}
+                            type={type === "date" ? "date" : "text"}
+                            inputMode={type === "money" ? "decimal" : undefined}
+                            maxLength={
+                              field === "period"
+                                ? 20
+                                : field === "department_name"
+                                  ? 150
+                                  : field === "account_code"
+                                    ? 40
+                                    : field === "account_name"
+                                      ? 180
+                                      : field === "pic_name"
+                                        ? 150
+                                        : field === "reference_no"
+                                          ? 120
+                                          : field === "description"
+                                            ? 10000
+                                            : undefined
+                            }
+                            disabled={busy}
+                            value={type === "money" ? formatMoneyInput(row[field]) : row[field]}
+                            onChange={(event) => updateField(row.key, field, type, event)}
+                            onBlur={
+                              type === "money"
+                                ? () =>
+                                    setTouchedAmounts((current) => ({
+                                      ...current,
+                                      [`${row.key}:${field}`]: true,
+                                    }))
+                                : undefined
+                            }
+                            aria-label={`Baris ${index + 1}: ${label}`}
+                            aria-invalid={Boolean(fieldError)}
+                            aria-describedby={
+                              [
+                                type === "money" ? "explorer-manual-entry-hint" : null,
+                                fieldError ? fieldId : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" ") || undefined
+                            }
+                          />
+                          {fieldError && (
+                            <span id={fieldId} className="explorer-manual-field-error">
+                              {fieldError}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <button
+                        type="button"
+                        className="explorer-manual-remove"
+                        aria-label={`Hapus baris ${index + 1}`}
+                        disabled={rows.length === 1 || busy}
+                        onClick={() => {
+                          setRows((current) => current.filter((item) => item.key !== row.key));
+                          resetReview();
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+      {review && (
+        <div ref={reviewRef} className="explorer-manual-review-anchor">
+          <ExplorerManualEntryReview
+            rows={review.rows}
+            inputRows={rows}
+            decisions={decisions}
+            reasons={reasons}
+            masterProposals={selectedMasterProposals}
+            canManageMasters={canManageMasters && review.can_manage_masters}
+            canOverwrite={canOverwrite && review.can_overwrite}
+            busy={busy}
+            onDecision={(rowNumber, value) => {
+              setDecisions((current) => ({ ...current, [rowNumber]: value }));
+              setError("");
+            }}
+            onReason={(rowNumber, value) => {
+              setReasons((current) => ({ ...current, [rowNumber]: value }));
+              setError("");
+            }}
+            onEditRow={(rowNumber, field) => {
+              setError("");
+              focusRowField(rowNumber, field);
+            }}
+            onManageMasters={() => {
+              resetReview();
+              onManageMasters();
+            }}
+          />
+        </div>
+      )}
+      {error && (
+        <div className="explorer-manual-error" role="alert">
+          {error}
+        </div>
+      )}
+      {reviewBlocker && (
+        <p className="explorer-manual-next-step" role="status">
+          {reviewBlocker}
+        </p>
+      )}
+      <div className="explorer-manual-entry-actions">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          disabled={busy || rows.length >= 200}
+          onClick={() => {
+            setRows((current) => [...current, blankRow()]);
+            resetReview();
+          }}
+        >
+          <Plus size={15} /> Tambah baris
+        </button>
+        <div>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            Batal
+          </button>
+          {review ? (
+            firstInvalidRow ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-kop"
+                disabled={busy}
+                onClick={() =>
+                  focusRowField(
+                    firstInvalidRow.row_number,
+                    Object.keys(firstInvalidRow.field_errors || {})[0],
+                  )
+                }
+              >
+                Perbaiki baris {firstInvalidRow.row_number}
+              </button>
+            ) : pendingRow ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-kop"
+                disabled={busy}
+                onClick={() =>
+                  reviewRef.current
+                    ?.querySelector(`[aria-label="Keputusan baris ${pendingRow.row_number}"]`)
+                    ?.focus()
+                }
+              >
+                Pilih keputusan baris {pendingRow.row_number}
+              </button>
+            ) : needsMasterPermission || !selectedRows.length ? null : (
+              <button type="submit" className="btn btn-sm btn-kop" disabled={busy}>
+                {busy ? "Menyimpan..." : `Simpan ${selectedRows.length} transaksi`}
+              </button>
+            )
+          ) : (
+            <button type="submit" className="btn btn-sm btn-kop" disabled={busy}>
+              {busy ? "Memvalidasi..." : "Validasi"}
+            </button>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}

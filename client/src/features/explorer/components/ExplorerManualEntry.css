@@ -1,0 +1,213 @@
+.explorer-manual-entry {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--kop-line);
+  background: #fbfcfa;
+}
+
+.explorer-manual-entry-heading,
+.explorer-manual-entry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.explorer-manual-entry-heading h3 {
+  margin: 0 0 4px;
+  color: var(--kop-ink);
+  font-size: 15px;
+}
+
+.explorer-manual-entry-heading p,
+.explorer-manual-entry-hint {
+  margin: 0;
+  color: var(--kop-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.explorer-manual-report {
+  display: flex;
+  gap: 10px;
+}
+
+.explorer-manual-report label {
+  display: grid;
+  gap: 4px;
+  color: var(--kop-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.explorer-manual-report input,
+.explorer-manual-report select {
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--kop-line-strong);
+  border-radius: 7px;
+  background: var(--kop-paper);
+  color: var(--kop-ink);
+  font: inherit;
+}
+
+.explorer-manual-entry-hint {
+  margin: 14px 0 8px;
+}
+
+.explorer-manual-entry-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--kop-line);
+  border-radius: 9px;
+  background: var(--kop-paper);
+}
+
+.explorer-manual-entry-table {
+  width: 100%;
+  min-width: 1450px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.explorer-manual-entry-table th,
+.explorer-manual-entry-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--kop-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.explorer-manual-invalid-row {
+  background: #fffaf5;
+}
+
+.explorer-manual-entry-table thead th {
+  color: var(--kop-muted);
+  background: #f1f4f1;
+  white-space: nowrap;
+}
+
+.explorer-manual-entry-table tbody th {
+  width: 50px;
+  color: var(--kop-muted);
+  text-align: center;
+}
+
+.explorer-manual-entry-table input {
+  width: 100%;
+  min-width: 90px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--kop-line-strong);
+  border-radius: 6px;
+  background: var(--kop-paper);
+  color: var(--kop-ink);
+  font: inherit;
+}
+
+.explorer-manual-entry-table input:focus,
+.explorer-manual-report input:focus,
+.explorer-manual-report select:focus {
+  outline: 2px solid #b7ddc1;
+  outline-offset: 1px;
+  border-color: var(--kop-green);
+}
+
+.explorer-manual-entry-table input[aria-invalid="true"] {
+  border-color: #a5453f;
+}
+
+.explorer-manual-field-error {
+  display: block;
+  min-width: 160px;
+  margin-top: 5px;
+  color: #8f2929;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.explorer-manual-entry-table td:nth-child(6) input {
+  min-width: 180px;
+}
+
+.explorer-manual-entry-table td:nth-child(8) input {
+  min-width: 240px;
+}
+
+.explorer-manual-remove {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--kop-line);
+  border-radius: 7px;
+  background: var(--kop-paper);
+  color: #8f4039;
+  cursor: pointer;
+}
+
+.explorer-manual-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.explorer-manual-error {
+  margin-top: 10px;
+  color: #8f2929;
+  font-size: 12px;
+}
+
+.explorer-manual-review-anchor {
+  scroll-margin-top: 100px;
+}
+
+.explorer-manual-next-step {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e6c6a6;
+  border-radius: 7px;
+  background: #fff9f1;
+  color: #70451c;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.explorer-manual-entry-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.explorer-manual-entry-actions > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .explorer-manual-entry {
+    padding: 14px;
+  }
+
+  .explorer-manual-entry-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .explorer-manual-report {
+    width: 100%;
+  }
+
+  .explorer-manual-report label {
+    flex: 1;
+  }
+
+  .explorer-manual-entry-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .explorer-manual-entry-actions > div {
+    flex-wrap: wrap;
+  }
+}

@@ -8,10 +8,13 @@ import {
   Database,
   FileSpreadsheet,
   LoaderCircle,
+  Plus,
 } from "lucide-react";
+import { useState } from "react";
 
 import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
 import { formatDate, formatMoney } from "../helper/explorerFormat";
+import ExplorerManualEntry from "./ExplorerManualEntry";
 
 export default function ExplorerTable({
   rows,
@@ -26,7 +29,17 @@ export default function ExplorerTable({
   onDetail,
   hasReports,
   visibleColumns,
+  canCreate,
+  defaultYear,
+  defaultMonth,
+  onCreate,
+  onValidate,
+  canManageMasters,
+  canOverwrite,
+  onManageMasters,
 }) {
+  const [showManualEntry, setShowManualEntry] = useState(false);
+  const [notice, setNotice] = useState("");
   const shownColumns = EXPLORER_COLUMNS.filter((column) => visibleColumns.includes(column.key));
   const sortableColumns = ["transaction_date", "pic_name", "description", "debit", "credit"];
   const totalPages = Math.max(pagination?.total_pages || 0, 1);
@@ -43,8 +56,55 @@ export default function ExplorerTable({
               : `${(pagination?.total ?? 0).toLocaleString("id-ID")} record ditemukan`}
           </p>
         </div>
-        <span className="explorer-data-status">Sumber: database</span>
+        <div className="explorer-table-heading-actions">
+          {canCreate && (
+            <button
+              type="button"
+              className="btn btn-sm btn-kop"
+              aria-expanded={showManualEntry}
+              onClick={() => {
+                setNotice("");
+                setShowManualEntry((open) => !open);
+              }}
+            >
+              <Plus size={15} /> {showManualEntry ? "Tutup" : "Tambah transaksi"}
+            </button>
+          )}
+          <span className="explorer-data-status">Sumber: database</span>
+        </div>
       </div>
+      {notice && (
+        <p className="explorer-table-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {showManualEntry && (
+        <ExplorerManualEntry
+          defaultYear={defaultYear}
+          defaultMonth={defaultMonth}
+          onSave={onCreate}
+          onValidate={onValidate}
+          canManageMasters={canManageMasters}
+          canOverwrite={canOverwrite}
+          onManageMasters={onManageMasters}
+          onCancel={() => setShowManualEntry(false)}
+          onSaved={(result) => {
+            setShowManualEntry(false);
+            const masters = result.masters_created || {};
+            const createdMasters = [
+              ["akun", masters.accounts],
+              ["departemen", masters.departments],
+              ["PIC", masters.pics],
+            ]
+              .filter(([, count]) => count > 0)
+              .map(([label, count]) => `${count} ${label}`)
+              .join(", ");
+            setNotice(
+              `${result.inserted} transaksi ditambahkan, ${result.updated} ditimpa, ${result.skipped} dilewati.${createdMasters ? ` Master baru: ${createdMasters}.` : ""}`,
+            );
+          }}
+        />
+      )}
       {error ? (
         <div className="explorer-table-state" role="alert">
           <p>Gagal memuat transaksi: {error}</p>
@@ -66,7 +126,9 @@ export default function ExplorerTable({
           <p>
             {hasReports
               ? "Coba sesuaikan pencarian atau filter. Data asli tetap aman di database."
-              : "Database masih kosong. Gunakan Excel Inspector untuk mengimpor laporan."}
+              : canCreate
+                ? "Database masih kosong. Tambah transaksi secara manual atau gunakan Excel Inspector untuk mengimpor laporan."
+                : "Database masih kosong. Gunakan Excel Inspector untuk mengimpor laporan."}
           </p>
         </div>
       ) : (

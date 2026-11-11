@@ -21,12 +21,14 @@ import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import ExplorerChart from "../charts/components/ExplorerChart";
 import {
+  createTransactions,
   getExplorerChart,
   getExplorerOptions,
   getExplorerPivot,
   getExplorerSummary,
   getReports,
   getTransactions,
+  validateManualTransactions,
 } from "../explorer/api/explorerApi";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
@@ -153,6 +155,21 @@ export default function ExplorerHome({ onTemporary }) {
     } catch {
       setLoggingOut(false);
     }
+  }
+
+  async function handleCreateTransactions(payload) {
+    const result = await createTransactions(payload);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["reports"] }),
+      queryClient.invalidateQueries({ queryKey: ["explorer-options"] }),
+      queryClient.invalidateQueries({ queryKey: ["explorer-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["transactions"] }),
+    ]);
+    return result;
+  }
+
+  async function handleValidateManualTransactions(payload) {
+    return validateManualTransactions(payload);
   }
 
   function changeFilter(name, value) {
@@ -297,7 +314,11 @@ export default function ExplorerHome({ onTemporary }) {
       />
     );
 
-  const empty = canView && reportsQuery.isSuccess && !reportsQuery.data?.length;
+  const empty =
+    canView &&
+    reportsQuery.isSuccess &&
+    !reportsQuery.data?.length &&
+    !user?.permissions?.includes("transactions.create");
   const filterControls = {
     filters,
     draftSearch,
@@ -523,6 +544,14 @@ export default function ExplorerHome({ onTemporary }) {
                     onDetail={setDetailId}
                     hasReports={Boolean(reportsQuery.data?.length)}
                     visibleColumns={visibleColumns}
+                    canCreate={Boolean(user?.permissions?.includes("transactions.create"))}
+                    canManageMasters={Boolean(user?.permissions?.includes("masters.manage"))}
+                    canOverwrite={Boolean(user?.permissions?.includes("transactions.overwrite"))}
+                    defaultYear={Number(filters.year) || new Date().getFullYear()}
+                    defaultMonth={Number(filters.month) || new Date().getMonth() + 1}
+                    onCreate={handleCreateTransactions}
+                    onValidate={handleValidateManualTransactions}
+                    onManageMasters={() => setShowSettings(true)}
                   />
                 ) : viewMode === "chart" ? (
                   <ExplorerChart

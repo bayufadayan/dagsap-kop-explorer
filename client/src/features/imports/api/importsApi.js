@@ -8,6 +8,7 @@ export async function prepareOfficialImport(file, configuration) {
   form.append("sheet_name", configuration.sheetName);
   form.append("header_row", String(configuration.headerRow));
   form.append("column_mapping", JSON.stringify(configuration.mapping));
+  form.append("manual_rows", JSON.stringify(configuration.manualRows || []));
   const response = await api.post("/imports/prepare", form);
   return response.data.data;
 }

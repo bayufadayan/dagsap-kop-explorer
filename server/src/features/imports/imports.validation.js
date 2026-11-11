@@ -14,6 +14,21 @@ const columns = [
   'period',
 ];
 const required = ['transaction_date', 'description', 'debit', 'credit', 'period'];
+const manualRowSchema = z
+  .object({
+    transaction_date: z.string().max(30),
+    pic_name: z.string().max(150),
+    department_name: z.string().max(150),
+    account_code: z.string().max(40),
+    account_name: z.string().max(180),
+    description: z.string().max(10000),
+    reference_no: z.string().max(120),
+    debit: z.string().max(100),
+    credit: z.string().max(100),
+    reported_balance: z.string().max(100),
+    period: z.string().max(20),
+  })
+  .strict();
 export const importIdSchema = z.string().uuid();
 
 export function validatePrepareFields(body) {
@@ -24,6 +39,7 @@ export function validatePrepareFields(body) {
       sheet_name: z.string().trim().min(1).max(255),
       header_row: z.coerce.number().int().min(1).max(100),
       column_mapping: z.string().min(2).max(3000),
+      manual_rows: z.string().max(2000000).optional().default('[]'),
     })
     .strict()
     .parse(body);
@@ -45,7 +61,14 @@ export function validatePrepareFields(body) {
     if (!result[key]) throw new Error(`Mapping wajib belum lengkap: ${key}`);
   if (new Set(Object.values(result)).size !== Object.values(result).length)
     throw new Error('Kolom Excel tidak boleh digunakan dua kali');
-  return { ...parsed, column_mapping: result };
+  let manualRows;
+  try {
+    manualRows = JSON.parse(parsed.manual_rows);
+  } catch {
+    throw new Error('Baris manual harus berupa JSON valid');
+  }
+  manualRows = z.array(manualRowSchema).max(200).parse(manualRows);
+  return { ...parsed, column_mapping: result, manual_rows: manualRows };
 }
 
 export const commitImportSchema = z

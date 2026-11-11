@@ -14,6 +14,7 @@ import {
 import {
   inspectPreviousPeriodBalance,
   inspectReconciliation,
+  parseManualImportRows,
   parseOfficialWorkbook,
 } from './imports.parser.js';
 
@@ -62,6 +63,14 @@ export async function prepareOfficialImport(actor, file, fields) {
   } catch (error) {
     throw new AppError(error.message || 'Excel gagal dibaca', 422, 'EXCEL_PARSE_ERROR');
   }
+  const firstManualRow = Math.max(0, ...parsed.rows.map((row) => row.row_number)) + 1;
+  const manualRows = parseManualImportRows(
+    fields.manual_rows || [],
+    fields.report_year,
+    fields.report_month,
+    firstManualRow
+  );
+  parsed.rows.push(...manualRows);
   const report = await db.reports.findOne({
     where: { year: fields.report_year, month: fields.report_month },
   });
@@ -270,7 +279,7 @@ export async function prepareOfficialImport(actor, file, fields) {
           ...reconciliation,
           report_year: fields.report_year,
           report_month: fields.report_month,
-          rows_summary: summaries,
+          rows_summary: { ...summaries, manual: manualRows.length },
           footer_detected: Boolean(parsed.footer),
         },
         reconciliation_status: reconciliation.status,
@@ -321,7 +330,7 @@ export async function prepareOfficialImport(actor, file, fields) {
     review_version: 1,
     status: 'review',
     report: { year: fields.report_year, month: fields.report_month },
-    counts: { rows: items.length, ...summaries },
+    counts: { rows: items.length, manual: manualRows.length, ...summaries },
     reconciliation,
     master_conflicts_count: items.filter(
       (row) =>

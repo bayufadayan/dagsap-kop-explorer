@@ -45,6 +45,16 @@ export async function updateTransaction(id, payload) {
   return response.data.data;
 }
 
+export async function createTransactions(payload) {
+  const response = await api.post("/transactions/manual/commit", payload);
+  return response.data.data;
+}
+
+export async function validateManualTransactions(payload) {
+  const response = await api.post("/transactions/manual/validate", payload);
+  return response.data.data;
+}
+
 export async function getTransactionRevisions(id, params = {}) {
   const response = await api.get(`/transactions/${id}/revisions`, { params });
   return { rows: response.data.data, pagination: response.data.meta };

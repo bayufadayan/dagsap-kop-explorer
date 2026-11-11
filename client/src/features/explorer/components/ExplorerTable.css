@@ -35,6 +35,20 @@
   white-space: nowrap;
 }
 
+.explorer-table-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.explorer-table-notice {
+  margin: 0;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--kop-line);
+  color: var(--kop-green-dark);
+  font-size: 12px;
+}
+
 .explorer-table-scroll {
   width: 100%;
   overflow-x: auto;
@@ -273,6 +287,18 @@
 
   .explorer-data-status {
     display: none;
+  }
+
+  .explorer-table-heading-actions {
+    flex: none;
+  }
+
+  .explorer-table-heading-actions .btn {
+    min-height: 44px;
+  }
+
+  .explorer-table-notice {
+    padding-inline: 14px;
   }
 
   .explorer-data-table td,

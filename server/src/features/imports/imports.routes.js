@@ -28,7 +28,12 @@ export const importsRoutes = Router();
 importsRoutes.use(authenticate);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 5 },
+  limits: {
+    fileSize: 8 * 1024 * 1024,
+    files: 1,
+    fields: 6,
+    fieldSize: 3 * 1024 * 1024,
+  },
 }).single('file');
 function receiveFile(req, res, next) {
   upload(req, res, (error) => {

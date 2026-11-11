@@ -15,6 +15,7 @@ import {
   inspectRows,
   textValue,
 } from "../helper/excelInspector";
+import ImportManualRows from "./ImportManualRows";
 import OfficialImportDraftResults from "./OfficialImportDraftResults";
 
 export default function ImportInspectorModal({ onClose }) {
@@ -33,6 +34,7 @@ export default function ImportInspectorModal({ onClose }) {
   const [showAll, setShowAll] = useState(false);
   const [serverDraft, setServerDraft] = useState(null);
   const [serverLoading, setServerLoading] = useState(false);
+  const [manualRows, setManualRows] = useState([]);
   const sheet = useMemo(() => workbook?.getWorksheet(sheetName), [workbook, sheetName]);
   const result = useMemo(
     () => (sheet ? inspectRows(sheet, headerRow, mapping, year, month) : null),
@@ -88,6 +90,7 @@ export default function ImportInspectorModal({ onClose }) {
     setFile(null);
     setWorkbook(null);
     setShowAll(false);
+    setManualRows([]);
     if (!next) return;
     if (!/\.xlsx$/i.test(next.name)) {
       setError("Untuk tahap ini, gunakan file .xlsx. Format .xls belum didukung.");
@@ -150,6 +153,9 @@ export default function ImportInspectorModal({ onClose }) {
         sheetName,
         headerRow,
         mapping,
+        manualRows: manualRows.map((row) =>
+          Object.fromEntries(Object.entries(row).filter(([field]) => field !== "key")),
+        ),
       });
       setServerDraft(draft);
     } catch (err) {
@@ -420,6 +426,12 @@ export default function ImportInspectorModal({ onClose }) {
                   {showAll ? "Tampilkan 15 baris" : "Lihat maksimal 100 baris"}
                 </button>
               )}
+              <ImportManualRows
+                rows={manualRows}
+                onChange={setManualRows}
+                onServerDraftChange={() => setServerDraft(null)}
+                disabled={serverLoading}
+              />
               {result?.ready && (
                 <div className="kop-import-ready">
                   <CheckCircle2 size={18} /> Format lokal terbaca. Gunakan validasi backend untuk

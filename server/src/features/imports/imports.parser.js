@@ -134,25 +134,14 @@ export function decimalCents(value) {
   return BigInt(whole) * 100n + BigInt(cents) * (whole.startsWith('-') ? -1n : 1n);
 }
 
-function makeRow(worksheetRow, mapping, line, year, month) {
-  const rawData = Object.fromEntries(
-    FIELD_NAMES.map((field) => [
-      field,
-      mapping[field]
-        ? valueText(worksheetRow.getCell(columnIndex(mapping[field])).value)
-        : '',
-    ])
-  );
+function normalizeRowData(rawData, values, line, year, month) {
   const opening =
     /saldo awal/i.test(`${rawData.description} ${rawData.account_name}`) ||
     (rawData.account_code === '0' && !rawData.pic_name && !!rawData.reported_balance);
-  const debit = parseAmount(worksheetRow.getCell(columnIndex(mapping.debit)).value);
-  const credit = parseAmount(worksheetRow.getCell(columnIndex(mapping.credit)).value);
-  const balance =
-    mapping.reported_balance && rawData.reported_balance
-      ? parseAmount(worksheetRow.getCell(columnIndex(mapping.reported_balance)).value)
-      : null;
-  const date = parseDate(worksheetRow.getCell(columnIndex(mapping.transaction_date)).value);
+  const debit = parseAmount(values.debit);
+  const credit = parseAmount(values.credit);
+  const balance = rawData.reported_balance ? parseAmount(values.reported_balance) : null;
+  const date = parseDate(values.transaction_date);
   const issues = [];
   if (!date) issues.push('Tanggal tidak valid');
   if (!opening && !rawData.description) issues.push('Keterangan wajib diisi');
@@ -188,6 +177,36 @@ function makeRow(worksheetRow, mapping, line, year, month) {
     reported_balance: balance,
     period: cleanMasterName(rawData.period),
   };
+}
+
+function makeRow(worksheetRow, mapping, line, year, month) {
+  const rawData = Object.fromEntries(
+    FIELD_NAMES.map((field) => [
+      field,
+      mapping[field]
+        ? valueText(worksheetRow.getCell(columnIndex(mapping[field])).value)
+        : '',
+    ])
+  );
+  const values = Object.fromEntries(
+    FIELD_NAMES.map((field) => [
+      field,
+      mapping[field] ? worksheetRow.getCell(columnIndex(mapping[field])).value : '',
+    ])
+  );
+  return normalizeRowData(rawData, values, line, year, month);
+}
+
+export function parseManualImportRows(rows, year, month, firstRowNumber) {
+  return rows.map((entry, index) => {
+    const rawData = Object.fromEntries(
+      FIELD_NAMES.map((field) => [field, entry[field] || ''])
+    );
+    return {
+      ...normalizeRowData(rawData, rawData, firstRowNumber + index, year, month),
+      source: 'manual',
+    };
+  });
 }
 
 // Rekap dapat berupa baris TOTAL berlabel atau baris angka-only pada akhir tabel.
