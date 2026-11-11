@@ -258,6 +258,14 @@ export function parseAmount(value) {
 }
 
 export function inspectRows(worksheet, headerRow, mapping, year, month) {
+  const validPeriod =
+    Number(year) >= 2000 && Number(year) <= 2100 && Number(month) >= 1 && Number(month) <= 12;
+  const start = validPeriod
+    ? new Date(Date.UTC(Number(year), Number(month) - 2, 28)).toISOString().slice(0, 10)
+    : null;
+  const end = validPeriod
+    ? new Date(Date.UTC(Number(year), Number(month), 0)).toISOString().slice(0, 10)
+    : null;
   const missing = IMPORT_FIELDS.filter((field) => field.required && !mapping[field.key]).map(
     (field) => field.label,
   );
@@ -340,8 +348,8 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
     const credit = parseAmount(raw.credit);
     const balance = text.reported_balance ? parseAmount(raw.reported_balance) : null;
     const opening =
-      text.account_code === "0" ||
       /saldo awal/i.test(footerText) ||
+      (text.account_code === "0" && !text.pic_name && !!text.reported_balance) ||
       (rows.length === 0 && !text.pic_name && !text.description && !!text.reported_balance);
     const issues = [];
     if (!date) issues.push("Tanggal tidak valid");
@@ -355,12 +363,8 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       issues.push("Debet dan Kredit tidak boleh sama-sama nol");
     if (!opening && debit !== "0.00" && credit !== "0.00")
       issues.push("Debet dan Kredit tidak boleh sama-sama terisi");
-    if (
-      date &&
-      !opening &&
-      (Number(date.slice(0, 4)) !== Number(year) || Number(date.slice(5, 7)) !== Number(month))
-    )
-      issues.push("Tanggal di luar bulan laporan yang dipilih");
+    if (date && validPeriod && (date < start || date > end))
+      issues.push("Tanggal di luar rentang laporan yang dipilih");
     rows.push({
       row_number: line,
       record_type: opening ? "opening_balance" : "transaction",
@@ -386,6 +390,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       "Baris rekap bawah belum dikenali otomatis. Pemeriksaan resmi dilakukan oleh backend.",
     );
   if (skippedBlank) warnings.push(`${skippedBlank} baris kosong dilewati.`);
+  if (!validPeriod) warnings.push("Pilih tahun dan bulan laporan.");
   const invalid = rows.filter((row) => row.issues.length).length;
   return {
     rows,
@@ -397,6 +402,22 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       opening: rows.filter((row) => row.record_type === "opening_balance").length,
       invalid,
     },
-    ready: rows.length > 0 && invalid === 0 && !missing.length,
+    ready: validPeriod && rows.length > 0 && invalid === 0 && !missing.length,
   };
+}
+
+export function inferReportPeriod(worksheet, headerRow, mapping) {
+  const result = inspectRows(worksheet, headerRow, mapping, "", "");
+  const counts = new Map();
+  for (const row of result.rows) {
+    if (row.record_type !== "transaction") continue;
+    const date = parseDate(row.transaction_date);
+    if (!date) continue;
+    const key = date.slice(0, 7);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  if (!sorted.length || (sorted[1] && sorted[0][1] === sorted[1][1])) return null;
+  const [year, month] = sorted[0][0].split("-").map(Number);
+  return { year, month };
 }

@@ -23,6 +23,8 @@ const baseFiltersSchema = reportQuerySchema
     period: z.string().trim().min(1).max(20).optional(),
     department_id: uuid.optional(),
     account_id: uuid.optional(),
+    asal_kop: z.string().trim().min(1).max(150).optional(),
+    depo_cabang: z.string().trim().min(1).max(150).optional(),
     record_type: z.enum(['transaction', 'opening_balance']).optional(),
     q: z.string().trim().max(150).optional(),
     date_from: date.optional(),

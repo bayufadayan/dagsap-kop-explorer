@@ -65,9 +65,9 @@ export default function ExplorerExportModal({ filters, sortBy, sortOrder, total,
             menggunakan nilai sumber Excel.
           </p>
           <p className="kop-export-hint">
-            Maksimal 10.000 record per unduhan. Nilai nominal besar yang berisiko kehilangan presisi
-            Excel disimpan sebagai teks. Saat ini import ulang belum menggunakan kolom ID hasil
-            export.
+            Maksimal 1.048.572 record per unduhan sesuai batas baris Excel. Nilai nominal besar yang
+            berisiko kehilangan presisi Excel disimpan sebagai teks. Saat ini import ulang belum
+            menggunakan kolom ID hasil export.
           </p>
           <div className="kop-export-actions">
             <button

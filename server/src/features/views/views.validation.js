@@ -17,6 +17,8 @@ const filtersSchema = z
     period: z.string().max(20),
     department_id: z.union([z.literal(''), savedViewIdSchema]),
     account_id: z.union([z.literal(''), savedViewIdSchema]),
+    asal_kop: z.string().max(150).optional(),
+    depo_cabang: z.string().max(150).optional(),
     date_from: z.union([z.literal(''), date]),
     date_to: z.union([z.literal(''), date]),
     record_type: z.enum(['', 'transaction', 'opening_balance']),
@@ -43,6 +45,7 @@ export const VIEW_COLUMNS = [
   'credit',
   'reported_balance',
   'depo_cabang',
+  'asal_kop',
 ];
 
 export const savedViewConfigSchema = z

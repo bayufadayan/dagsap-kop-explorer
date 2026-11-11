@@ -135,10 +135,19 @@ export function decimalCents(value) {
   return BigInt(whole) * 100n + BigInt(cents) * (whole.startsWith('-') ? -1n : 1n);
 }
 
-function normalizeRowData(rawData, values, line, year, month) {
+function normalizeRowData(
+  rawData,
+  values,
+  line,
+  year,
+  month,
+  importRange = false,
+  isFirst = false
+) {
   const opening =
     /saldo awal/i.test(`${rawData.description} ${rawData.account_name}`) ||
-    (rawData.account_code === '0' && !rawData.pic_name && !!rawData.reported_balance);
+    (rawData.account_code === '0' && !rawData.pic_name && !!rawData.reported_balance) ||
+    (isFirst && !rawData.pic_name && !rawData.description && !!rawData.reported_balance);
   const debit = parseAmount(values.debit);
   const credit = parseAmount(values.credit);
   const balance = rawData.reported_balance ? parseAmount(values.reported_balance) : null;
@@ -157,10 +166,13 @@ function normalizeRowData(rawData, values, line, year, month) {
     issues.push('Debet dan kredit sama-sama terisi');
   if (
     date &&
-    !opening &&
-    (Number(date.slice(0, 4)) !== year || Number(date.slice(5, 7)) !== month)
+    (importRange
+      ? date < new Date(Date.UTC(year, month - 2, 28)).toISOString().slice(0, 10) ||
+        date > new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+      : !opening &&
+        (Number(date.slice(0, 4)) !== year || Number(date.slice(5, 7)) !== month))
   )
-    issues.push('Tanggal di luar laporan');
+    issues.push('Tanggal di luar rentang laporan');
   return {
     row_number: line,
     raw_data: rawData,
@@ -181,7 +193,7 @@ function normalizeRowData(rawData, values, line, year, month) {
   };
 }
 
-function makeRow(worksheetRow, mapping, line, year, month) {
+function makeRow(worksheetRow, mapping, line, year, month, isFirst) {
   const rawData = Object.fromEntries(
     FIELD_NAMES.map((field) => [
       field,
@@ -196,16 +208,30 @@ function makeRow(worksheetRow, mapping, line, year, month) {
       mapping[field] ? worksheetRow.getCell(columnIndex(mapping[field])).value : '',
     ])
   );
-  return normalizeRowData(rawData, values, line, year, month);
+  return normalizeRowData(rawData, values, line, year, month, true, isFirst);
 }
 
-export function parseManualImportRows(rows, year, month, firstRowNumber) {
+export function parseManualImportRows(
+  rows,
+  year,
+  month,
+  firstRowNumber,
+  importRange = false
+) {
   return rows.map((entry, index) => {
     const rawData = Object.fromEntries(
       FIELD_NAMES.map((field) => [field, entry[field] || ''])
     );
     return {
-      ...normalizeRowData(rawData, rawData, firstRowNumber + index, year, month),
+      ...normalizeRowData(
+        rawData,
+        rawData,
+        firstRowNumber + index,
+        year,
+        month,
+        importRange
+      ),
+      asal_kop: cleanMasterName(entry.asal_kop || ''),
       source: 'manual',
     };
   });
@@ -322,7 +348,16 @@ export async function parseOfficialWorkbook(buffer, opts) {
     }
     if (!raw.transaction_date && !raw.description && !raw.account_code && !raw.pic_name)
       continue;
-    rows.push(makeRow(row, opts.column_mapping, line, opts.report_year, opts.report_month));
+    rows.push(
+      makeRow(
+        row,
+        opts.column_mapping,
+        line,
+        opts.report_year,
+        opts.report_month,
+        rows.length === 0
+      )
+    );
   }
   if (!rows.length) throw new Error('File tidak berisi transaksi atau saldo awal');
   return { rows, footer };

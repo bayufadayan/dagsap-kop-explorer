@@ -21,6 +21,7 @@ const FIELDS = [
   'description',
   'reference_no',
   'depo_cabang',
+  'asal_kop',
   'debit',
   'credit',
   'reported_balance',
@@ -100,6 +101,7 @@ export async function editTransaction(actor, id, input) {
       description: record.description,
       reference_no: record.reference_no,
       depo_cabang: record.depo_cabang,
+      asal_kop: record.asal_kop,
       debit: String(record.debit),
       credit: String(record.credit),
       ...input.changes,
@@ -159,6 +161,7 @@ export async function editTransaction(actor, id, input) {
       description: updated.description,
       reference_no: updated.reference_no || null,
       depo_cabang: updated.depo_cabang || null,
+      asal_kop: updated.asal_kop || null,
       debit: updated.debit,
       credit: updated.credit,
     };

@@ -40,8 +40,10 @@ export function validatePrepareFields(body) {
       report_month: z.coerce.number().int().min(1).max(12),
       sheet_name: z.string().trim().min(1).max(255),
       header_row: z.coerce.number().int().min(1).max(100),
+      asal_kop: z.string().trim().min(1).max(150),
       column_mapping: z.string().min(2).max(3000),
       manual_rows: z.string().max(2000000).optional().default('[]'),
+      depo_overrides: z.string().max(6000000).optional().default('[]'),
     })
     .strict()
     .parse(body);
@@ -70,7 +72,31 @@ export function validatePrepareFields(body) {
     throw new Error('Baris manual harus berupa JSON valid');
   }
   manualRows = z.array(manualRowSchema).max(200).parse(manualRows);
-  return { ...parsed, column_mapping: result, manual_rows: manualRows };
+  let depoOverrides;
+  try {
+    depoOverrides = JSON.parse(parsed.depo_overrides);
+  } catch {
+    throw new Error('Pilihan Depo/Cabang harus berupa JSON valid');
+  }
+  depoOverrides = z
+    .array(
+      z
+        .object({
+          row_number: z.number().int().positive(),
+          depo_cabang: z.string().trim().max(150),
+        })
+        .strict()
+    )
+    .max(20001)
+    .parse(depoOverrides);
+  if (new Set(depoOverrides.map((row) => row.row_number)).size !== depoOverrides.length)
+    throw new Error('Pilihan Depo/Cabang duplikat');
+  return {
+    ...parsed,
+    column_mapping: result,
+    manual_rows: manualRows,
+    depo_overrides: depoOverrides,
+  };
 }
 
 export const commitImportSchema = z

@@ -17,6 +17,7 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
     description: transaction.description,
     reference_no: transaction.reference_no || "",
     depo_cabang: transaction.depo_cabang || "",
+    asal_kop: transaction.asal_kop || "",
     debit: String(transaction.debit),
     credit: String(transaction.credit),
     reason: "",
@@ -48,6 +49,7 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
           description: form.description,
           reference_no: form.reference_no.trim() || null,
           depo_cabang: form.depo_cabang.trim() || null,
+          asal_kop: form.asal_kop.trim() || null,
           debit: form.debit,
           credit: form.credit,
         },
@@ -181,6 +183,14 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             maxLength={150}
             value={form.depo_cabang}
             onChange={(event) => setField("depo_cabang", event.target.value)}
+          />
+        </label>
+        <label>
+          Asal KOP
+          <input
+            maxLength={150}
+            value={form.asal_kop}
+            onChange={(event) => setField("asal_kop", event.target.value)}
           />
         </label>
         <label className="explorer-edit-full">

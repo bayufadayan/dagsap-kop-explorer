@@ -8,6 +8,8 @@ import { AppError } from '../../shared/AppError.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import {
   classifyImportRow,
+  flagUnassignedOriginMatch,
+  indexUnassignedOrigins,
   normalizeText,
   transactionFingerprint,
 } from './imports.fingerprint.js';
@@ -72,9 +74,54 @@ export async function prepareOfficialImport(actor, file, fields) {
     fields.manual_rows || [],
     fields.report_year,
     fields.report_month,
-    firstManualRow
+    firstManualRow,
+    true
   );
   parsed.rows.push(...manualRows);
+  const branchMasters = await db.depo_cabang_masters.findAll({
+    where: { is_active: true },
+  });
+  const branchNames = new Map();
+  const canonicalNames = new Map(
+    branchMasters.map((master) => [normalizeMasterName(master.name), master.name])
+  );
+  for (const master of branchMasters) {
+    for (const name of [master.name, ...(master.aliases || [])]) {
+      const key = normalizeMasterName(name);
+      const matches = branchNames.get(key) || new Set();
+      matches.add(master.name);
+      branchNames.set(key, matches);
+    }
+  }
+  const rowNumbers = new Set(parsed.rows.map((row) => row.row_number));
+  const overrides = new Map();
+  for (const item of fields.depo_overrides) {
+    if (!rowNumbers.has(item.row_number))
+      throw new AppError(
+        'Baris pilihan Depo/Cabang tidak ditemukan',
+        422,
+        'INVALID_DEPO_ROW'
+      );
+    overrides.set(item.row_number, item.depo_cabang);
+  }
+  for (const row of parsed.rows) {
+    const value = overrides.has(row.row_number)
+      ? overrides.get(row.row_number)
+      : row.depo_cabang;
+    if (!value) {
+      row.depo_cabang = '';
+      continue;
+    }
+    const canonical = canonicalNames.get(normalizeMasterName(value));
+    if (canonical) {
+      row.depo_cabang = canonical;
+      continue;
+    }
+    const matches = branchNames.get(normalizeMasterName(value));
+    if (!matches || matches.size !== 1)
+      row.issues.push(`Depo/Cabang ${value} belum dikenali atau ambigu; pilih dari master`);
+    else row.depo_cabang = [...matches][0];
+  }
   const report = await db.reports.findOne({
     where: { year: fields.report_year, month: fields.report_month },
   });
@@ -116,11 +163,16 @@ export async function prepareOfficialImport(actor, file, fields) {
       .filter((item) => item.is_active)
       .map((item) => `${item.department_id}:${item.normalized_name}`)
   );
-  const current = report
+  const currentIncludingUnassigned = report
     ? await db.transactions.findAll({
-        where: { report_id: report.id, deleted_at: null },
+        where: {
+          report_id: report.id,
+          [Op.or]: [{ asal_kop: fields.asal_kop }, { asal_kop: null }],
+          deleted_at: null,
+        },
         attributes: [
           'id',
+          'asal_kop',
           'record_type',
           'period',
           'debit',
@@ -131,7 +183,9 @@ export async function prepareOfficialImport(actor, file, fields) {
         ],
       })
     : [];
-  if (current.length > 30000)
+  const current = currentIncludingUnassigned.filter((item) => item.asal_kop !== null);
+  const unassigned = currentIncludingUnassigned.filter((item) => item.asal_kop === null);
+  if (currentIncludingUnassigned.length > 30000)
     throw new AppError('Laporan terlalu besar untuk inspector v1', 422, 'REPORT_TOO_LARGE');
   const seenInFile = new Map();
   const prepared = [];
@@ -207,7 +261,7 @@ export async function prepareOfficialImport(actor, file, fields) {
         attributes: ['transaction_id', 'previous_fingerprint', 'new_fingerprint'],
       });
       // Limit historical matching to this report (not cross-report lookalikes).
-      const allowed = new Set(current.map((item) => item.id));
+      const allowed = new Set(currentIncludingUnassigned.map((item) => item.id));
       history.push(...revisions.filter((item) => allowed.has(item.transaction_id)));
     }
   }
@@ -221,8 +275,12 @@ export async function prepareOfficialImport(actor, file, fields) {
     ambiguous: 0,
     invalid: 0,
   };
+  const currentIds = new Set(current.map((item) => item.id));
+  const currentHistory = history.filter((item) => currentIds.has(item.transaction_id));
+  const unassignedIndex = indexUnassignedOrigins(unassigned, history);
   const items = prepared.map((row) => {
-    let match = classifyImportRow(row, current, history, seenInFile);
+    let match = classifyImportRow(row, current, currentHistory, seenInFile);
+    match = flagUnassignedOriginMatch(match, row, unassignedIndex);
     if (
       row.record_type === 'opening_balance' &&
       openingExisting.length &&
@@ -241,7 +299,11 @@ export async function prepareOfficialImport(actor, file, fields) {
   });
   const previousRows = previousReport
     ? await db.transactions.findAll({
-        where: { report_id: previousReport.id, deleted_at: null },
+        where: {
+          report_id: previousReport.id,
+          asal_kop: fields.asal_kop,
+          deleted_at: null,
+        },
         attributes: ['record_type', 'debit', 'credit', 'reported_balance'],
         raw: true,
       })
@@ -273,6 +335,7 @@ export async function prepareOfficialImport(actor, file, fields) {
         id,
         report_id: report?.id || null,
         filename: file.originalname,
+        asal_kop: fields.asal_kop,
         file_sha256: sourceFile,
         file_size_bytes: String(file.size),
         sheet_name: fields.sheet_name,

@@ -1,6 +1,6 @@
 import { AppError } from '../../shared/AppError.js';
 
-export const EXPORT_MAX_ROWS = 10000;
+export const EXPORT_MAX_ROWS = 1048572;
 export const EXPORT_PAGE_SIZE = 100;
 
 // Preserve SQL DECIMAL precision. Excel has ~15 significant decimal digits.
@@ -34,6 +34,7 @@ export function exportTransactionRow(row) {
     moneyCell(row.reported_balance),
     safeExcelText(row.period),
     safeExcelText(row.depo_cabang),
+    safeExcelText(row.asal_kop),
     row.id,
     row.version,
     row.record_type,

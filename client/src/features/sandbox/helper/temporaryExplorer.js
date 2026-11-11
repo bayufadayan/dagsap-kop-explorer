@@ -1,23 +1,4 @@
-import { columnNumber, parseDate, textValue } from "../../imports/helper/excelInspector.js";
-
-export function inferReportPeriod(worksheet, headerRow, mapping) {
-  const dateColumn = columnNumber(mapping.transaction_date);
-  const accountColumn = columnNumber(mapping.account_code);
-  const descriptionColumn = columnNumber(mapping.description);
-  if (!dateColumn) return null;
-
-  // Ignore the previous month's opening balance when inferring a report month.
-  for (let line = headerRow + 1; line <= Math.min(worksheet.rowCount, headerRow + 150); line++) {
-    const row = worksheet.getRow(line);
-    const date = parseDate(row.getCell(dateColumn).value);
-    if (!date) continue;
-    const code = accountColumn ? textValue(row.getCell(accountColumn).value) : "";
-    const description = descriptionColumn ? textValue(row.getCell(descriptionColumn).value) : "";
-    if (code === "0" || /saldo awal/i.test(description)) continue;
-    return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
-  }
-  return null;
-}
+export { inferReportPeriod } from "../../imports/helper/excelInspector.js";
 
 export function formatTemporaryMoney(amount) {
   const digits = (amount || "0.00").replace(/^-/, "").split(".");

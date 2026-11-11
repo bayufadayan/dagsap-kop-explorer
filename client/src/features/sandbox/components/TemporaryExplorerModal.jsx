@@ -40,8 +40,9 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
   const [sheetName, setSheetName] = useState("");
   const [headerRow, setHeaderRow] = useState(4);
   const [mapping, setMapping] = useState({});
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState("");
+  const [month, setMonth] = useState("");
+  const periodManuallySelected = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -73,7 +74,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     "November",
     "Desember",
   ];
-  const canView = !loading && Boolean(file && preview?.rows?.length);
+  const canView = !loading && Boolean(file && preview?.rows?.length && year && month);
 
   function changeSheet(nextSheetName) {
     const nextSheet = workbook.getWorksheet(nextSheetName);
@@ -82,9 +83,9 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     setSheetName(nextSheetName);
     setHeaderRow(detected.headerRow);
     setMapping(detected.mapping);
-    if (period) {
-      setYear(period.year);
-      setMonth(period.month);
+    if (!periodManuallySelected.current) {
+      setYear(period?.year || "");
+      setMonth(period?.month || "");
     }
     setError("");
   }
@@ -94,6 +95,9 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     setFile(null);
     setWorkbook(null);
     setError("");
+    periodManuallySelected.current = false;
+    setYear("");
+    setMonth("");
     if (!next) return;
     if (!/\.xlsx?$/i.test(next.name)) {
       setError("Gunakan file .xlsx atau .xls.");
@@ -121,10 +125,8 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
       setSheetName(detected.sheetName);
       setHeaderRow(detected.headerRow);
       setMapping(detected.mapping);
-      if (period) {
-        setYear(period.year);
-        setMonth(period.month);
-      }
+      setYear(period?.year || "");
+      setMonth(period?.month || "");
       if (detected.score < 6)
         setError("Header belum terdeteksi dengan baik. Periksa mapping sebelum melihat data.");
     } catch (err) {
@@ -241,7 +243,13 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
                     onChange={(event) => {
                       const next = Math.min(100, Math.max(1, Number(event.target.value) || 1));
                       setHeaderRow(next);
-                      setMapping(getMapping(sheet, next));
+                      const nextMapping = getMapping(sheet, next);
+                      setMapping(nextMapping);
+                      if (!periodManuallySelected.current) {
+                        const period = inferReportPeriod(sheet, next, nextMapping);
+                        setYear(period?.year || "");
+                        setMonth(period?.month || "");
+                      }
                     }}
                   />
                 </label>
@@ -253,7 +261,10 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
                     max="2100"
                     className="form-control form-control-sm"
                     value={year}
-                    onChange={(event) => setYear(Number(event.target.value))}
+                    onChange={(event) => {
+                      periodManuallySelected.current = true;
+                      setYear(event.target.value ? Number(event.target.value) : "");
+                    }}
                   />
                 </label>
                 <label>
@@ -261,8 +272,12 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
                   <select
                     className="form-select form-select-sm"
                     value={month}
-                    onChange={(event) => setMonth(Number(event.target.value))}
+                    onChange={(event) => {
+                      periodManuallySelected.current = true;
+                      setMonth(event.target.value ? Number(event.target.value) : "");
+                    }}
                   >
+                    <option value="">Pilih bulan</option>
                     {months.map((name, i) => (
                       <option key={name} value={i + 1}>
                         {name}
@@ -284,12 +299,15 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
                       <select
                         className="form-select form-select-sm"
                         value={mapping[field.key] || ""}
-                        onChange={(event) =>
-                          setMapping((previous) => ({
-                            ...previous,
-                            [field.key]: event.target.value,
-                          }))
-                        }
+                        onChange={(event) => {
+                          const nextMapping = { ...mapping, [field.key]: event.target.value };
+                          setMapping(nextMapping);
+                          if (!periodManuallySelected.current) {
+                            const period = inferReportPeriod(sheet, headerRow, nextMapping);
+                            setYear(period?.year || "");
+                            setMonth(period?.month || "");
+                          }
+                        }}
                       >
                         <option value="">Tidak dipetakan</option>
                         {columns.map((column) => (

@@ -86,36 +86,49 @@ export function summarize(where) {
   });
 }
 
-export function findOpeningBalance(reportId) {
+export function findOpeningBalance(where) {
   return db.transactions.findOne({
-    where: { report_id: reportId, deleted_at: null, record_type: 'opening_balance' },
+    where: { ...where, record_type: 'opening_balance' },
     attributes: ['reported_balance'],
     raw: true,
   });
 }
 
 export async function findFilterOptions(where) {
-  const [periodRows, departmentRows, accountRows] = await Promise.all([
-    db.transactions.findAll({
-      where: { ...where, record_type: 'transaction' },
-      attributes: ['period'],
-      group: ['period'],
-      order: [['period', 'ASC']],
-      raw: true,
-    }),
-    db.transactions.findAll({
-      where: { ...where, department_id: { [Op.ne]: null } },
-      attributes: ['department_id'],
-      group: ['department_id'],
-      raw: true,
-    }),
-    db.transactions.findAll({
-      where: { ...where, account_id: { [Op.ne]: null } },
-      attributes: ['account_id'],
-      group: ['account_id'],
-      raw: true,
-    }),
-  ]);
+  const [periodRows, departmentRows, accountRows, originRows, branchRows] =
+    await Promise.all([
+      db.transactions.findAll({
+        where: { ...where, record_type: 'transaction' },
+        attributes: ['period'],
+        group: ['period'],
+        order: [['period', 'ASC']],
+        raw: true,
+      }),
+      db.transactions.findAll({
+        where: { ...where, department_id: { [Op.ne]: null } },
+        attributes: ['department_id'],
+        group: ['department_id'],
+        raw: true,
+      }),
+      db.transactions.findAll({
+        where: { ...where, account_id: { [Op.ne]: null } },
+        attributes: ['account_id'],
+        group: ['account_id'],
+        raw: true,
+      }),
+      db.transactions.findAll({
+        where,
+        attributes: ['asal_kop'],
+        group: ['asal_kop'],
+        raw: true,
+      }),
+      db.transactions.findAll({
+        where,
+        attributes: ['depo_cabang'],
+        group: ['depo_cabang'],
+        raw: true,
+      }),
+    ]);
   const departments = departmentRows.length
     ? await db.departments.findAll({
         where: { id: { [Op.in]: departmentRows.map((row) => row.department_id) } },
@@ -132,5 +145,19 @@ export async function findFilterOptions(where) {
         raw: true,
       })
     : [];
-  return { periods: periodRows.map((row) => row.period), departments, accounts };
+  return {
+    periods: periodRows.map((row) => row.period),
+    departments,
+    accounts,
+    asal_kop: originRows
+      .map((row) => row.asal_kop)
+      .filter(Boolean)
+      .sort(),
+    depo_cabang: branchRows
+      .map((row) => row.depo_cabang)
+      .filter(Boolean)
+      .sort(),
+    has_unknown_asal_kop: originRows.some((row) => !row.asal_kop),
+    has_unknown_depo_cabang: branchRows.some((row) => !row.depo_cabang),
+  };
 }

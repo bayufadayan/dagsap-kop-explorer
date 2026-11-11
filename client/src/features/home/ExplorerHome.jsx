@@ -37,6 +37,7 @@ import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
 import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
+import { downloadTemplateExcel } from "../export/helper/downloadTemplateExcel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
 import ImportRollbackPanel from "../imports/components/ImportRollbackPanel";
 import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
@@ -64,6 +65,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     period: "",
     department_id: "",
     account_id: "",
+    asal_kop: "",
+    depo_cabang: "",
     date_from: "",
     date_to: "",
     record_type: "",
@@ -88,6 +91,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [showViews, setShowViews] = useState(false);
   const [showShares, setShowShares] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [showSandbox, setShowSandbox] = useState(false);
   const [temporaryData, setTemporaryData] = useState(null);
   const [shareViewId, setShareViewId] = useState("");
@@ -119,10 +123,14 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     queryFn: () => getExplorerOptions(optionsParams),
     enabled: canView,
   });
+  const summaryFilters = { year: filters.year, month: filters.month, asal_kop: filters.asal_kop };
+  const canShowSummary = Boolean(
+    filters.year && filters.month && filters.asal_kop && filters.asal_kop !== "__belum_diisi__",
+  );
   const summaryQuery = useQuery({
-    queryKey: ["explorer-summary", filterParams],
-    queryFn: () => getExplorerSummary(filterParams),
-    enabled: canView,
+    queryKey: ["explorer-summary", summaryFilters],
+    queryFn: () => getExplorerSummary(summaryFilters),
+    enabled: canView && canShowSummary,
   });
   const chartQuery = useQuery({
     queryKey: ["explorer-chart", filterParams, chartDimension],
@@ -179,6 +187,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         next.period = "";
         next.department_id = "";
         next.account_id = "";
+        next.asal_kop = "";
+        next.depo_cabang = "";
       }
       if (name === "year") next.month = "";
       if (name === "date_from" && next.date_to && value > next.date_to) next.date_to = "";
@@ -200,6 +210,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       period: "",
       department_id: "",
       account_id: "",
+      asal_kop: "",
+      depo_cabang: "",
       date_from: "",
       date_to: "",
       record_type: "",
@@ -235,7 +247,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function applySavedView(config, name) {
-    setFilters({ ...config.filters });
+    setFilters({ asal_kop: "", depo_cabang: "", ...config.filters });
     setDraftSearch(config.filters.q || "");
     setSortBy(config.sort_by);
     setSortOrder(config.sort_order);
@@ -377,10 +389,36 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     },
     {
       key: "export",
-      label: "Export Excel",
+      label: "Unduh Excel",
       icon: Download,
-      disabled: !user?.permissions?.includes("explorer.export") || empty || !canView,
-      onClick: () => setShowExport(true),
+      disabled:
+        !user?.permissions?.includes("explorer.export") &&
+        !user?.permissions?.includes("imports.create"),
+      closeOnAction: true,
+      panel: (
+        <div className="floating-menu">
+          <button
+            type="button"
+            onClick={async () => {
+              setDownloadError("");
+              try {
+                await downloadTemplateExcel();
+              } catch {
+                setDownloadError("Template Excel gagal diunduh. Silakan coba lagi.");
+              }
+            }}
+          >
+            <Download size={18} /> Download Template Excel
+          </button>
+          <button
+            type="button"
+            disabled={!user?.permissions?.includes("explorer.export") || empty || !canView}
+            onClick={() => setShowExport(true)}
+          >
+            <Download size={18} /> Export Excel
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -419,6 +457,11 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         />
       </FloatingToolPanel>
       <div className="workspace-content">
+        {downloadError && (
+          <div className="alert alert-danger" role="alert">
+            {downloadError}
+          </div>
+        )}
         {empty ? (
           <ExplorerEmptyState
             onImport={() => setShowImport(true)}
@@ -519,11 +562,17 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                   </div>
                 </FloatingToolPanel>
                 <ExplorerFilters {...filterControls} section="search" />
-                <ExplorerSummary
-                  summary={summaryQuery.data}
-                  balanceSummary={summaryQuery.data?.balance_summary}
-                  loading={summaryQuery.isPending}
-                />
+                {canShowSummary ? (
+                  <ExplorerSummary
+                    summary={summaryQuery.data}
+                    balanceSummary={summaryQuery.data?.balance_summary}
+                    loading={summaryQuery.isPending}
+                  />
+                ) : (
+                  <p className="text-secondary small">
+                    Pilih tahun, bulan, dan satu Asal KOP untuk melihat ringkasan.
+                  </p>
+                )}
                 {summaryQuery.isError && (
                   <div className="alert alert-warning small">
                     Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}

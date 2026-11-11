@@ -46,6 +46,7 @@ export function serializeTransaction(model, actor) {
     description: row.description,
     reference_no: row.reference_no,
     depo_cabang: row.depo_cabang,
+    asal_kop: row.asal_kop,
     debit: String(row.debit),
     credit: String(row.credit),
     reported_balance: row.reported_balance === null ? null : String(row.reported_balance),
@@ -79,11 +80,13 @@ function hasDetailFilters(filters = {}) {
     'q',
     'date_from',
     'date_to',
+    'depo_cabang',
   ].some((key) => filters[key]);
 }
 
 async function getReportBalanceSummary(actor, filters) {
   const fixed = viewFilters(actor);
+  if (!filters.asal_kop || filters.asal_kop === '__belum_diisi__') return null;
   if (hasDetailFilters(filters) || hasDetailFilters(fixed || {})) return null;
 
   const reports = filters.report_id
@@ -92,9 +95,13 @@ async function getReportBalanceSummary(actor, filters) {
   if (reports.length !== 1) return null;
 
   const report = reports[0];
+  const scopedWhere = await buildTransactionWhere(actor, {
+    report_id: report.id,
+    asal_kop: filters.asal_kop,
+  });
   const [opening, totals] = await Promise.all([
-    explorerRepository.findOpeningBalance(report.id),
-    explorerRepository.summarize({ report_id: report.id, deleted_at: null }),
+    explorerRepository.findOpeningBalance(scopedWhere),
+    explorerRepository.summarize(scopedWhere),
   ]);
   if (opening?.reported_balance === null || opening?.reported_balance === undefined)
     return null;
@@ -152,6 +159,11 @@ function filterConditions(filters) {
   if (filters.period) where.period = filters.period;
   if (filters.department_id) where.department_id = filters.department_id;
   if (filters.account_id) where.account_id = filters.account_id;
+  if (filters.asal_kop)
+    where.asal_kop = filters.asal_kop === '__belum_diisi__' ? null : filters.asal_kop;
+  if (filters.depo_cabang)
+    where.depo_cabang =
+      filters.depo_cabang === '__belum_diisi__' ? null : filters.depo_cabang;
   if (filters.record_type) where.record_type = filters.record_type;
   if (filters.date_from || filters.date_to) {
     where.transaction_date = {};

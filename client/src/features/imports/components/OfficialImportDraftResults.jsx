@@ -252,7 +252,11 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                       <td>{item.data?.description || "-"}</td>
                       <td>{item.data?.depo_cabang || "-"}</td>
                       <td>
-                        <span className="badge text-bg-light">{item.match_status}</span>
+                        <span className="badge text-bg-light">
+                          {item.match_details?.source === "unassigned_origin"
+                            ? "Mirip data tanpa Asal KOP"
+                            : item.match_status}
+                        </span>
                       </td>
                       <td>
                         {item.issues?.length ? (

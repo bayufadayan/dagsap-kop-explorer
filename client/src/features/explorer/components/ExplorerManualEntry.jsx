@@ -42,6 +42,7 @@ function blankRow() {
     credit: "0",
     reported_balance: "",
     depo_cabang: "",
+    asal_kop: "",
   };
 }
 
@@ -58,6 +59,7 @@ const FIELDS = [
   ["credit", "Kredit", "money"],
   ["reported_balance", "Saldo Excel", "money"],
   ["depo_cabang", "Depo/Cabang", "text"],
+  ["asal_kop", "Asal KOP", "text"],
 ];
 const WRITE_DECISIONS = new Set(["insert", "insert_as_new", "overwrite"]);
 
@@ -370,7 +372,7 @@ export default function ExplorerManualEntry({
                                           ? 120
                                           : field === "description"
                                             ? 10000
-                                            : field === "depo_cabang"
+                                            : field === "depo_cabang" || field === "asal_kop"
                                               ? 150
                                               : undefined
                             }

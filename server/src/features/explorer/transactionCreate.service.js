@@ -11,6 +11,9 @@ import {
 } from '../imports/imports.commitPolicy.js';
 import {
   classifyImportRow,
+  flagUnassignedOriginMatch,
+  indexUnassignedOrigins,
+  normalizeText,
   transactionFingerprint,
 } from '../imports/imports.fingerprint.js';
 import { parseManualImportRows } from '../imports/imports.parser.js';
@@ -279,6 +282,7 @@ async function prepareManualRows(input, report, transaction, lockTransactions = 
       'id',
       'transaction_date',
       'record_type',
+      'asal_kop',
       'period',
       'description',
       'debit',
@@ -314,9 +318,23 @@ async function prepareManualRows(input, report, transaction, lockTransactions = 
           })
         ).filter((item) => activeIds.has(item.transaction_id))
       : [];
-  const seenInBatch = new Map();
+  const seenByOrigin = new Map();
+  const unassignedIndex = indexUnassignedOrigins(
+    current.filter((item) => !item.asal_kop),
+    history
+  );
   const reviewRows = prepared.map((row) => {
-    const match = classifyImportRow(row, current, history, seenInBatch);
+    const origin = normalizeText(row.asal_kop);
+    const sameOrigin = current.filter((item) => normalizeText(item.asal_kop) === origin);
+    const originIds = new Set(sameOrigin.map((item) => item.id));
+    if (!seenByOrigin.has(origin)) seenByOrigin.set(origin, new Map());
+    let match = classifyImportRow(
+      row,
+      sameOrigin,
+      history.filter((item) => originIds.has(item.transaction_id)),
+      seenByOrigin.get(origin)
+    );
+    if (origin) match = flagUnassignedOriginMatch(match, row, unassignedIndex);
     const matched = current.find((item) => item.id === match.matched_transaction_id);
     const status = match.match_status;
     const defaultDecision =
@@ -451,6 +469,7 @@ function transactionPayload(row) {
     debit: row.debit,
     credit: row.credit,
     depo_cabang: row.depo_cabang || null,
+    asal_kop: row.asal_kop || null,
   };
 }
 

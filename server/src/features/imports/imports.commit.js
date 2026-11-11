@@ -18,6 +18,8 @@ import {
 } from './imports.commitPolicy.js';
 import {
   classifyImportRow,
+  flagUnassignedOriginMatch,
+  indexUnassignedOrigins,
   normalizeText,
   transactionFingerprint,
 } from './imports.fingerprint.js';
@@ -46,6 +48,7 @@ function snapshotTransaction(record) {
     'debit',
     'credit',
     'reported_balance',
+    'asal_kop',
     'initial_fingerprint',
     'current_fingerprint',
     'revision_fingerprint',
@@ -369,12 +372,22 @@ export async function commitOfficialImport(actor, id, input) {
           { transaction }
         );
       // Locking the report serializes imports for the same report. Lock active rows before matching.
-      const existing = await db.transactions.findAll({
-        where: { report_id: report.id, deleted_at: null },
+      const existingIncludingUnassigned = await db.transactions.findAll({
+        where: {
+          report_id: report.id,
+          [Op.or]: [{ asal_kop: batch.asal_kop }, { asal_kop: null }],
+          deleted_at: null,
+        },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      const priorIds = new Set(existing.map((item) => item.id));
+      const existing = batch.asal_kop
+        ? existingIncludingUnassigned.filter((item) => item.asal_kop !== null)
+        : existingIncludingUnassigned;
+      const unassigned = batch.asal_kop
+        ? existingIncludingUnassigned.filter((item) => item.asal_kop === null)
+        : [];
+      const priorIds = new Set(existingIncludingUnassigned.map((item) => item.id));
       const previousRevisions = priorIds.size
         ? await db.transaction_revisions.findAll({
             where: { transaction_id: { [Op.in]: [...priorIds] } },
@@ -561,6 +574,33 @@ export async function commitOfficialImport(actor, id, input) {
       }
 
       const seenInFile = new Map();
+      const branchNames = [
+        ...new Set(
+          allRows.map((item) => item.normalized_data?.depo_cabang).filter(Boolean)
+        ),
+      ];
+      if (batch.asal_kop && branchNames.length) {
+        const activeBranches = await db.depo_cabang_masters.findAll({
+          where: { name: { [Op.in]: branchNames }, is_active: true },
+          attributes: ['name'],
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        const activeNames = new Set(
+          activeBranches.map((branch) => normalizeMasterName(branch.name))
+        );
+        if (branchNames.some((name) => !activeNames.has(normalizeMasterName(name))))
+          throw new AppError(
+            'Master Depo/Cabang berubah atau nonaktif. Validasi ulang file.',
+            409,
+            'IMPORT_BRANCH_MASTER_CHANGED'
+          );
+      }
+      const currentIds = new Set(existing.map((entry) => entry.id));
+      const currentHistory = previousRevisions.filter((entry) =>
+        currentIds.has(entry.transaction_id)
+      );
+      const unassignedIndex = indexUnassignedOrigins(unassigned, previousRevisions);
       const updated = [];
       const totals = { inserted: 0, updated: 0, skipped: 0, rejected: 0 };
       let activeOpening = existing.some((row) => row.record_type === 'opening_balance');
@@ -631,9 +671,10 @@ export async function commitOfficialImport(actor, id, input) {
         let match = classifyImportRow(
           { ...row, issues: [], row_number: item.row_number },
           existing,
-          previousRevisions,
+          currentHistory,
           seenInFile
         );
+        match = flagUnassignedOriginMatch(match, row, unassignedIndex);
         if (
           row.record_type === 'opening_balance' &&
           activeOpening &&
@@ -687,6 +728,7 @@ export async function commitOfficialImport(actor, id, input) {
               description: row.description,
               reference_no: row.reference_no || null,
               depo_cabang: row.depo_cabang || null,
+              asal_kop: batch.asal_kop,
               debit: row.debit,
               credit: row.credit,
               reported_balance: row.reported_balance,
@@ -722,6 +764,7 @@ export async function commitOfficialImport(actor, id, input) {
               description: row.description,
               reference_no: row.reference_no || null,
               depo_cabang: row.depo_cabang || null,
+              asal_kop: batch.asal_kop,
               debit: row.debit,
               credit: row.credit,
               reported_balance: row.reported_balance,

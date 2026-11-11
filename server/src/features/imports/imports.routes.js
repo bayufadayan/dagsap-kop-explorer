@@ -31,8 +31,8 @@ const upload = multer({
   limits: {
     fileSize: 15 * 1024 * 1024,
     files: 1,
-    fields: 6,
-    fieldSize: 3 * 1024 * 1024,
+    fields: 8,
+    fieldSize: 8 * 1024 * 1024,
   },
 }).single('file');
 function receiveFile(req, res, next) {

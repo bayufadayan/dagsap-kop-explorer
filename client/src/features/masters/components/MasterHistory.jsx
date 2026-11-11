@@ -5,7 +5,13 @@ import { getMasterRevisions } from "../api/mastersApi";
 
 export default function MasterHistory({ type, record, onBack }) {
   const entityType =
-    type === "pic-mappings" ? "pic_mapping" : type === "accounts" ? "account" : "department";
+    type === "pic-mappings"
+      ? "pic_mapping"
+      : type === "accounts"
+        ? "account"
+        : type === "depo-cabang"
+          ? "depo_cabang"
+          : "department";
   const query = useQuery({
     queryKey: ["master-revisions", entityType, record.id],
     queryFn: () =>

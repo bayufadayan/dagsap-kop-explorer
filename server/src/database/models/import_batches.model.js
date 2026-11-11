@@ -6,6 +6,7 @@ export default function defineImportBatches(sequelize, DataTypes) {
       id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
       report_id: { type: DataTypes.CHAR(36), allowNull: true },
       filename: { type: DataTypes.STRING(255), allowNull: false },
+      asal_kop: { type: DataTypes.STRING(150), allowNull: true },
       file_sha256: { type: DataTypes.STRING(64), allowNull: false },
       file_size_bytes: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
       sheet_name: { type: DataTypes.STRING(255), allowNull: true },

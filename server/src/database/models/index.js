@@ -4,6 +4,7 @@ import defineAccessAuditLogs from './access_audit_logs.model.js';
 import defineAccessSessions from './access_sessions.model.js';
 import defineAccounts from './accounts.model.js';
 import defineDepartments from './departments.model.js';
+import defineDepoCabangMasters from './depo_cabang_masters.model.js';
 import defineImportBatches from './import_batches.model.js';
 import defineImportRows from './import_rows.model.js';
 import defineMasterRevisions from './master_revisions.model.js';
@@ -22,6 +23,7 @@ export function initModels(sequelize) {
   const db = {
     reports: defineReports(sequelize, DataTypes),
     departments: defineDepartments(sequelize, DataTypes),
+    depo_cabang_masters: defineDepoCabangMasters(sequelize, DataTypes),
     accounts: defineAccounts(sequelize, DataTypes),
     users: defineUsers(sequelize, DataTypes),
     permissions: definePermissions(sequelize, DataTypes),

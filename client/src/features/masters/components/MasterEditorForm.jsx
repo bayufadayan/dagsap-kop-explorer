@@ -7,6 +7,7 @@ import { createMasterData, updateMasterData } from "../api/mastersApi";
 export default function MasterEditorForm({ type, initial, departments, onClose, onSaved }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(initial?.name || "");
+  const [aliases, setAliases] = useState((initial?.aliases || []).join(", "));
   const [code, setCode] = useState(initial?.code || "");
   const [departmentId, setDepartmentId] = useState(initial?.department_id || "");
   const [active, setActive] = useState(initial ? Boolean(initial.is_active) : true);
@@ -32,6 +33,11 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
     event.preventDefault();
     setError("");
     const payload = { name: name.trim() };
+    if (type === "depo-cabang")
+      payload.aliases = aliases
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
     if (type === "accounts") payload.code = code.trim();
     if (type === "pic-mappings") payload.department_id = departmentId;
     if (editing) {
@@ -92,7 +98,9 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
               ? "Nama Akun"
               : type === "departments"
                 ? "Nama Departemen"
-                : "Nama PIC"}
+                : type === "depo-cabang"
+                  ? "Nama Depo/Cabang"
+                  : "Nama PIC"}
           </label>
           <input
             id="master-name"
@@ -104,6 +112,20 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
             required
           />
         </div>
+        {type === "depo-cabang" && (
+          <div>
+            <label className="form-label" htmlFor="master-aliases">
+              Nama lain (pisahkan dengan koma)
+            </label>
+            <input
+              id="master-aliases"
+              className="form-control form-control-sm"
+              value={aliases}
+              onChange={(event) => setAliases(event.target.value)}
+              placeholder="Contoh: BDG, Bandung Kota"
+            />
+          </div>
+        )}
         {type === "pic-mappings" && (
           <div>
             <label className="form-label" htmlFor="master-department">

@@ -1,10 +1,12 @@
 import "./ImportInspectorModal.css";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useAuthStore } from "../../../stores/useAuthStore";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
+import { createMasterData, getMasterData } from "../../masters/api/mastersApi";
 import { prepareOfficialImport } from "../api/importsApi";
 import {
   adaptWorkbook,
@@ -13,11 +15,44 @@ import {
   detectHeader,
   getMapping,
   IMPORT_FIELDS,
+  inferReportPeriod,
   inspectRows,
   textValue,
 } from "../helper/excelInspector";
 import ImportManualRows from "./ImportManualRows";
 import OfficialImportDraftResults from "./OfficialImportDraftResults";
+
+const EMPTY_BRANCHES = [];
+const KOP_NAMES = [
+  "GW",
+  "Sentul",
+  "RPA",
+  "Pabrik YK",
+  "Jateng-Bantul",
+  "Bandung",
+  "Banjarmasin",
+  "Jember",
+  "Lampung",
+  "Madiun",
+  "Semarang",
+  "Serang",
+  "Subang",
+  "Surabaya",
+];
+function normalizeName(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("id-ID");
+}
+function suggestOrigin(filename) {
+  const words = ` ${filename.replace(/[^\p{L}\p{N}]+/gu, " ").toLocaleLowerCase("id-ID")} `;
+  const matches = KOP_NAMES.filter((name) =>
+    words.includes(` ${name.replace(/[^\p{L}\p{N}]+/gu, " ").toLocaleLowerCase("id-ID")} `),
+  );
+  return matches.length === 1 ? matches[0] : "";
+}
 
 export default function ImportInspectorModal({ onClose }) {
   const queryClient = useQueryClient();
@@ -28,19 +63,90 @@ export default function ImportInspectorModal({ onClose }) {
   const [sheetName, setSheetName] = useState("");
   const [headerRow, setHeaderRow] = useState(4);
   const [mapping, setMapping] = useState({});
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState("");
+  const [month, setMonth] = useState("");
+  const periodManuallySelected = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [serverDraft, setServerDraft] = useState(null);
   const [serverLoading, setServerLoading] = useState(false);
   const [manualRows, setManualRows] = useState([]);
+  const [asalKop, setAsalKop] = useState("");
+  const [branchOverrides, setBranchOverrides] = useState({});
+  const [bulkBranch, setBulkBranch] = useState("");
+  const [newBranch, setNewBranch] = useState("");
+  const [branchSaving, setBranchSaving] = useState(false);
+  const [branchError, setBranchError] = useState("");
+  const user = useAuthStore((state) => state.user);
+  const [previewPage, setPreviewPage] = useState(1);
+  const branchesQuery = useQuery({
+    queryKey: ["import-depo-cabang"],
+    queryFn: async () => {
+      const first = await getMasterData("depo-cabang", { limit: 100 });
+      const pages = await Promise.all(
+        Array.from({ length: Math.max(0, first.pagination.total_pages - 1) }, (_, i) =>
+          getMasterData("depo-cabang", { limit: 100, page: i + 2 }),
+        ),
+      );
+      return [first, ...pages].flatMap((page) => page.rows);
+    },
+  });
+  const branches = branchesQuery.data || EMPTY_BRANCHES;
+  const branchLookup = useMemo(() => {
+    const map = new Map();
+    const canonical = new Map();
+    for (const branch of branches)
+      for (const name of [branch.name, ...(branch.aliases || [])]) {
+        const key = normalizeName(name);
+        if (name === branch.name) canonical.set(key, branch.name);
+        const matches = map.get(key) || new Set();
+        matches.add(branch.name);
+        map.set(key, matches);
+      }
+    return { map, canonical };
+  }, [branches]);
   const sheet = useMemo(() => workbook?.getWorksheet(sheetName), [workbook, sheetName]);
-  const result = useMemo(
+  const parsedResult = useMemo(
     () => (sheet ? inspectRows(sheet, headerRow, mapping, year, month) : null),
     [sheet, headerRow, mapping, year, month],
   );
+  const result = useMemo(() => {
+    if (!parsedResult) return null;
+    let unresolved = 0;
+    const rows = parsedResult.rows.map((row) => {
+      const overridden = Object.hasOwn(branchOverrides, row.row_number);
+      const value = overridden ? branchOverrides[row.row_number] : row.depo_cabang;
+      const canonical = branchLookup.canonical.get(normalizeName(value));
+      const matches = value ? branchLookup.map.get(normalizeName(value)) : null;
+      const valid = !value || Boolean(canonical) || matches?.size === 1;
+      if (!valid) unresolved++;
+      return {
+        ...row,
+        source_depo_cabang: row.depo_cabang,
+        depo_cabang: canonical || (valid && matches ? [...matches][0] : value),
+        branch_unresolved: !valid,
+      };
+    });
+    return {
+      ...parsedResult,
+      rows,
+      unresolved,
+      ready:
+        parsedResult.ready &&
+        !unresolved &&
+        !branchesQuery.isPending &&
+        !branchesQuery.isError &&
+        Boolean(asalKop.trim()),
+    };
+  }, [
+    parsedResult,
+    branchOverrides,
+    branchLookup,
+    branchesQuery.isPending,
+    branchesQuery.isError,
+    asalKop,
+  ]);
   const header = sheet?.getRow(headerRow);
   const columns = Array.from(
     { length: Math.min(Math.max(header?.cellCount || 11, 11), 60) },
@@ -92,6 +198,15 @@ export default function ImportInspectorModal({ onClose }) {
     setWorkbook(null);
     setShowAll(false);
     setManualRows([]);
+    setAsalKop("");
+    setBranchOverrides({});
+    setBulkBranch("");
+    setNewBranch("");
+    setBranchError("");
+    setPreviewPage(1);
+    periodManuallySelected.current = false;
+    setYear("");
+    setMonth("");
     if (!next) return;
     if (!/\.xlsx?$/i.test(next.name)) {
       setError("Gunakan file .xlsx atau .xls.");
@@ -112,6 +227,13 @@ export default function ImportInspectorModal({ onClose }) {
       const book = adaptWorkbook(parsedBook, XLSX);
       if (!book.worksheets.length) throw new Error("Workbook tidak memiliki worksheet.");
       const detected = chooseSheet(book);
+      const period = inferReportPeriod(
+        book.getWorksheet(detected.sheetName),
+        detected.headerRow,
+        detected.mapping,
+      );
+      setYear(period?.year || "");
+      setMonth(period?.month || "");
       setFile(next);
       setWorkbook(book);
       setSheetName(detected.sheetName);
@@ -135,15 +257,30 @@ export default function ImportInspectorModal({ onClose }) {
     setSheetName(name);
     setHeaderRow(detected.headerRow);
     setMapping(detected.mapping);
+    if (!periodManuallySelected.current) {
+      const period = inferReportPeriod(worksheet, detected.headerRow, detected.mapping);
+      setYear(period?.year || "");
+      setMonth(period?.month || "");
+    }
     setShowAll(false);
+    setBranchOverrides({});
+    setPreviewPage(1);
   }
 
   function changeHeader(row) {
     const next = Number(row);
     setServerDraft(null);
     setHeaderRow(next);
-    setMapping(sheet ? getMapping(sheet, next) : {});
+    const nextMapping = sheet ? getMapping(sheet, next) : {};
+    setMapping(nextMapping);
+    if (sheet && !periodManuallySelected.current) {
+      const period = inferReportPeriod(sheet, next, nextMapping);
+      setYear(period?.year || "");
+      setMonth(period?.month || "");
+    }
     setShowAll(false);
+    setBranchOverrides({});
+    setPreviewPage(1);
   }
 
   async function handleOfficialPrepare() {
@@ -157,6 +294,11 @@ export default function ImportInspectorModal({ onClose }) {
         sheetName,
         headerRow,
         mapping,
+        asalKop: asalKop.trim(),
+        depoOverrides: Object.entries(branchOverrides).map(([rowNumber, value]) => ({
+          row_number: Number(rowNumber),
+          depo_cabang: value,
+        })),
         manualRows: manualRows.map((row) =>
           Object.fromEntries(Object.entries(row).filter(([field]) => field !== "key")),
         ),
@@ -169,7 +311,29 @@ export default function ImportInspectorModal({ onClose }) {
     }
   }
 
-  const previews = showAll ? (result?.rows || []).slice(0, 100) : (result?.rows || []).slice(0, 15);
+  async function addBranch(event) {
+    event.preventDefault();
+    if (!newBranch.trim() || branchSaving) return;
+    setBranchSaving(true);
+    setBranchError("");
+    try {
+      await createMasterData("depo-cabang", { name: newBranch.trim(), aliases: [] });
+      setNewBranch("");
+      await branchesQuery.refetch();
+      queryClient.invalidateQueries({ queryKey: ["master-data", "depo-cabang"] });
+    } catch (err) {
+      setBranchError(err.response?.data?.error?.message || "Gagal menambah Depo/Cabang.");
+    } finally {
+      setBranchSaving(false);
+    }
+  }
+
+  const previewSize = showAll ? 50 : 15;
+  const previewPages = Math.max(1, Math.ceil((result?.rows.length || 0) / previewSize));
+  const previews = (result?.rows || []).slice(
+    (previewPage - 1) * previewSize,
+    previewPage * previewSize,
+  );
 
   return (
     <div
@@ -259,6 +423,34 @@ export default function ImportInspectorModal({ onClose }) {
               </div>
               <div className="kop-import-controls">
                 <label>
+                  Asal KOP <span className="text-danger">*</span>
+                  <input
+                    className="form-control form-control-sm"
+                    value={asalKop}
+                    maxLength={150}
+                    list="kop-origin-list"
+                    onChange={(event) => {
+                      setAsalKop(event.target.value);
+                      setServerDraft(null);
+                    }}
+                    placeholder="Pilih atau ketik asal KOP"
+                  />
+                  <datalist id="kop-origin-list">
+                    {KOP_NAMES.map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                  {suggestOrigin(file.name) && !asalKop && (
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0"
+                      onClick={() => setAsalKop(suggestOrigin(file.name))}
+                    >
+                      Gunakan saran: {suggestOrigin(file.name)}
+                    </button>
+                  )}
+                </label>
+                <label>
                   Sheet
                   <select
                     className="form-select form-select-sm"
@@ -295,7 +487,8 @@ export default function ImportInspectorModal({ onClose }) {
                     value={year}
                     onChange={(event) => {
                       setServerDraft(null);
-                      setYear(Number(event.target.value));
+                      periodManuallySelected.current = true;
+                      setYear(event.target.value ? Number(event.target.value) : "");
                     }}
                   />
                 </label>
@@ -306,9 +499,11 @@ export default function ImportInspectorModal({ onClose }) {
                     value={month}
                     onChange={(event) => {
                       setServerDraft(null);
-                      setMonth(Number(event.target.value));
+                      periodManuallySelected.current = true;
+                      setMonth(event.target.value ? Number(event.target.value) : "");
                     }}
                   >
+                    <option value="">Pilih bulan</option>
                     {[
                       "Januari",
                       "Februari",
@@ -344,7 +539,15 @@ export default function ImportInspectorModal({ onClose }) {
                       value={mapping[field.key] || ""}
                       onChange={(event) => {
                         setServerDraft(null);
-                        setMapping((prev) => ({ ...prev, [field.key]: event.target.value }));
+                        const nextMapping = { ...mapping, [field.key]: event.target.value };
+                        setMapping(nextMapping);
+                        setBranchOverrides({});
+                        setPreviewPage(1);
+                        if (!periodManuallySelected.current) {
+                          const period = inferReportPeriod(sheet, headerRow, nextMapping);
+                          setYear(period?.year || "");
+                          setMonth(period?.month || "");
+                        }
                       }}
                     >
                       <option value="">Tidak dipetakan</option>
@@ -361,6 +564,130 @@ export default function ImportInspectorModal({ onClose }) {
                 <h3>Preview Hasil</h3>
                 <span>Belum dibandingkan dengan master / transaksi database</span>
               </div>
+              {branchesQuery.isError && (
+                <div className="alert alert-danger" role="alert">
+                  Master Depo/Cabang gagal dimuat.{" "}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger"
+                    onClick={() => branchesQuery.refetch()}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              )}
+              {user?.permissions?.includes("masters.manage") && (
+                <form className="kop-import-controls" onSubmit={addBranch}>
+                  <label>
+                    Tambah Depo/Cabang ke master
+                    <input
+                      className="form-control form-control-sm"
+                      maxLength={150}
+                      value={newBranch}
+                      onChange={(event) => setNewBranch(event.target.value)}
+                      placeholder="Nama Depo/Cabang"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="btn btn-outline-success btn-sm"
+                    disabled={!newBranch.trim() || branchSaving}
+                  >
+                    {branchSaving ? "Menyimpan..." : "Tambah master"}
+                  </button>
+                </form>
+              )}
+              {branchError && (
+                <div className="alert alert-danger" role="alert">
+                  {branchError}
+                </div>
+              )}
+              <div className="kop-import-controls">
+                <label>
+                  Isi Depo/Cabang kosong
+                  <select
+                    className="form-select form-select-sm"
+                    value={bulkBranch}
+                    onChange={(event) => setBulkBranch(event.target.value)}
+                  >
+                    <option value="">Pilih Depo/Cabang</option>
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.name}>
+                        {branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-outline-success btn-sm"
+                  disabled={!bulkBranch}
+                  onClick={() => {
+                    setBranchOverrides((current) => {
+                      const next = { ...current };
+                      for (const row of result?.rows || [])
+                        if (!row.depo_cabang) next[row.row_number] = bulkBranch;
+                      return next;
+                    });
+                    setManualRows((rows) =>
+                      rows.map((row) =>
+                        row.depo_cabang ? row : { ...row, depo_cabang: bulkBranch },
+                      ),
+                    );
+                    setServerDraft(null);
+                  }}
+                >
+                  Isi baris yang kosong
+                </button>
+              </div>
+              {result?.unresolved > 0 && (
+                <div className="alert alert-warning" role="alert">
+                  {result.unresolved} baris memiliki Depo/Cabang yang belum dikenal atau ambigu.
+                  Pilih nama master pada baris tersebut.
+                </div>
+              )}
+              {[
+                ...new Set(
+                  (result?.rows || [])
+                    .filter((row) => row.branch_unresolved)
+                    .map((row) => row.source_depo_cabang),
+                ),
+              ].map((name) => (
+                <label key={name} className="d-block mb-2">
+                  Samakan “{name}” untuk semua baris
+                  <select
+                    className="form-select form-select-sm"
+                    value=""
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (!value) return;
+                      setBranchOverrides((current) => {
+                        const next = { ...current };
+                        for (const row of result.rows)
+                          if (
+                            row.branch_unresolved &&
+                            normalizeName(row.source_depo_cabang) === normalizeName(name)
+                          )
+                            next[row.row_number] = value;
+                        return next;
+                      });
+                      setServerDraft(null);
+                    }}
+                  >
+                    <option value="">Pilih nama master</option>
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.name}>
+                        {branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {!asalKop.trim() && (
+                <p className="text-secondary small">
+                  Isi Asal KOP untuk melanjutkan validasi server.
+                </p>
+              )}
               {result?.counts && (
                 <div className="kop-import-stats">
                   <span>{result.counts.total} baris data</span>
@@ -405,7 +732,32 @@ export default function ImportInspectorModal({ onClose }) {
                           <td>{formatMoney(row.debit)}</td>
                           <td>{formatMoney(row.credit)}</td>
                           <td>{row.period || "-"}</td>
-                          <td>{row.depo_cabang || "-"}</td>
+                          <td>
+                            <select
+                              className="form-select form-select-sm"
+                              aria-label={`Depo/Cabang baris ${row.row_number}`}
+                              value={row.branch_unresolved ? "__unknown__" : row.depo_cabang || ""}
+                              onChange={(event) => {
+                                setBranchOverrides((previous) => ({
+                                  ...previous,
+                                  [row.row_number]: event.target.value,
+                                }));
+                                setServerDraft(null);
+                              }}
+                            >
+                              <option value="">Belum diisi</option>
+                              {row.branch_unresolved && (
+                                <option value="__unknown__" disabled>
+                                  Belum dikenali: {row.source_depo_cabang}
+                                </option>
+                              )}
+                              {branches.map((branch) => (
+                                <option key={branch.id} value={branch.name}>
+                                  {branch.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
                           <td>
                             {row.issues.length ? (
                               <span className="text-danger" title={row.issues.join("; ")}>
@@ -427,10 +779,36 @@ export default function ImportInspectorModal({ onClose }) {
                 <button
                   className="btn btn-link btn-sm ps-0"
                   type="button"
-                  onClick={() => setShowAll(!showAll)}
+                  onClick={() => {
+                    setShowAll(!showAll);
+                    setPreviewPage(1);
+                  }}
                 >
-                  {showAll ? "Tampilkan 15 baris" : "Lihat maksimal 100 baris"}
+                  {showAll ? "Tampilkan 15 baris per halaman" : "Tampilkan 50 baris per halaman"}
                 </button>
+              )}
+              {previewPages > 1 && (
+                <div className="d-flex align-items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={previewPage <= 1}
+                    onClick={() => setPreviewPage(previewPage - 1)}
+                  >
+                    Sebelumnya
+                  </button>
+                  <span>
+                    Halaman {previewPage} dari {previewPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={previewPage >= previewPages}
+                    onClick={() => setPreviewPage(previewPage + 1)}
+                  >
+                    Berikutnya
+                  </button>
+                </div>
               )}
               <ImportManualRows
                 rows={manualRows}

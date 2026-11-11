@@ -22,6 +22,7 @@ export default function ExplorerTransactionHistory({ transactionId }) {
     ["description", "Keterangan"],
     ["reference_no", "Nomor referensi"],
     ["depo_cabang", "Depo/Cabang"],
+    ["asal_kop", "Asal KOP"],
     ["debit", "Debet"],
     ["credit", "Kredit"],
     ["deleted_at", "Status penghapusan"],

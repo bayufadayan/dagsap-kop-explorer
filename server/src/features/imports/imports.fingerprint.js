@@ -8,6 +8,41 @@ export function normalizeText(value) {
     .toUpperCase();
 }
 
+export function indexUnassignedOrigins(unassigned, history) {
+  const index = new Map();
+  function add(hash, id) {
+    if (!hash) return;
+    if (!index.has(hash)) index.set(hash, new Set());
+    index.get(hash).add(id);
+  }
+  const allowed = new Set(unassigned.map((item) => item.id));
+  for (const item of unassigned) {
+    add(item.current_fingerprint, item.id);
+    add(item.revision_fingerprint, item.id);
+  }
+  for (const item of history)
+    if (allowed.has(item.transaction_id)) {
+      add(item.previous_fingerprint, item.transaction_id);
+      add(item.new_fingerprint, item.transaction_id);
+    }
+  return index;
+}
+
+export function flagUnassignedOriginMatch(match, row, index) {
+  if (match.match_status !== 'new') return match;
+  const ids = new Set([
+    ...(index.get(row.exact_fingerprint) || []),
+    ...(index.get(row.revision_fingerprint) || []),
+  ]);
+  return ids.size
+    ? {
+        match_status: 'ambiguous',
+        matched_transaction_id: null,
+        match_details: { source: 'unassigned_origin', candidates: [...ids] },
+      }
+    : match;
+}
+
 export function transactionFingerprint(row, year, month, ignoreChanges = false) {
   const data = {
     scheme: 1,

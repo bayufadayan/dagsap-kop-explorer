@@ -106,6 +106,9 @@ export default function ExplorerManualEntryReview({
                     <span className={`explorer-manual-status explorer-manual-status-${row.status}`}>
                       {STATUS_LABELS[row.status] || row.status}
                     </span>
+                    {row.match_details?.source === "unassigned_origin" && (
+                      <p>Mirip data yang Asal KOP-nya belum diisi. Periksa sebelum memilih.</p>
+                    )}
                     {row.issues.length > 0 && (
                       <ul className="explorer-manual-issues">
                         {row.issues.map((issue) => (

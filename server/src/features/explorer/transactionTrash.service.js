@@ -23,6 +23,7 @@ export async function getDeletedTransactions(actor, query) {
       'credit',
       'reported_balance',
       'depo_cabang',
+      'asal_kop',
       'version',
       'deleted_at',
       'origin_import_batch_id',
@@ -115,7 +116,12 @@ export async function changeTransactionDeletion(actor, id, input, action) {
     }
     if (action === 'restore' && record.record_type === 'opening_balance') {
       const active = await db.transactions.findOne({
-        where: { report_id: report.id, record_type: 'opening_balance', deleted_at: null },
+        where: {
+          report_id: report.id,
+          asal_kop: record.asal_kop,
+          record_type: 'opening_balance',
+          deleted_at: null,
+        },
         transaction,
       });
       if (active)

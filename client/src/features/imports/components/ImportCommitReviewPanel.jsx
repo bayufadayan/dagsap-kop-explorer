@@ -295,7 +295,11 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
                     {item.data?.description}
                   </td>
                   <td>{item.data?.depo_cabang || "-"}</td>
-                  <td>{item.match_status}</td>
+                  <td>
+                    {item.match_details?.source === "unassigned_origin"
+                      ? "Mirip data tanpa Asal KOP — melewati baris tidak mengisi Asal KOP data lama"
+                      : item.match_status}
+                  </td>
                   <td>
                     <select
                       aria-label={`Keputusan baris ${item.row_number}`}

@@ -210,6 +210,10 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                       <strong>{data.reference_no || "-"}</strong>
                     </div>
                     <div className="explorer-detail-span">
+                      <span>Asal KOP</span>
+                      <strong>{data.asal_kop || "Belum diisi"}</strong>
+                    </div>
+                    <div className="explorer-detail-span">
                       <span>Depo/Cabang</span>
                       <strong>{data.depo_cabang || "-"}</strong>
                     </div>

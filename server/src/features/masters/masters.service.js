@@ -26,6 +26,8 @@ function shapeData(type, input) {
     result.code = normalizeAccountCode(input.code);
   if (type === 'pic-mappings' && input.department_id !== undefined)
     result.department_id = input.department_id;
+  if (type === 'depo-cabang' && input.aliases !== undefined)
+    result.aliases = [...new Set(input.aliases.map(cleanMasterName))];
   if (input.is_active !== undefined) result.is_active = input.is_active;
   return result;
 }
@@ -104,7 +106,7 @@ export async function listMasters(type, actor, query) {
   if (actor.scopeType === 'report') {
     const source = await db.transactions.findAll({
       where: { report_id: actor.scopeReportId, deleted_at: null },
-      attributes: ['account_id', 'department_id', 'pic_name'],
+      attributes: ['account_id', 'department_id', 'pic_name', 'depo_cabang'],
     });
     if (type === 'accounts')
       where.id = {
@@ -113,6 +115,17 @@ export async function listMasters(type, actor, query) {
     if (type === 'departments')
       where.id = {
         [Op.in]: [...new Set(source.map((row) => row.department_id).filter(Boolean))],
+      };
+    if (type === 'depo-cabang')
+      where.normalized_name = {
+        [Op.in]: [
+          ...new Set(
+            source
+              .map((row) => row.depo_cabang)
+              .filter(Boolean)
+              .map(normalizeMasterName)
+          ),
+        ],
       };
     if (type === 'pic-mappings') {
       const identities = new Map();
@@ -219,7 +232,7 @@ export async function updateMaster(type, id, actor, input) {
         await checkDepartment(type, afterValues.department_id, transaction);
       }
       const changed = Object.keys(payload).some(
-        (field) => payload[field] !== before[field]
+        (field) => JSON.stringify(payload[field]) !== JSON.stringify(before[field])
       );
       if (!changed) return { changed: false, record: before };
       if (before.is_active && payload.is_active === false && !input.reason?.trim()) {
