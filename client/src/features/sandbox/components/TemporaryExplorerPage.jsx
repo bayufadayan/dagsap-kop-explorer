@@ -40,6 +40,7 @@ const columnOptions = [
   { key: "row_number", label: "Baris" },
   { key: "transaction_date", label: "Tanggal" },
   { key: "period", label: "Periode" },
+  { key: "depo_cabang", label: "Depo/Cabang" },
   { key: "pic_name", label: "PIC" },
   { key: "department_name", label: "Departemen" },
   { key: "account_code", label: "No Akun" },

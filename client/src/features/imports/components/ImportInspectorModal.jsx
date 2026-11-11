@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
 import { prepareOfficialImport } from "../api/importsApi";
 import {
+  adaptWorkbook,
   chooseSheet,
   columnLabel,
   detectHeader,
@@ -92,20 +93,23 @@ export default function ImportInspectorModal({ onClose }) {
     setShowAll(false);
     setManualRows([]);
     if (!next) return;
-    if (!/\.xlsx$/i.test(next.name)) {
-      setError("Untuk tahap ini, gunakan file .xlsx. Format .xls belum didukung.");
+    if (!/\.xlsx?$/i.test(next.name)) {
+      setError("Gunakan file .xlsx atau .xls.");
       return;
     }
-    if (next.size > 8 * 1024 * 1024) {
+    if (next.size > 15 * 1024 * 1024) {
       setError("File terlalu besar. Batas inspector lokal adalah 8 MB.");
       return;
     }
     setLoading(true);
     try {
-      const imported = await import("exceljs");
-      const ExcelJS = imported.default || imported;
-      const book = new ExcelJS.Workbook();
-      await book.xlsx.load(await next.arrayBuffer());
+      const imported = await import("xlsx");
+      const XLSX = imported.default || imported;
+      const parsedBook = XLSX.read(await next.arrayBuffer(), {
+        type: "array",
+        cellDates: true,
+      });
+      const book = adaptWorkbook(parsedBook, XLSX);
       if (!book.worksheets.length) throw new Error("Workbook tidak memiliki worksheet.");
       const detected = chooseSheet(book);
       setFile(next);
@@ -207,7 +211,7 @@ export default function ImportInspectorModal({ onClose }) {
                 <small>
                   {file
                     ? `${(file.size / 1024).toFixed(0)} KB, siap diperiksa kembali`
-                    : "Format .xlsx dengan ukuran maksimal 8 MB"}
+                    : "Format .xlsx atau .xls dengan ukuran maksimal 8 MB"}
                 </small>
               </span>
               <span className="kop-import-browse">{file ? "Ganti file" : "Pilih file"}</span>
@@ -216,7 +220,7 @@ export default function ImportInspectorModal({ onClose }) {
               id="kop-import-file"
               className="kop-import-file-input"
               type="file"
-              accept=".xlsx"
+              accept=".xlsx,.xls"
               onChange={handleFile}
             />
           </div>
@@ -328,7 +332,7 @@ export default function ImportInspectorModal({ onClose }) {
               </div>
               <div className="kop-import-map-header">
                 <h3>Mapping Kolom</h3>
-                <span>Otomatis terisi dari header; dapat diganti</span>
+                <span>Otomatis terisi dari header; Depo/Cabang boleh kosong</span>
               </div>
               <div className="kop-import-mapping">
                 {IMPORT_FIELDS.map((field) => (
@@ -386,6 +390,7 @@ export default function ImportInspectorModal({ onClose }) {
                         <th>Debet</th>
                         <th>Kredit</th>
                         <th>Periode</th>
+                        <th>Depo/Cabang</th>
                         <th>Validasi</th>
                       </tr>
                     </thead>
@@ -400,6 +405,7 @@ export default function ImportInspectorModal({ onClose }) {
                           <td>{formatMoney(row.debit)}</td>
                           <td>{formatMoney(row.credit)}</td>
                           <td>{row.period || "-"}</td>
+                          <td>{row.depo_cabang || "-"}</td>
                           <td>
                             {row.issues.length ? (
                               <span className="text-danger" title={row.issues.join("; ")}>

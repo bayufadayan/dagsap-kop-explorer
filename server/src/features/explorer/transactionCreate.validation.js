@@ -13,6 +13,7 @@ const manualTransactionRowSchema = z
     debit: z.string().max(100),
     credit: z.string().max(100),
     reported_balance: z.string().max(100),
+    depo_cabang: z.string().max(150).optional().default(''),
   })
   .strict();
 

@@ -250,6 +250,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
             <tr>
               <th>Baris</th>
               <th>Keterangan</th>
+              <th>Depo/Cabang</th>
               <th>Hasil awal</th>
               <th>Keputusan</th>
             </tr>
@@ -293,6 +294,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
                   <td className="kop-import-description" title={item.data?.description}>
                     {item.data?.description}
                   </td>
+                  <td>{item.data?.depo_cabang || "-"}</td>
                   <td>{item.match_status}</td>
                   <td>
                     <select

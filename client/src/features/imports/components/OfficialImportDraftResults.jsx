@@ -238,6 +238,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                     <th>Sumber</th>
                     <th>Tanggal</th>
                     <th>Keterangan</th>
+                    <th>Depo/Cabang</th>
                     <th>Status</th>
                     <th>Validasi</th>
                   </tr>
@@ -249,6 +250,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                       <td>{item.data?.source === "manual" ? "Input manual" : "Excel"}</td>
                       <td>{item.data?.transaction_date || "-"}</td>
                       <td>{item.data?.description || "-"}</td>
+                      <td>{item.data?.depo_cabang || "-"}</td>
                       <td>
                         <span className="badge text-bg-light">{item.match_status}</span>
                       </td>

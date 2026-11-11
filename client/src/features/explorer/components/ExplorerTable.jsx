@@ -230,6 +230,7 @@ export default function ExplorerTable({
                       {column.key === "debit" && formatMoney(row.debit)}
                       {column.key === "credit" && formatMoney(row.credit)}
                       {column.key === "reported_balance" && formatMoney(row.reported_balance)}
+                      {column.key === "depo_cabang" && (row.depo_cabang || "-")}
                     </td>
                   ))}
                 </tr>

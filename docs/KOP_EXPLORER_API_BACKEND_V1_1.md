@@ -9,6 +9,7 @@
 ## 1. Batasan dan prinsip
 
 - KOP Pusat satu buku kas di v1; `reports` satu per (tahun, bulan). Satu import resmi memilih satu sheet dan satu report; laporan dapat diisi banyak import terpisah ataupun kumulatif.
+- Import resmi dan preview menerima `.xlsx` serta `.xls`; preview mencari header di awal sheet atau setelah baris pembuka, memprioritaskan sheet bernama `KOP`, dan memperbolehkan kolom `Depo/Cabang` kosong.
 - Nilai `period` selalu dari Excel atau input yang dikonfirmasi, **tidak diturunkan dari tanggal**.
 - Database berisi state transaksi terkini; `transaction_revisions` append-only, `import_batches` dan `import_rows` mencatat provenance, `master_revisions` mencatat semua perubahan master.
 - Identitas permanen transaksi adalah UUID; SHA-256 dipakai untuk kesamaan konten dan mencari kandidat revisi, bukan UNIQUE ID.
@@ -299,7 +300,7 @@ report_year: 2026
 report_month: 4
 sheet_name: KOP
 header_row: 4
-column_mapping: {"transaction_date":"A","pic_name":"B","department_name":"C","account_code":"D","account_name":"E","description":"F","reference_no":"G","debit":"H","credit":"I","reported_balance":"J","period":"K"}
+column_mapping: {"transaction_date":"A","pic_name":"B","department_name":"C","account_code":"D","account_name":"E","description":"F","reference_no":"G","debit":"H","credit":"I","reported_balance":"J","period":"K","depo_cabang":"L"}
 ```
 
 Respons ringkas:
@@ -498,6 +499,7 @@ Temporary Explorer: export lokal sesuai permission `explorer.export` bila tersed
   "account": {"id": "uuid", "code": "6100-5008", "name": "ATK"},
   "description": "Print dokumen",
   "reference_no": "GWBKK_GW2604001",
+  "depo_cabang": "Bandung",
   "debit": "0.00",
   "credit": "25000.00",
   "reported_balance": "24231000.00",

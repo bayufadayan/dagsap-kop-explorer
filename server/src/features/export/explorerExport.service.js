@@ -18,6 +18,7 @@ const headers = [
   'Kredit',
   'Saldo',
   'Periode',
+  'Depo/Cabang',
   'Transaction ID',
   'Version',
   'Record Type',
@@ -47,6 +48,7 @@ export async function exportExplorerWorkbook(actor, filters, requestId) {
     { width: 19 },
     { width: 19 },
     { width: 12 },
+    { width: 24 },
     { width: 38 },
     { width: 12 },
     { width: 19 },
@@ -87,7 +89,7 @@ export async function exportExplorerWorkbook(actor, filters, requestId) {
       row.getCell(column).numFmt =
         typeof row.getCell(column).value === 'number' ? '#,##0.00;[Red](#,##0.00)' : '@';
     }
-    for (const column of [4, 7, 11, 12, 14, 17]) row.getCell(column).numFmt = '@';
+    for (const column of [4, 7, 11, 12, 13, 15, 18]) row.getCell(column).numFmt = '@';
     if (record.record_type === 'opening_balance') {
       row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF5ED' } };
     }

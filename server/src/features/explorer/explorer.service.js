@@ -45,6 +45,7 @@ export function serializeTransaction(model, actor) {
       : null,
     description: row.description,
     reference_no: row.reference_no,
+    depo_cabang: row.depo_cabang,
     debit: String(row.debit),
     credit: String(row.credit),
     reported_balance: row.reported_balance === null ? null : String(row.reported_balance),
@@ -166,6 +167,7 @@ function filterConditions(filters) {
       'account_code_snapshot',
       'account_name_snapshot',
       'department_name_snapshot',
+      'depo_cabang',
     ].map((column) => ({
       [column]: { [Op.like]: term },
     }));

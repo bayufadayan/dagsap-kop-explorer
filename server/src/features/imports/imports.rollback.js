@@ -20,6 +20,7 @@ const RESTORABLE_TRANSACTION_FIELDS = [
   'account_name_snapshot',
   'description',
   'reference_no',
+  'depo_cabang',
   'debit',
   'credit',
   'reported_balance',

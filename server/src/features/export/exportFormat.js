@@ -33,6 +33,7 @@ export function exportTransactionRow(row) {
     moneyCell(row.credit),
     moneyCell(row.reported_balance),
     safeExcelText(row.period),
+    safeExcelText(row.depo_cabang),
     row.id,
     row.version,
     row.record_type,

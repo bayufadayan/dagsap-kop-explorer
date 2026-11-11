@@ -22,6 +22,7 @@ export async function getDeletedTransactions(actor, query) {
       'debit',
       'credit',
       'reported_balance',
+      'depo_cabang',
       'version',
       'deleted_at',
       'origin_import_batch_id',

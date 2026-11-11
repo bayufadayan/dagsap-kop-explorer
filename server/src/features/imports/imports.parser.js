@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import * as XLSX from 'xlsx';
 
 import {
   cleanMasterName,
@@ -19,6 +19,7 @@ export const FIELD_NAMES = [
   'credit',
   'reported_balance',
   'period',
+  'depo_cabang',
 ];
 
 function columnIndex(label) {
@@ -176,6 +177,7 @@ function normalizeRowData(rawData, values, line, year, month) {
     credit,
     reported_balance: balance,
     period: cleanMasterName(rawData.period),
+    depo_cabang: cleanMasterName(rawData.depo_cabang),
   };
 }
 
@@ -236,26 +238,32 @@ export function isReconciliationFooter(raw, hasDataRows) {
 }
 
 export async function parseOfficialWorkbook(buffer, opts) {
-  if (
-    !Buffer.isBuffer(buffer) ||
-    buffer.length < 4 ||
-    buffer[0] !== 0x50 ||
-    buffer[1] !== 0x4b
-  )
-    throw new Error('Bukan workbook XLSX valid');
-  const book = new ExcelJS.Workbook();
-  await book.xlsx.load(buffer);
-  if (book.worksheets.length > 40)
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4)
+    throw new Error('Bukan workbook Excel valid');
+  const book = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+  if (!Array.isArray(book.SheetNames) || !book.SheetNames.length)
+    throw new Error('Workbook tidak memiliki worksheet');
+  if (book.SheetNames.length > 40)
     throw new Error('Terlalu banyak worksheet (maksimal 40)');
-  const sheet = book.getWorksheet(opts.sheet_name);
+  const sheet = book.Sheets[opts.sheet_name];
   if (!sheet) throw new Error('Worksheet tidak ditemukan pada file asli');
-  if (sheet.rowCount > 20001) throw new Error('Excel melebihi batas 20.000 baris');
-  if (sheet.rowCount <= opts.header_row)
+  const sheetRows = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    raw: true,
+    defval: null,
+    blankrows: true,
+  });
+  if (sheetRows.length > 20001) throw new Error('Excel melebihi batas 20.000 baris');
+  if (sheetRows.length <= opts.header_row)
     throw new Error('Tidak ada baris data setelah header');
   const rows = [];
   let footer = null;
-  for (let line = opts.header_row + 1; line <= sheet.rowCount; line++) {
-    const row = sheet.getRow(line);
+  for (let line = opts.header_row + 1; line <= sheetRows.length; line++) {
+    const row = {
+      getCell(index) {
+        return { value: sheetRows[line - 1]?.[index - 1] ?? null };
+      },
+    };
     const raw = Object.fromEntries(
       FIELD_NAMES.map((field) => [
         field,
@@ -268,13 +276,24 @@ export async function parseOfficialWorkbook(buffer, opts) {
     if (isReconciliationFooter(raw, rows.length > 0)) {
       footer = { row_number: line, raw };
       // Jangan diam-diam membuang transaksi jika ada subtotal di tengah tabel.
-      for (let after = line + 1; after <= sheet.rowCount; after++) {
-        const next = sheet.getRow(after);
+      for (let after = line + 1; after <= sheetRows.length; after++) {
+        const next = {
+          getCell(index) {
+            return { value: sheetRows[after - 1]?.[index - 1] ?? null };
+          },
+        };
         const dateValue = opts.column_mapping.transaction_date
           ? next.getCell(columnIndex(opts.column_mapping.transaction_date)).value
           : null;
         const date = valueText(dateValue);
-        const content = ['pic_name', 'account_code', 'description', 'debit', 'credit'].some(
+        const content = [
+          'pic_name',
+          'account_code',
+          'description',
+          'debit',
+          'credit',
+          'depo_cabang',
+        ].some(
           (field) =>
             opts.column_mapping[field] &&
             valueText(next.getCell(columnIndex(opts.column_mapping[field])).value)
@@ -285,6 +304,7 @@ export async function parseOfficialWorkbook(buffer, opts) {
           'account_code',
           'account_name',
           'reference_no',
+          'depo_cabang',
           'debit',
           'credit',
           'period',

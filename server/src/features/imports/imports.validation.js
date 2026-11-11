@@ -12,6 +12,7 @@ const columns = [
   'credit',
   'reported_balance',
   'period',
+  'depo_cabang',
 ];
 const required = ['transaction_date', 'description', 'debit', 'credit', 'period'];
 const manualRowSchema = z
@@ -27,6 +28,7 @@ const manualRowSchema = z
     credit: z.string().max(100),
     reported_balance: z.string().max(100),
     period: z.string().max(20),
+    depo_cabang: z.string().max(150).optional().default(''),
   })
   .strict();
 export const importIdSchema = z.string().uuid();

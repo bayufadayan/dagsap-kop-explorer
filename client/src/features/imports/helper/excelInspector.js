@@ -29,10 +29,25 @@ export const IMPORT_FIELDS = [
     label: "Reference No.",
     aliases: ["reference no", "reference no.", "referensi", "nomor referensi", "ref no"],
   },
-  { key: "debit", label: "Debet", required: true, aliases: ["debet", "debit"] },
-  { key: "credit", label: "Kredit", required: true, aliases: ["kredit", "credit"] },
-  { key: "reported_balance", label: "Saldo", aliases: ["saldo", "balance"] },
+  {
+    key: "debit",
+    label: "Debet",
+    required: true,
+    aliases: ["debet", "debit", "debet rp", "debit rp"],
+  },
+  {
+    key: "credit",
+    label: "Kredit",
+    required: true,
+    aliases: ["kredit", "credit", "kredit rp", "credit rp"],
+  },
+  { key: "reported_balance", label: "Saldo", aliases: ["saldo", "balance", "saldo rp"] },
   { key: "period", label: "Periode", required: true, aliases: ["periode", "period"] },
+  {
+    key: "depo_cabang",
+    label: "Depo/Cabang",
+    aliases: ["depo/cabang", "depo cabang", "depo", "cabang", "branch"],
+  },
 ];
 
 export function textValue(value) {
@@ -82,6 +97,38 @@ function getCell(row, label) {
   return index ? row.getCell(index).value : null;
 }
 
+export function adaptWorkbook(workbook, parser) {
+  const worksheets = workbook.SheetNames.map((name) => {
+    const rows = parser.utils.sheet_to_json(workbook.Sheets[name], {
+      header: 1,
+      raw: true,
+      defval: null,
+      blankrows: true,
+    });
+
+    return {
+      name,
+      rowCount: rows.length,
+      getRow(rowNumber) {
+        const values = rows[rowNumber - 1] || [];
+        return {
+          cellCount: values.length,
+          getCell(columnNumber) {
+            return { value: values[columnNumber - 1] ?? null };
+          },
+        };
+      },
+    };
+  });
+
+  return {
+    worksheets,
+    getWorksheet(name) {
+      return worksheets.find((sheet) => sheet.name === name) || null;
+    },
+  };
+}
+
 export function getMapping(worksheet, headerRow) {
   const mapping = {};
   const row = worksheet.getRow(headerRow);
@@ -106,12 +153,20 @@ export function detectHeader(worksheet) {
 }
 
 export function chooseSheet(workbook) {
+  const kopSheet = workbook.worksheets.find((sheet) => /^kop$/i.test(sheet.name.trim()));
+  if (kopSheet) {
+    const candidate = detectHeader(kopSheet);
+    const hasRequiredFields = IMPORT_FIELDS.filter((field) => field.required).every(
+      (field) => candidate.mapping[field.key],
+    );
+    if (hasRequiredFields) return { sheetName: kopSheet.name, ...candidate };
+  }
+
   let selected = null;
   for (const sheet of workbook.worksheets) {
     const candidate = detectHeader(sheet);
-    const preference = /^kop$/i.test(sheet.name.trim()) ? 0.5 : 0;
-    if (!selected || candidate.score + preference > selected.score) {
-      selected = { sheetName: sheet.name, ...candidate, score: candidate.score + preference };
+    if (!selected || candidate.score > selected.score) {
+      selected = { sheetName: sheet.name, ...candidate };
     }
   }
   return selected || { sheetName: "", headerRow: 1, mapping: {}, score: 0 };
@@ -320,6 +375,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month) {
       credit,
       reported_balance: balance,
       period: text.period,
+      depo_cabang: text.depo_cabang,
       issues,
     });
   }

@@ -30,6 +30,7 @@ const editableFieldsSchema = z
     account_id: z.string().uuid(),
     description: z.string().trim().min(1).max(10000),
     reference_no: z.string().trim().max(120).nullable(),
+    depo_cabang: z.string().trim().max(150).nullable(),
     debit: money,
     credit: money,
   })

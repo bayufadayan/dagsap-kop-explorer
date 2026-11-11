@@ -450,6 +450,7 @@ function transactionPayload(row) {
     reference_no: row.reference_no || null,
     debit: row.debit,
     credit: row.credit,
+    depo_cabang: row.depo_cabang || null,
   };
 }
 

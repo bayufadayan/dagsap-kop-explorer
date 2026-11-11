@@ -50,11 +50,15 @@ function colorFromId(id) {
 export async function prepareOfficialImport(actor, file, fields) {
   if (
     !file ||
-    !/\.xlsx$/i.test(file.originalname) ||
+    !/\.xlsx?$/i.test(file.originalname) ||
     file.originalname.length > 255 ||
-    file.size > 8 * 1024 * 1024
+    file.size > 15 * 1024 * 1024
   ) {
-    throw new AppError('Gunakan file .xlsx maksimal 8 MB', 422, 'INVALID_EXCEL_FILE');
+    throw new AppError(
+      'Gunakan file .xlsx atau .xls maksimal 8 MB',
+      422,
+      'INVALID_EXCEL_FILE'
+    );
   }
   const sourceFile = createHash('sha256').update(file.buffer).digest('hex');
   let parsed;

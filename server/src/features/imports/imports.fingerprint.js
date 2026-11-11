@@ -20,6 +20,8 @@ export function transactionFingerprint(row, year, month, ignoreChanges = false) 
     description: normalizeText(row.description),
     reference_no: normalizeText(row.reference_no),
   };
+  const depoCabang = normalizeText(row.depo_cabang);
+  if (depoCabang) data.depo_cabang = depoCabang;
   if (!ignoreChanges) {
     // Explicit insertion order is part of fingerprint scheme v1.
     data.period = normalizeText(row.period);

@@ -42,6 +42,7 @@ export const VIEW_COLUMNS = [
   'debit',
   'credit',
   'reported_balance',
+  'depo_cabang',
 ];
 
 export const savedViewConfigSchema = z

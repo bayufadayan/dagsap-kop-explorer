@@ -110,6 +110,7 @@ export function exploreTemporaryRows(rows, filters = {}, page = 1, limit = 25) {
         row.description,
         row.reference_no,
         row.period,
+        row.depo_cabang,
       ].some((value) =>
         String(value || "")
           .toLocaleLowerCase("id-ID")

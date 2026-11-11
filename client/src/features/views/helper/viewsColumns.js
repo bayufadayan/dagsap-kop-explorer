@@ -9,4 +9,5 @@ export const EXPLORER_COLUMNS = [
   { key: "debit", label: "Debet" },
   { key: "credit", label: "Kredit" },
   { key: "reported_balance", label: "Saldo Excel" },
+  { key: "depo_cabang", label: "Depo/Cabang" },
 ];

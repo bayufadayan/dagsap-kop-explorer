@@ -20,6 +20,7 @@ const FIELDS = [
   'account_name_snapshot',
   'description',
   'reference_no',
+  'depo_cabang',
   'debit',
   'credit',
   'reported_balance',
@@ -47,6 +48,7 @@ function toFingerprintPayload(record) {
     account_code: record.account_code_snapshot,
     description: record.description,
     reference_no: record.reference_no,
+    depo_cabang: record.depo_cabang,
     debit: record.debit,
     credit: record.credit,
   };
@@ -97,6 +99,7 @@ export async function editTransaction(actor, id, input) {
       account_id: record.account_id,
       description: record.description,
       reference_no: record.reference_no,
+      depo_cabang: record.depo_cabang,
       debit: String(record.debit),
       credit: String(record.credit),
       ...input.changes,
@@ -155,6 +158,7 @@ export async function editTransaction(actor, id, input) {
         before.account_id === account.id ? before.account_name_snapshot : account.name,
       description: updated.description,
       reference_no: updated.reference_no || null,
+      depo_cabang: updated.depo_cabang || null,
       debit: updated.debit,
       credit: updated.credit,
     };

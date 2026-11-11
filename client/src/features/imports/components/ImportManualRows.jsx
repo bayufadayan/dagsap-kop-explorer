@@ -20,6 +20,7 @@ const FIELDS = [
   ["credit", "Kredit", "decimal"],
   ["reported_balance", "Saldo Excel", "decimal"],
   ["period", "Periode"],
+  ["depo_cabang", "Depo/Cabang"],
 ];
 
 function blankRow() {
@@ -36,6 +37,7 @@ function blankRow() {
     credit: "",
     reported_balance: "",
     period: "",
+    depo_cabang: "",
   };
 }
 
@@ -121,7 +123,9 @@ export default function ImportManualRows({ rows, onChange, onServerDraftChange, 
                                     ? 120
                                     : field === "period"
                                       ? 20
-                                      : undefined
+                                      : field === "depo_cabang"
+                                        ? 150
+                                        : undefined
                         }
                         aria-label={`Baris manual ${index + 1}: ${label}`}
                         onChange={(event) => updateField(row.key, field, type, event)}

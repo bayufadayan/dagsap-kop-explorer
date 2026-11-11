@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  adaptWorkbook,
   chooseSheet,
   columnLabel,
   detectHeader,
@@ -94,20 +95,23 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
     setWorkbook(null);
     setError("");
     if (!next) return;
-    if (!/\.xlsx$/i.test(next.name)) {
-      setError("Gunakan file .xlsx. Format .xls belum didukung.");
+    if (!/\.xlsx?$/i.test(next.name)) {
+      setError("Gunakan file .xlsx atau .xls.");
       return;
     }
-    if (next.size > 8 * 1024 * 1024) {
+    if (next.size > 15 * 1024 * 1024) {
       setError("File maksimal 8 MB.");
       return;
     }
     setLoading(true);
     try {
-      const imported = await import("exceljs");
-      const ExcelJS = imported.default || imported;
-      const book = new ExcelJS.Workbook();
-      await book.xlsx.load(await next.arrayBuffer());
+      const imported = await import("xlsx");
+      const XLSX = imported.default || imported;
+      const parsedBook = XLSX.read(await next.arrayBuffer(), {
+        type: "array",
+        cellDates: true,
+      });
+      const book = adaptWorkbook(parsedBook, XLSX);
       if (!book.worksheets.length) throw new Error("File Excel tidak memiliki sheet.");
       const detected = chooseSheet(book);
       const worksheet = book.getWorksheet(detected.sheetName);
@@ -133,7 +137,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
 
   function viewData() {
     if (!canView) return;
-    // Pass parsed rows only: the ExcelJS workbook and File stay inside this modal and
+    // Pass parsed rows only: the workbook and File stay inside this modal and
     // are released when it unmounts. No backend, storage, or import request.
     onView({
       rows: preview.rows,
@@ -184,13 +188,13 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
           </div>
           <div className="kop-sandbox-file">
             <label className="form-label" htmlFor="kop-sandbox-file">
-              Pilih file Excel (.xlsx)
+              Pilih file Excel (.xlsx atau .xls)
             </label>
             <input
               className="form-control"
               type="file"
               id="kop-sandbox-file"
-              accept=".xlsx"
+              accept=".xlsx,.xls"
               onChange={openFile}
             />
             {file && (

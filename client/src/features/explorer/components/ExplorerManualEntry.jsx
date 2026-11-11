@@ -41,6 +41,7 @@ function blankRow() {
     debit: "0",
     credit: "0",
     reported_balance: "",
+    depo_cabang: "",
   };
 }
 
@@ -56,6 +57,7 @@ const FIELDS = [
   ["debit", "Debet", "money"],
   ["credit", "Kredit", "money"],
   ["reported_balance", "Saldo Excel", "money"],
+  ["depo_cabang", "Depo/Cabang", "text"],
 ];
 const WRITE_DECISIONS = new Set(["insert", "insert_as_new", "overwrite"]);
 
@@ -368,7 +370,9 @@ export default function ExplorerManualEntry({
                                           ? 120
                                           : field === "description"
                                             ? 10000
-                                            : undefined
+                                            : field === "depo_cabang"
+                                              ? 150
+                                              : undefined
                             }
                             disabled={busy}
                             value={type === "money" ? formatMoneyInput(row[field]) : row[field]}
