@@ -53,7 +53,7 @@ import ExplorerEmptyState from "./ExplorerEmptyState";
 import FloatingToolbar from "./FloatingToolbar";
 import FloatingToolPanel from "./FloatingToolPanel";
 
-export default function ExplorerHome({ onTemporary }) {
+export default function ExplorerHome({ onTemporary, onAccess }) {
   const user = useAuthStore((state) => state.user);
   const clear = useAuthStore((state) => state.clear);
   const queryClient = useQueryClient();
@@ -414,6 +414,7 @@ export default function ExplorerHome({ onTemporary }) {
           }}
           onViews={() => setShowViews(true)}
           onSettings={() => setShowSettings(true)}
+          onAccess={onAccess}
           showExport={false}
         />
       </FloatingToolPanel>

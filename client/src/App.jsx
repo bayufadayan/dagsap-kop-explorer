@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import api from "./api/client";
 import { prepareCsrf } from "./api/client";
+import AccessPage from "./features/access/AccessPage";
 import ExplorerHome from "./features/home/ExplorerHome";
 import PublicExplorer from "./features/sandbox/components/PublicExplorer";
 import { useAuthStore } from "./stores/useAuthStore";
@@ -10,10 +11,42 @@ export default function App() {
   const [temporaryData, setTemporaryData] = useState(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
   const [guestReminderDismissed, setGuestReminderDismissed] = useState(false);
+  const [path, setPath] = useState(window.location.pathname);
+  const accessDirty = useRef(false);
   const user = useAuthStore((state) => state.user);
   const ready = useAuthStore((state) => state.ready);
   const setUser = useAuthStore((state) => state.setUser);
   const clear = useAuthStore((state) => state.clear);
+
+  useEffect(() => {
+    function onPopState() {
+      if (accessDirty.current && !window.confirm("Perubahan belum disimpan. Tinggalkan halaman?")) {
+        window.history.pushState(null, "", "/kelola-akses");
+        return;
+      }
+      accessDirty.current = false;
+      setPath(window.location.pathname);
+    }
+    function onBeforeUnload(event) {
+      if (!accessDirty.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, []);
+
+  function navigate(nextPath) {
+    if (accessDirty.current && !window.confirm("Perubahan belum disimpan. Tinggalkan halaman?"))
+      return;
+    accessDirty.current = false;
+    window.history.pushState(null, "", nextPath);
+    setPath(nextPath);
+  }
 
   useEffect(() => {
     let active = true;
@@ -47,8 +80,31 @@ export default function App() {
         <p>Menyiapkan ruang kerja KOP Explorer</p>
       </main>
     );
+  if (user && workspaceOpen && path === "/kelola-akses") {
+    if (user.accessType !== "user" || !user.permissions?.includes("users.permissions.manage")) {
+      return (
+        <main className="container py-5">
+          <p>Akun ini tidak memiliki izin mengelola akses.</p>
+          <button type="button" className="btn btn-outline-success" onClick={() => navigate("/")}>
+            Kembali
+          </button>
+        </main>
+      );
+    }
+    return (
+      <AccessPage
+        onBack={() => navigate("/")}
+        onDirtyChange={(value) => {
+          accessDirty.current = value;
+        }}
+      />
+    );
+  }
   return user && workspaceOpen ? (
-    <ExplorerHome onTemporary={() => setWorkspaceOpen(false)} />
+    <ExplorerHome
+      onTemporary={() => setWorkspaceOpen(false)}
+      onAccess={() => navigate("/kelola-akses")}
+    />
   ) : (
     <PublicExplorer
       data={temporaryData}
