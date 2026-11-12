@@ -100,7 +100,7 @@ export default function MasterSettingsPanel({ onClose }) {
           <div>
             <span className="master-panel-eyebrow">Settings / Referensi Data</span>
             <h2 id="master-panel-title">Master Data</h2>
-            <p>Kelola akun, departemen, dan PIC untuk validasi import Excel.</p>
+            <p>Kelola akun, departemen, PIC, dan Depo/Cabang untuk import Excel.</p>
           </div>
           <button
             type="button"
@@ -138,6 +138,13 @@ export default function MasterSettingsPanel({ onClose }) {
                 onClick={() => switchType("pic-mappings")}
               >
                 <BookUser size={17} /> PIC Mapping
+              </button>
+              <button
+                type="button"
+                className={type === "depo-cabang" ? "active" : ""}
+                onClick={() => switchType("depo-cabang")}
+              >
+                <Building2 size={17} /> Depo/Cabang
               </button>
             </nav>
             <div className="master-panel-body">
@@ -254,7 +261,16 @@ export default function MasterSettingsPanel({ onClose }) {
                                   <td className="text-secondary">{row.version}</td>
                                   <td>
                                     <div className="master-row-actions">
-                                      <button type="button" onClick={() => openEditor(row)}>
+                                      <button
+                                        type="button"
+                                        disabled={user?.originScope !== null}
+                                        title={
+                                          user?.originScope !== null
+                                            ? "Perubahan master bersama memerlukan cakupan Semua Asal KOP"
+                                            : undefined
+                                        }
+                                        onClick={() => openEditor(row)}
+                                      >
                                         Ubah
                                       </button>
                                       {canAudit && (

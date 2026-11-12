@@ -343,3 +343,12 @@
     font-size: 12px;
   }
 }
+.workspace-source-file,
+.workspace-source-files {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.workspace-source-files summary {
+  cursor: pointer;
+}

@@ -28,7 +28,12 @@ export const importsRoutes = Router();
 importsRoutes.use(authenticate);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 5 },
+  limits: {
+    fileSize: 15 * 1024 * 1024,
+    files: 1,
+    fields: 9,
+    fieldSize: 8 * 1024 * 1024,
+  },
 }).single('file');
 function receiveFile(req, res, next) {
   upload(req, res, (error) => {
@@ -67,6 +72,21 @@ importsRoutes.get('/:id/rows', authorize('imports.create'), async (req, res) => 
     .object({
       page: z.coerce.number().int().min(1).default(1),
       limit: z.coerce.number().int().min(1).max(100).default(50),
+      filter: z
+        .enum([
+          'all',
+          'manual',
+          'new',
+          'exact_duplicate',
+          'ambiguous',
+          'invalid',
+          'historical_match',
+          'period_candidate',
+          'amount_candidate',
+          'master_conflicts',
+        ])
+        .default('all'),
+      issue: z.string().trim().min(1).max(300).optional(),
     })
     .strict()
     .parse(req.query);
@@ -74,7 +94,9 @@ importsRoutes.get('/:id/rows', authorize('imports.create'), async (req, res) => 
     req.actor,
     importIdSchema.parse(req.params.id),
     options.page,
-    options.limit
+    options.limit,
+    options.filter,
+    options.issue
   );
   return res.json({
     success: true,

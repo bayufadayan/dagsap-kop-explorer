@@ -1,0 +1,746 @@
+diff --git a/client/src/features/access/AccessPage.jsx b/client/src/features/access/AccessPage.jsx
+index 7869bdc..6c9ee82 100644
+--- a/client/src/features/access/AccessPage.jsx
++++ b/client/src/features/access/AccessPage.jsx
+@@ -1,10 +1,13 @@
+ import "./AccessPage.css";
+ 
+ import { ArrowLeft, Plus, ShieldCheck } from "lucide-react";
+-import { useState } from "react";
++import { useEffect, useState } from "react";
+ 
+-const STORAGE_KEY = "kop-access-preview";
+-const PERMISSIONS = [
++import api from "../../api/client";
++import { useAuthStore } from "../../stores/useAuthStore";
++import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
++
++const PERMISSION_LABELS = Object.fromEntries([
+   ["explorer.view", "Lihat transaksi"],
+   ["explorer.sandbox", "Preview Excel sementara"],
+   ["explorer.export", "Ekspor data"],
+@@ -22,43 +25,63 @@ const PERMISSIONS = [
+   ["views.manage", "Kelola tampilan tersimpan"],
+   ["shares.manage", "Kelola tautan berbagi"],
+   ["users.permissions.manage", "Kelola akun dan akses"],
+-];
++]);
+ 
+ export default function AccessPage({ onBack, onDirtyChange }) {
+-  const [accounts, setAccounts] = useState(() => {
+-    try {
+-      const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
+-      if (Array.isArray(stored)) return stored;
+-    } catch {
+-      // Storage may be unavailable in private browsing.
+-    }
+-    return [
+-      {
+-        id: "contoh",
+-        name: "Nadia",
+-        username: "nadia",
+-        active: true,
+-        permissions: ["explorer.view"],
+-      },
+-    ];
+-  });
++  const [accounts, setAccounts] = useState([]);
++  const [permissions, setPermissions] = useState([]);
++  const [loading, setLoading] = useState(true);
++  const [busy, setBusy] = useState(false);
++  const [loadError, setLoadError] = useState("");
++  const user = useAuthStore((state) => state.user);
++  const setUser = useAuthStore((state) => state.setUser);
+   const [form, setForm] = useState(null);
+   const [password, setPassword] = useState("");
+   const [dirty, setDirty] = useState(false);
+   const [notice, setNotice] = useState("");
+   const [error, setError] = useState("");
+ 
+-  function updateAccounts(next) {
+-    setAccounts(next);
++  async function loadAccounts() {
+     try {
+-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+-      return true;
+-    } catch {
+-      setNotice("Data contoh hanya tersimpan selama halaman ini terbuka.");
+-      return false;
++      const [accountResponse, permissionResponse] = await Promise.all([
++        api.get("/users"),
++        api.get("/permissions"),
++      ]);
++      setAccounts(accountResponse.data.data);
++      setPermissions(permissionResponse.data.data);
++      setLoadError("");
++    } catch (err) {
++      setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
++    } finally {
++      setLoading(false);
+     }
+   }
+ 
++  useEffect(() => {
++    let active = true;
++    Promise.all([api.get("/users"), api.get("/permissions")])
++      .then(([accountResponse, permissionResponse]) => {
++        if (!active) return;
++        setAccounts(accountResponse.data.data);
++        setPermissions(permissionResponse.data.data);
++      })
++      .catch((err) => {
++        if (active) setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
++      })
++      .finally(() => {
++        if (active) setLoading(false);
++      });
++    return () => {
++      active = false;
++    };
++  }, []);
++
++  function reloadAccounts() {
++    setLoading(true);
++    setLoadError("");
++    return loadAccounts();
++  }
++
+   function updateForm(changes) {
+     setForm((current) => ({ ...current, ...changes }));
+     setDirty(true);
+@@ -67,6 +90,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+   }
+ 
+   function closeForm() {
++    if (busy) return;
+     if (dirty && !window.confirm("Perubahan belum disimpan. Kembali ke daftar akun?")) return;
+     setForm(null);
+     setPassword("");
+@@ -75,33 +99,68 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+     setError("");
+   }
+ 
+-  function save(event) {
++  async function save(event) {
+     event.preventDefault();
+-    const name = form.name.trim();
++    if (busy) return;
++    const name = form.display_name.trim();
+     const username = form.username.trim();
+     if (!name || !username || (!form.id && !password)) {
+       setError("Isi nama, username, dan kata sandi untuk akun baru.");
+       return;
+     }
+-    if (
+-      accounts.some(
+-        (account) =>
+-          account.id !== form.id && account.username.toLowerCase() === username.toLowerCase(),
+-      )
+-    ) {
+-      setError("Username sudah digunakan pada data contoh.");
++    if (!form.id && (password.length < 14 || new TextEncoder().encode(password).length > 72)) {
++      setError("Kata sandi minimal 14 karakter dan maksimal 72 byte.");
+       return;
+     }
+-    const next = form.id
+-      ? accounts.map((account) => (account.id === form.id ? { ...form, name, username } : account))
+-      : [...accounts, { ...form, id: crypto.randomUUID(), name, username }];
+-    const persisted = updateAccounts(next);
+-    if (persisted) setNotice("Data contoh disimpan di tab ini.");
+-    setForm(null);
+-    setPassword("");
+-    setDirty(false);
+-    onDirtyChange(false);
+     setError("");
++    setBusy(true);
++    try {
++      const payload = { display_name: name, username, permissions: form.permissions };
++      if (form.id) await api.put(`/users/${form.id}`, payload);
++      else await api.post("/users", { ...payload, password });
++      setForm(null);
++      setPassword("");
++      setDirty(false);
++      onDirtyChange(false);
++      setNotice(form.id ? "Akun dan izin diperbarui." : "Akun berhasil dibuat.");
++      await reloadAccounts();
++      if (form.id === user?.userId) {
++        try {
++          const response = await api.get("/auth/me");
++          setUser(response.data.data);
++        } catch {
++          /* Session is rechecked on the next request. */
++        }
++      }
++    } catch (err) {
++      setError(getApiErrorMessage(err, "Gagal menyimpan akun."));
++    } finally {
++      setBusy(false);
++    }
++  }
++
++  async function changeStatus(account) {
++    if (
++      busy ||
++      (account.is_active &&
++        !window.confirm(
++          `Nonaktifkan akun ${account.display_name}? Pengguna akan kehilangan akses.`,
++        ))
++    )
++      return;
++    setBusy(true);
++    setLoadError("");
++    try {
++      await api.patch(`/users/${account.id}/status`, { is_active: !account.is_active });
++      setNotice(
++        `Akun ${account.display_name} ${account.is_active ? "dinonaktifkan" : "diaktifkan"}.`,
++      );
++      await reloadAccounts();
++    } catch (err) {
++      setLoadError(getApiErrorMessage(err, "Gagal mengubah status akun."));
++    } finally {
++      setBusy(false);
++    }
+   }
+ 
+   return (
+@@ -128,36 +187,46 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+             <button
+               type="button"
+               className="btn btn-success"
++              disabled={loading || busy || Boolean(loadError)}
+               onClick={() => {
+                 setNotice("");
+-                setForm({ name: "", username: "", active: true, permissions: [] });
++                setForm({ display_name: "", username: "", permissions: [] });
+               }}
+             >
+               <Plus size={17} /> Tambah akun
+             </button>
+           )}
+         </div>
+-        <div className="access-preview-note">
+-          <strong>Pratinjau frontend</strong>
+-          <span>
+-            Semua akun di halaman ini adalah data contoh pada tab ini. Akun belum dapat digunakan
+-            untuk login.
+-          </span>
+-        </div>
++        {loadError && (
++          <div className="alert alert-danger" role="alert">
++            {loadError}{" "}
++            <button
++              type="button"
++              className="btn btn-outline-danger btn-sm"
++              onClick={reloadAccounts}
++            >
++              Coba lagi
++            </button>
++          </div>
++        )}
+         {notice && (
+           <p className="access-notice" role="status">
+             {notice}
+           </p>
+         )}
+         {!form ? (
+-          <section className="access-surface" aria-label="Daftar akun contoh">
++          <section className="access-surface" aria-label="Daftar akun">
+             <div className="access-section-heading">
+               <div>
+                 <h2>Daftar akun</h2>
+-                <p>{accounts.length} akun contoh</p>
++                <p>{loading ? "Memuat akun..." : `${accounts.length} akun`}</p>
+               </div>
+             </div>
+-            {accounts.length ? (
++            {loading ? (
++              <p className="access-empty" role="status">
++                Memuat daftar akun...
++              </p>
++            ) : accounts.length ? (
+               <div className="access-table-wrap">
+                 <table className="access-table">
+                   <thead>
+@@ -173,14 +242,14 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                     {accounts.map((account) => (
+                       <tr key={account.id}>
+                         <td>
+-                          <strong>{account.name}</strong>
++                          <strong>{account.display_name}</strong>
+                         </td>
+                         <td>{account.username}</td>
+                         <td>
+                           <span
+-                            className={account.active ? "access-status active" : "access-status"}
++                            className={account.is_active ? "access-status active" : "access-status"}
+                           >
+-                            {account.active ? "Aktif" : "Nonaktif"}
++                            {account.is_active ? "Aktif" : "Nonaktif"}
+                           </span>
+                         </td>
+                         <td>{account.permissions.length} izin</td>
+@@ -189,6 +258,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                             <button
+                               type="button"
+                               className="btn btn-outline-success btn-sm"
++                              disabled={busy}
+                               onClick={() => {
+                                 setNotice("");
+                                 setForm({ ...account, permissions: [...account.permissions] });
+@@ -199,26 +269,15 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                             <button
+                               type="button"
+                               className="btn btn-outline-secondary btn-sm"
+-                              onClick={() => {
+-                                if (
+-                                  !account.active ||
+-                                  window.confirm(`Nonaktifkan akun contoh ${account.name}?`)
+-                                ) {
+-                                  const persisted = updateAccounts(
+-                                    accounts.map((item) =>
+-                                      item.id === account.id
+-                                        ? { ...item, active: !item.active }
+-                                        : item,
+-                                    ),
+-                                  );
+-                                  if (persisted)
+-                                    setNotice(
+-                                      `Akun contoh ${account.name} ${account.active ? "dinonaktifkan" : "diaktifkan"}.`,
+-                                    );
+-                                }
+-                              }}
++                              disabled={busy || (account.id === user?.userId && account.is_active)}
++                              title={
++                                account.id === user?.userId && account.is_active
++                                  ? "Akun sendiri tidak dapat dinonaktifkan"
++                                  : undefined
++                              }
++                              onClick={() => changeStatus(account)}
+                             >
+-                              {account.active ? "Nonaktifkan" : "Aktifkan"}
++                              {account.is_active ? "Nonaktifkan" : "Aktifkan"}
+                             </button>
+                           </div>
+                         </td>
+@@ -227,10 +286,8 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                   </tbody>
+                 </table>
+               </div>
+-            ) : (
+-              <p className="access-empty">
+-                Belum ada akun contoh. Tekan Tambah akun untuk mencoba.
+-              </p>
++            ) : loadError ? null : (
++              <p className="access-empty">Belum ada akun. Tekan Tambah akun untuk membuatnya.</p>
+             )}
+           </section>
+         ) : (
+@@ -242,9 +299,10 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                   Nama
+                   <input
+                     className="form-control"
+-                    value={form.name}
++                    value={form.display_name}
+                     maxLength={150}
+-                    onChange={(event) => updateForm({ name: event.target.value })}
++                    disabled={busy}
++                    onChange={(event) => updateForm({ display_name: event.target.value })}
+                     required
+                   />
+                 </label>
+@@ -253,8 +311,9 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                   <input
+                     className="form-control"
+                     value={form.username}
+-                    maxLength={100}
++                    maxLength={80}
+                     autoComplete="off"
++                    disabled={busy}
+                     onChange={(event) => updateForm({ username: event.target.value })}
+                     required
+                   />
+@@ -267,6 +326,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                       type="password"
+                       value={password}
+                       autoComplete="new-password"
++                      disabled={busy}
+                       onChange={(event) => {
+                         setPassword(event.target.value);
+                         setDirty(true);
+@@ -274,7 +334,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                       }}
+                       required
+                     />
+-                    <small>Kata sandi hanya untuk mencoba formulir dan tidak disimpan.</small>
++                    <small>Minimal 14 karakter, maksimal 72 byte.</small>
+                   </label>
+                 )}
+               </div>
+@@ -283,10 +343,18 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+               <legend>Hak akses</legend>
+               <p>Pilih tindakan yang boleh dilakukan akun ini.</p>
+               <div className="access-permissions">
+-                {PERMISSIONS.map(([code, label]) => (
++                {permissions.map(({ code, name }) => (
+                   <label key={code}>
+                     <input
+                       type="checkbox"
++                      disabled={
++                        busy || (form.id === user?.userId && code === "users.permissions.manage")
++                      }
++                      title={
++                        form.id === user?.userId && code === "users.permissions.manage"
++                          ? "Izin kelola akses sendiri tidak dapat dicabut"
++                          : undefined
++                      }
+                       checked={form.permissions.includes(code)}
+                       onChange={(event) =>
+                         updateForm({
+@@ -296,7 +364,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+                         })
+                       }
+                     />
+-                    <span>{label}</span>
++                    <span>{PERMISSION_LABELS[code] || name}</span>
+                   </label>
+                 ))}
+               </div>
+@@ -309,11 +377,16 @@ export default function AccessPage({ onBack, onDirtyChange }) {
+             <div className="access-form-footer">
+               <span>{dirty ? "Perubahan belum disimpan" : "Pilih akses yang dibutuhkan"}</span>
+               <div>
+-                <button type="button" className="btn btn-outline-secondary" onClick={closeForm}>
++                <button
++                  type="button"
++                  className="btn btn-outline-secondary"
++                  onClick={closeForm}
++                  disabled={busy}
++                >
+                   Batal
+                 </button>
+-                <button type="submit" className="btn btn-success">
+-                  Simpan akun contoh
++                <button type="submit" className="btn btn-success" disabled={busy}>
++                  {busy ? "Menyimpan..." : "Simpan akun"}
+                 </button>
+               </div>
+             </div>
+diff --git a/server/src/features/permissions/permissions.routes.js b/server/src/features/permissions/permissions.routes.js
+index 46ada89..5cd44a4 100644
+--- a/server/src/features/permissions/permissions.routes.js
++++ b/server/src/features/permissions/permissions.routes.js
+@@ -1,5 +1,6 @@
+ import { randomUUID } from 'node:crypto';
+ 
++import bcrypt from 'bcryptjs';
+ import { Router } from 'express';
+ import { z } from 'zod';
+ 
+@@ -29,11 +30,25 @@ permissionRoutes.get('/permissions', async (req, res) => {
+   return success(res, rows);
+ });
+ permissionRoutes.get('/users', async (req, res) => {
+-  const rows = await db.users.findAll({
+-    attributes: ['id', 'username', 'display_name', 'is_active', 'created_at'],
+-    order: [['created_at', 'ASC']],
+-  });
+-  return success(res, rows);
++  const [rows, assignments, permissions] = await Promise.all([
++    db.users.findAll({
++      attributes: ['id', 'username', 'display_name', 'is_active', 'created_at'],
++      order: [['created_at', 'ASC']],
++    }),
++    db.user_permissions.findAll({ attributes: ['user_id', 'permission_id'] }),
++    db.permissions.findAll({ attributes: ['id', 'code'] }),
++  ]);
++  const codes = new Map(permissions.map((item) => [item.id, item.code]));
++  const byUser = new Map();
++  for (const item of assignments) {
++    if (!byUser.has(item.user_id)) byUser.set(item.user_id, []);
++    const code = codes.get(item.permission_id);
++    if (code) byUser.get(item.user_id).push(code);
++  }
++  return success(
++    res,
++    rows.map((row) => ({ ...row.toJSON(), permissions: byUser.get(row.id) || [] }))
++  );
+ });
+ permissionRoutes.get('/users/:id/permissions', async (req, res) => {
+   const rows = await db.user_permissions.findAll({ where: { user_id: req.params.id } });
+@@ -51,65 +66,215 @@ const bodySchema = z.object({
+ });
+ permissionRoutes.put('/users/:id/permissions', async (req, res) => {
+   const body = bodySchema.parse(req.body);
+-  if (new Set(body.permissions).size !== body.permissions.length)
+-    throw new AppError('Permission duplikat', 422, 'DUPLICATE_PERMISSION');
+   const changed = await sequelize.transaction(async (transaction) => {
+     const target = await db.users.findByPk(req.params.id, {
+       transaction,
+       lock: transaction.LOCK.UPDATE,
+     });
+     if (!target) throw new AppError('User tidak ditemukan', 404, 'USER_NOT_FOUND');
+-    const existing = await db.user_permissions.findAll({
+-      where: { user_id: target.id },
+-      transaction,
+-    });
+-    const perms = await db.permissions.findAll({
+-      where: { code: body.permissions },
++    return replaceAccountPermissions(
++      target,
++      body.permissions,
++      req.actor,
++      res.locals.requestId,
+       transaction,
++      body.reason
++    );
++  });
++  return success(res, { changed }, 'Permission diperbarui');
++});
++
++const accountSchema = z
++  .object({
++    username: z.string().trim().min(1).max(80),
++    display_name: z.string().trim().min(1).max(150),
++    permissions: z.array(z.string().max(100)).max(100),
++  })
++  .strict();
++const createAccountSchema = accountSchema.extend({
++  password: z
++    .string()
++    .min(14, 'Kata sandi minimal 14 karakter')
++    .refine(
++      (password) => Buffer.byteLength(password, 'utf8') <= 72,
++      'Kata sandi maksimal 72 byte'
++    ),
++});
++
++async function replaceAccountPermissions(
++  target,
++  codes,
++  actor,
++  requestId,
++  transaction,
++  reason
++) {
++  if (new Set(codes).size !== codes.length)
++    throw new AppError('Permission duplikat', 422, 'DUPLICATE_PERMISSION');
++  if (target.id === actor.userId && !codes.includes('users.permissions.manage'))
++    throw new AppError(
++      'Tidak bisa mencabut izin pengelolaan akun sendiri',
++      409,
++      'SELF_LOCKOUT_BLOCKED'
++    );
++  const [permissions, existing] = await Promise.all([
++    db.permissions.findAll({ where: { code: codes }, transaction }),
++    db.user_permissions.findAll({ where: { user_id: target.id }, transaction }),
++  ]);
++  if (permissions.length !== codes.length)
++    throw new AppError('Permission tidak dikenal', 422, 'UNKNOWN_PERMISSION');
++  const previous = await db.permissions.findAll({
++    where: { id: existing.map((item) => item.permission_id) },
++    transaction,
++  });
++  const before = previous.map((item) => item.code).sort();
++  const after = [...codes].sort();
++  if (JSON.stringify(before) === JSON.stringify(after)) return false;
++  await db.user_permissions.destroy({ where: { user_id: target.id }, transaction });
++  await db.user_permissions.bulkCreate(
++    permissions.map((item) => ({
++      id: randomUUID(),
++      user_id: target.id,
++      permission_id: item.id,
++      created_at: new Date(),
++    })),
++    { transaction }
++  );
++  await db.access_audit_logs.create(
++    {
++      id: randomUUID(),
++      event_type: 'user.permissions_updated',
++      target_user_id: target.id,
++      performed_by_user_id: actor.userId,
++      access_session_id: actor.accessSessionId,
++      actor_label_snapshot: actor.actorLabel,
++      before_data: before,
++      after_data: after,
++      reason: reason || null,
++      request_id: requestId,
++      created_at: new Date(),
++    },
++    { transaction }
++  );
++  return true;
++}
++
++async function saveAccount(req, res, isNew) {
++  const body = (isNew ? createAccountSchema : accountSchema).parse(req.body);
++  const id = isNew ? randomUUID() : z.string().uuid().parse(req.params.id);
++  const passwordHash = isNew ? await bcrypt.hash(body.password, 12) : null;
++  try {
++    await sequelize.transaction(async (transaction) => {
++      const now = new Date();
++      let target;
++      if (isNew) {
++        target = await db.users.create(
++          {
++            id,
++            username: body.username,
++            display_name: body.display_name,
++            password_hash: passwordHash,
++            is_active: true,
++            created_at: now,
++            updated_at: now,
++          },
++          { transaction }
++        );
++      } else {
++        target = await db.users.findByPk(id, {
++          transaction,
++          lock: transaction.LOCK.UPDATE,
++        });
++        if (!target) throw new AppError('Akun tidak ditemukan', 404, 'USER_NOT_FOUND');
++      }
++      const before = isNew
++        ? null
++        : { username: target.username, display_name: target.display_name };
++      await replaceAccountPermissions(
++        target,
++        body.permissions,
++        req.actor,
++        res.locals.requestId,
++        transaction
++      );
++      if (!isNew)
++        await target.update(
++          { username: body.username, display_name: body.display_name, updated_at: now },
++          { transaction }
++        );
++      const after = { username: body.username, display_name: body.display_name };
++      if (isNew || JSON.stringify(before) !== JSON.stringify(after)) {
++        await db.access_audit_logs.create(
++          {
++            id: randomUUID(),
++            event_type: isNew ? 'user.created' : 'user.updated',
++            target_user_id: id,
++            performed_by_user_id: req.actor.userId,
++            access_session_id: req.actor.accessSessionId,
++            actor_label_snapshot: req.actor.actorLabel,
++            before_data: before,
++            after_data: after,
++            request_id: res.locals.requestId,
++            created_at: now,
++          },
++          { transaction }
++        );
++      }
+     });
+-    if (perms.length !== body.permissions.length)
+-      throw new AppError('Permission tidak dikenal', 422, 'UNKNOWN_PERMISSION');
+-    const all = await db.permissions.findAll({
+-      where: { id: existing.map((item) => item.permission_id) },
++  } catch (error) {
++    if (error.name === 'SequelizeUniqueConstraintError')
++      throw new AppError('Username sudah digunakan', 409, 'USERNAME_TAKEN');
++    throw error;
++  }
++  return success(res, { id }, isNew ? 'Akun dibuat' : 'Akun diperbarui', isNew ? 201 : 200);
++}
++
++permissionRoutes.post('/users', (req, res) => saveAccount(req, res, true));
++permissionRoutes.put('/users/:id', (req, res) => saveAccount(req, res, false));
++permissionRoutes.patch('/users/:id/status', async (req, res) => {
++  const id = z.string().uuid().parse(req.params.id);
++  const { is_active: active } = z
++    .object({ is_active: z.boolean() })
++    .strict()
++    .parse(req.body);
++  if (id === req.actor.userId && !active)
++    throw new AppError(
++      'Tidak bisa menonaktifkan akun sendiri',
++      409,
++      'SELF_LOCKOUT_BLOCKED'
++    );
++  await sequelize.transaction(async (transaction) => {
++    const target = await db.users.findByPk(id, {
+       transaction,
++      lock: transaction.LOCK.UPDATE,
+     });
+-    const before = all.map((item) => item.code).sort();
+-    const after = [...body.permissions].sort();
+-    if (target.id === req.actor.userId && !after.includes('users.permissions.manage')) {
+-      throw new AppError(
+-        'Tidak bisa mencabut izin pengelolaan akun sendiri',
+-        409,
+-        'SELF_LOCKOUT_BLOCKED'
++    if (!target) throw new AppError('Akun tidak ditemukan', 404, 'USER_NOT_FOUND');
++    if (Boolean(target.is_active) === active) return;
++    const now = new Date();
++    await target.update({ is_active: active, updated_at: now }, { transaction });
++    if (!active)
++      await db.access_sessions.update(
++        { revoked_at: now },
++        {
++          where: { user_id: id, revoked_at: null },
++          transaction,
++        }
+       );
+-    }
+-    if (JSON.stringify(before) === JSON.stringify(after)) return false;
+-    await db.user_permissions.destroy({ where: { user_id: target.id }, transaction }); // Junction mapping only; no historical user access data deleted. Audit append-only.
+-    await db.user_permissions.bulkCreate(
+-      perms.map((item) => ({
+-        id: randomUUID(),
+-        user_id: target.id,
+-        permission_id: item.id,
+-        created_at: new Date(),
+-      })),
+-      { transaction }
+-    );
+     await db.access_audit_logs.create(
+       {
+         id: randomUUID(),
+-        event_type: 'user.permissions_updated',
+-        target_user_id: target.id,
++        event_type: active ? 'user.activated' : 'user.deactivated',
++        target_user_id: id,
+         performed_by_user_id: req.actor.userId,
+         access_session_id: req.actor.accessSessionId,
+         actor_label_snapshot: req.actor.actorLabel,
+-        before_data: before,
+-        after_data: after,
+-        reason: body.reason || null,
++        before_data: { is_active: !active },
++        after_data: { is_active: active },
+         request_id: res.locals.requestId,
+-        created_at: new Date(),
++        created_at: now,
+       },
+       { transaction }
+     );
+-    return true;
+   });
+-  return success(res, { changed }, 'Permission diperbarui');
++  return success(res, { is_active: active }, 'Status akun diperbarui');
+ });
+diff --git a/docs/20261111175812-kelola-akun-dan-akses.md b/docs/20261111175812-kelola-akun-dan-akses.md
+new file mode 100644
+index 0000000..fbcab80
+--- /dev/null
++++ b/docs/20261111175812-kelola-akun-dan-akses.md
+@@ -0,0 +1,16 @@
++# Kelola akun dan akses
++
++- Halaman Kelola Akun dan Akses membaca akun dan daftar izin dari server, serta membuat akun dan mengubah nama, username, dan izin di database.
++- Izin `users.permissions.manage` digunakan untuk mengelola akun dan izin, termasuk memberikan izin tersebut kepada akun lain. Tidak ada permission baru untuk fitur ini.
++- Kata sandi awal dibuat oleh pengelola, minimal 14 karakter dan maksimal 72 byte, lalu disimpan sebagai hash bcrypt. Kata sandi tidak dicatat di audit.
++- Menonaktifkan akun mencabut sesi login yang ada. Server menolak permintaan berikutnya dan sesi lama tidak aktif lagi ketika akun diaktifkan kembali.
++- Akun sendiri tidak dapat dinonaktifkan dan izin kelola aksesnya sendiri tidak dapat dicabut. Perubahan akun dan izin dicatat pada access audit log.
++- Akun beserta izinnya dibuat atau diperbarui dalam satu transaksi database.
++
++## Integrasi
++
++Perubahan sudah diterapkan langsung pada frontend dan backend. Jalankan aplikasi menggunakan cara yang sudah dipakai project, login sebagai akun yang memiliki `users.permissions.manage`, lalu buka **Tools → Kelola akun dan akses**. Fitur ini memakai tabel dan permission yang sudah ada, sehingga tidak menambah migrasi atau seeder baru. Migrasi lain yang masih tertunda tetap perlu dijalankan sesuai kebutuhan lingkungan.
++
++## Pemeriksaan
++
++Sintaks backend, ESLint pada file yang berubah, dan build frontend berhasil. Build memberi peringatan ukuran chunk. Automated test dan pengujian alur dengan database tidak dijalankan sesuai arahan.

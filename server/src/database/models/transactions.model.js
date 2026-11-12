@@ -20,6 +20,8 @@ export default function defineTransactions(sequelize, DataTypes) {
       account_name_snapshot: { type: DataTypes.STRING(180), allowNull: true },
       description: { type: DataTypes.TEXT, allowNull: false },
       reference_no: { type: DataTypes.STRING(120), allowNull: true },
+      depo_cabang: { type: DataTypes.STRING(150), allowNull: true },
+      asal_kop: { type: DataTypes.STRING(150), allowNull: true },
       debit: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: '0.00' },
       credit: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: '0.00' },
       reported_balance: { type: DataTypes.DECIMAL(18, 2), allowNull: true },

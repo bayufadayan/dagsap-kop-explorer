@@ -1,8 +1,9 @@
-import { Op } from 'sequelize';
+import { cast, col, fn, Op, where as sqlWhere } from 'sequelize';
 
 import { db } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
 
 function decimalToCents(value) {
@@ -30,13 +31,17 @@ export function serializeTransaction(model, actor) {
     period: row.period,
     record_type: row.record_type,
     pic_name: row.pic_name,
-    department: row.department_id
+    department:
+      row.department_id || (row.record_type === 'opening_balance' && row.department_name_snapshot)
       ? {
           id: row.department_id,
           name: row.department_name_snapshot || row.department?.name || '-',
         }
       : null,
-    account: row.account_id
+    account:
+      row.account_id ||
+      (row.record_type === 'opening_balance' &&
+        (row.account_code_snapshot || row.account_name_snapshot))
       ? {
           id: row.account_id,
           code: row.account_code_snapshot || row.account?.code || '',
@@ -45,6 +50,8 @@ export function serializeTransaction(model, actor) {
       : null,
     description: row.description,
     reference_no: row.reference_no,
+    depo_cabang: row.depo_cabang,
+    asal_kop: row.asal_kop,
     debit: String(row.debit),
     credit: String(row.credit),
     reported_balance: row.reported_balance === null ? null : String(row.reported_balance),
@@ -52,9 +59,11 @@ export function serializeTransaction(model, actor) {
     origin_import_batch: row.origin_import_batch
       ? {
           id: row.origin_import_batch.id,
-          label: actor.permissions.includes('imports.history.view')
-            ? row.origin_import_batch.filename
-            : 'Import',
+          label:
+            actor.permissions.includes('imports.history.view') &&
+            canAccessOrigin(actor, row.origin_import_batch.asal_kop)
+              ? row.origin_import_batch.filename
+              : 'Import',
           color: row.origin_import_batch.color,
         }
       : null,
@@ -70,19 +79,24 @@ function viewFilters(actor) {
 }
 
 function hasDetailFilters(filters = {}) {
-  return [
-    'period',
-    'department_id',
-    'account_id',
-    'record_type',
-    'q',
-    'date_from',
-    'date_to',
-  ].some((key) => filters[key]);
+  return (
+    Boolean(Object.keys(filters.column_filters || {}).length) ||
+    [
+      'period',
+      'department_id',
+      'account_id',
+      'record_type',
+      'q',
+      'date_from',
+      'date_to',
+      'depo_cabang',
+    ].some((key) => filters[key])
+  );
 }
 
 async function getReportBalanceSummary(actor, filters) {
   const fixed = viewFilters(actor);
+  if (!filters.asal_kop || filters.asal_kop === '__belum_diisi__') return null;
   if (hasDetailFilters(filters) || hasDetailFilters(fixed || {})) return null;
 
   const reports = filters.report_id
@@ -91,10 +105,17 @@ async function getReportBalanceSummary(actor, filters) {
   if (reports.length !== 1) return null;
 
   const report = reports[0];
-  const [opening, totals] = await Promise.all([
-    explorerRepository.findOpeningBalance(report.id),
-    explorerRepository.summarize({ report_id: report.id, deleted_at: null }),
+  const scopedWhere = await buildTransactionWhere(actor, {
+    report_id: report.id,
+    asal_kop: filters.asal_kop,
+  });
+  const [openings, totals, sources] = await Promise.all([
+    explorerRepository.findOpeningBalance(scopedWhere),
+    explorerRepository.summarize(scopedWhere),
+    explorerRepository.findBalanceSources(scopedWhere),
   ]);
+  if (openings.length !== 1 || sources.length !== 1) return null;
+  const opening = openings[0];
   if (opening?.reported_balance === null || opening?.reported_balance === undefined)
     return null;
 
@@ -111,7 +132,7 @@ async function getReportBalanceSummary(actor, filters) {
 // A shared Saved View restricts report metadata too, not only transaction rows.
 // Avoid exposing report months that contain no transaction within the fixed view.
 async function getSharedViewReportIds(actor) {
-  if (!viewFilters(actor)) return null;
+  if (!viewFilters(actor) && actor.originScope === null) return null;
   const visibleRows = await db.transactions.findAll({
     where: await buildTransactionWhere(actor, {}),
     attributes: ['report_id'],
@@ -148,9 +169,51 @@ async function resolveReportWhere(actor, filters) {
 
 function filterConditions(filters) {
   const where = {};
+  const columnNames = {
+    transaction_date: 'transaction_date',
+    period: 'period',
+    pic_name: 'pic_name',
+    department: 'department_name_snapshot',
+    account: 'account_code_snapshot',
+    description: 'description',
+    reference_no: 'reference_no',
+    debit: 'debit',
+    credit: 'credit',
+    reported_balance: 'reported_balance',
+    depo_cabang: 'depo_cabang',
+    asal_kop: 'asal_kop',
+  };
+  if (filters.column_filters) {
+    where[Op.and] = Object.entries(filters.column_filters)
+      .filter(([, filter]) => (typeof filter === 'string' ? filter : filter.value).trim())
+      .map(([key, filter]) => {
+        const operator = typeof filter === 'string' ? 'contains' : filter.operator;
+        let term = (typeof filter === 'string' ? filter : filter.value).trim();
+        if (['debit', 'credit', 'reported_balance'].includes(key)) {
+          if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(term)) term = term.replace(/\./g, '');
+          term = term.replace(',', '.');
+          if (operator === 'equals' && /^\d+(\.\d{1,2})?$/.test(term)) {
+            const [whole, decimals = ''] = term.split('.');
+            term = `${whole}.${decimals.padEnd(2, '0')}`;
+          }
+        }
+        const escaped = term.replace(/[\\%_]/g, '\\$&');
+        const pattern = operator === 'equals' ? escaped
+          : operator === 'startsWith' ? `${escaped}%`
+          : operator === 'endsWith' ? `%${escaped}` : `%${escaped}%`;
+        return sqlWhere(fn('COALESCE', cast(col(`transactions.${columnNames[key]}`), 'CHAR'), ''), {
+          [operator === 'notContains' ? Op.notLike : Op.like]: pattern,
+        });
+      });
+  }
   if (filters.period) where.period = filters.period;
   if (filters.department_id) where.department_id = filters.department_id;
   if (filters.account_id) where.account_id = filters.account_id;
+  if (filters.asal_kop)
+    where.asal_kop = filters.asal_kop === '__belum_diisi__' ? null : filters.asal_kop;
+  if (filters.depo_cabang)
+    where.depo_cabang =
+      filters.depo_cabang === '__belum_diisi__' ? null : filters.depo_cabang;
   if (filters.record_type) where.record_type = filters.record_type;
   if (filters.date_from || filters.date_to) {
     where.transaction_date = {};
@@ -166,6 +229,7 @@ function filterConditions(filters) {
       'account_code_snapshot',
       'account_name_snapshot',
       'department_name_snapshot',
+      'depo_cabang',
     ].map((column) => ({
       [column]: { [Op.like]: term },
     }));
@@ -175,7 +239,12 @@ function filterConditions(filters) {
 
 export async function buildTransactionWhere(actor, filters) {
   const reportScope = await resolveReportWhere(actor, filters);
-  const conditions = [{ deleted_at: null }, reportScope, filterConditions(filters)];
+  const conditions = [
+    { deleted_at: null },
+    reportScope,
+    originScopeWhere(actor),
+    filterConditions(filters),
+  ];
   const fixed = viewFilters(actor);
   if (fixed) conditions.push(filterConditions(fixed));
   return { [Op.and]: conditions };
@@ -257,7 +326,19 @@ export async function getSummary(actor, filters) {
       balance_summary: null,
     };
   }
-  const totals = await explorerRepository.summarize(where);
+  const [totals, sources] = await Promise.all([
+    explorerRepository.summarize(where),
+    actor.permissions.includes('imports.history.view')
+      ? explorerRepository.findBalanceSources(where)
+      : Promise.resolve([]),
+  ]);
+  const batchIds = sources.map((source) => source.origin_import_batch_id).filter(Boolean);
+  const batches = batchIds.length
+    ? await db.import_batches.findAll({
+        where: { id: { [Op.in]: batchIds } },
+        attributes: ['id', 'filename', 'asal_kop'],
+      })
+    : [];
   const debit = decimalToCents(totals?.total_debit);
   const credit = decimalToCents(totals?.total_credit);
   return {
@@ -266,6 +347,9 @@ export async function getSummary(actor, filters) {
     total_credit: centsToDecimal(credit),
     net_movement: centsToDecimal(debit - credit),
     balance_summary: await getReportBalanceSummary(actor, filters),
+    source_files: batches.every((batch) => canAccessOrigin(actor, batch.asal_kop))
+      ? batches.map((batch) => ({ id: batch.id, filename: batch.filename }))
+      : [],
   };
 }
 

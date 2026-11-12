@@ -108,6 +108,7 @@ Keterangan: **PK** primary key; **FK** foreign key; **UQ** unique; **NN** not nu
 | `account_name_snapshot` | VARCHAR(180) | ?, nama saat dicatat; edit master tidak menimpa snapshot |
 | `description` | TEXT | NN, keterangan transaksi |
 | `reference_no` | VARCHAR(120) | ?, tidak UNIQUE |
+| `depo_cabang` | VARCHAR(150) | ?, Depo/Cabang dari KOP; `NULL` bila file tidak memuat kolomnya |
 | `debit` | DECIMAL(18,2) | NN, DEF 0.00 |
 | `credit` | DECIMAL(18,2) | NN, DEF 0.00 |
 | `reported_balance` | DECIMAL(18,2) | ?, nilai saldo dari Excel, bukan hitungan terpaksa |
@@ -436,11 +437,11 @@ Bentuk canonical JSON dengan key dan urutan tetap:
 }
 ```
 
-`SHA256(serializeCanonical(...))` disimpan pada fingerprint (contoh JSON di atas **bukan** hash). Nama akun tidak masuk hash bila kode akun sama. `reported_balance` juga tidak masuk. Gunakan canonical Unicode normalization, trim/spasi ganda, aturan case, format tanggal/nominal konstan dan jangan memotong karakter bermakna sembarangan. Fallback master dari nama harus selesai **sebelum** hitung hash final untuk import resmi.
+`SHA256(serializeCanonical(...))` disimpan pada fingerprint (contoh JSON di atas **bukan** hash). Nama akun tidak masuk hash bila kode akun sama. `reported_balance` juga tidak masuk. `depo_cabang` ikut fingerprint saat terisi; saat kosong field dilewati agar fingerprint transaksi lama tetap cocok. Gunakan canonical Unicode normalization, trim/spasi ganda, aturan case, format tanggal/nominal konstan dan jangan memotong karakter bermakna sembarangan. Fallback master dari nama harus selesai **sebelum** hitung hash final untuk import resmi.
 
 ### `revision_fingerprint`
 
-Berdasar atribut yang relatif tetap: `scheme, report, transaction_date, record_type, pic_name, department_id, account_code, description, reference_no` (mengabaikan `period`, `debit`, `credit`, serta saldo). **Ini hanya indeks untuk menemukan kandidat**, bukan putusan bahwa dua baris satu transaksi.
+Berdasar atribut yang relatif tetap: `scheme, report, transaction_date, record_type, pic_name, department_id, account_code, description, reference_no`, dan `depo_cabang` bila terisi (mengabaikan `period`, `debit`, `credit`, serta saldo). **Ini hanya indeks untuk menemukan kandidat**, bukan putusan bahwa dua baris satu transaksi.
 
 ### Urutan klasifikasi
 

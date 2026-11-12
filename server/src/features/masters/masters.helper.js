@@ -15,6 +15,7 @@ export const MASTER_TYPES = {
   departments: { model: 'departments', entityType: 'department' },
   accounts: { model: 'accounts', entityType: 'account' },
   'pic-mappings': { model: 'pic_mappings', entityType: 'pic_mapping' },
+  'depo-cabang': { model: 'depo_cabang_masters', entityType: 'depo_cabang' },
 };
 
 export function snapshotMaster(type, record) {
@@ -34,6 +35,16 @@ export function snapshotMaster(type, record) {
       name: data.name,
       normalized_name: data.normalized_name,
       department_id: data.department_id,
+      is_active: Boolean(data.is_active),
+      version: data.version,
+    };
+  }
+  if (type === 'depo-cabang') {
+    return {
+      id: data.id,
+      name: data.name,
+      normalized_name: data.normalized_name,
+      aliases: data.aliases || [],
       is_active: Boolean(data.is_active),
       version: data.version,
     };

@@ -5,19 +5,28 @@ import { Op } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import {
+  assertOriginScope,
+  canAccessOrigin,
+  originScopeWhere,
+} from '../../shared/originScope.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import {
   classifyImportRow,
+  flagUnassignedOriginMatch,
+  indexUnassignedOrigins,
   normalizeText,
   transactionFingerprint,
 } from './imports.fingerprint.js';
 import {
   inspectPreviousPeriodBalance,
   inspectReconciliation,
+  parseManualImportRows,
   parseOfficialWorkbook,
 } from './imports.parser.js';
 
 export function canMutateBatch(actor, batch) {
+  if (!canAccessOrigin(actor, batch.asal_kop)) return false;
   if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
   if (actor.accessType === 'user') return batch.initiated_by_user_id === actor.userId;
   return (
@@ -27,6 +36,7 @@ export function canMutateBatch(actor, batch) {
 }
 
 export function canAccessBatch(actor, batch) {
+  if (!canAccessOrigin(actor, batch.asal_kop)) return false;
   if (actor.scopeType === 'report' && batch.report_id !== actor.scopeReportId) return false;
   if (actor.accessType === 'user') {
     return (
@@ -47,13 +57,18 @@ function colorFromId(id) {
 }
 
 export async function prepareOfficialImport(actor, file, fields) {
+  assertOriginScope(actor, fields.asal_kop);
   if (
     !file ||
-    !/\.xlsx$/i.test(file.originalname) ||
+    !/\.xlsx?$/i.test(file.originalname) ||
     file.originalname.length > 255 ||
-    file.size > 8 * 1024 * 1024
+    file.size > 15 * 1024 * 1024
   ) {
-    throw new AppError('Gunakan file .xlsx maksimal 8 MB', 422, 'INVALID_EXCEL_FILE');
+    throw new AppError(
+      'Gunakan file .xlsx atau .xls maksimal 8 MB',
+      422,
+      'INVALID_EXCEL_FILE'
+    );
   }
   const sourceFile = createHash('sha256').update(file.buffer).digest('hex');
   let parsed;
@@ -61,6 +76,65 @@ export async function prepareOfficialImport(actor, file, fields) {
     parsed = await parseOfficialWorkbook(file.buffer, fields);
   } catch (error) {
     throw new AppError(error.message || 'Excel gagal dibaca', 422, 'EXCEL_PARSE_ERROR');
+  }
+  const firstManualRow =
+    Math.max(
+      0,
+      ...parsed.rows.map((row) => row.row_number),
+      ...fields.row_adjustments.skipped_rows
+    ) + 1;
+  const manualRows = parseManualImportRows(
+    fields.manual_rows || [],
+    fields.report_year,
+    fields.report_month,
+    firstManualRow,
+    true
+  );
+  parsed.rows.push(...manualRows);
+  const branchMasters = await db.depo_cabang_masters.findAll({
+    where: { is_active: true },
+  });
+  const branchNames = new Map();
+  const canonicalNames = new Map(
+    branchMasters.map((master) => [normalizeMasterName(master.name), master.name])
+  );
+  for (const master of branchMasters) {
+    for (const name of [master.name, ...(master.aliases || [])]) {
+      const key = normalizeMasterName(name);
+      const matches = branchNames.get(key) || new Set();
+      matches.add(master.name);
+      branchNames.set(key, matches);
+    }
+  }
+  const rowNumbers = new Set(parsed.rows.map((row) => row.row_number));
+  const overrides = new Map();
+  for (const item of fields.depo_overrides) {
+    if (!rowNumbers.has(item.row_number))
+      throw new AppError(
+        'Baris pilihan Depo/Cabang tidak ditemukan',
+        422,
+        'INVALID_DEPO_ROW'
+      );
+    overrides.set(item.row_number, item.depo_cabang);
+  }
+  for (const row of parsed.rows) {
+    const value = overrides.has(row.row_number)
+      ? overrides.get(row.row_number)
+      : row.depo_cabang;
+    if (!value) {
+      row.depo_cabang = '';
+      continue;
+    }
+    const canonical = canonicalNames.get(normalizeMasterName(value));
+    if (canonical) {
+      row.depo_cabang = canonical;
+      continue;
+    }
+    const matches = branchNames.get(normalizeMasterName(value));
+    if (!matches) row.issues.push(`Depo/Cabang ${value} belum terdaftar`);
+    else if (matches.size !== 1)
+      row.issues.push(`Depo/Cabang ${value} ambigu; pilih dari master`);
+    else row.depo_cabang = [...matches][0];
   }
   const report = await db.reports.findOne({
     where: { year: fields.report_year, month: fields.report_month },
@@ -103,11 +177,17 @@ export async function prepareOfficialImport(actor, file, fields) {
       .filter((item) => item.is_active)
       .map((item) => `${item.department_id}:${item.normalized_name}`)
   );
-  const current = report
+  const currentIncludingUnassigned = report
     ? await db.transactions.findAll({
-        where: { report_id: report.id, deleted_at: null },
+        where: {
+          report_id: report.id,
+          [Op.or]: [{ asal_kop: fields.asal_kop }, { asal_kop: null }],
+          [Op.and]: [originScopeWhere(actor)],
+          deleted_at: null,
+        },
         attributes: [
           'id',
+          'asal_kop',
           'record_type',
           'period',
           'debit',
@@ -115,14 +195,21 @@ export async function prepareOfficialImport(actor, file, fields) {
           'version',
           'current_fingerprint',
           'revision_fingerprint',
+          'origin_import_batch_id',
         ],
       })
     : [];
-  if (current.length > 30000)
+  const current = currentIncludingUnassigned.filter((item) => item.asal_kop !== null);
+  const unassigned = currentIncludingUnassigned.filter((item) => item.asal_kop === null);
+  if (currentIncludingUnassigned.length > 30000)
     throw new AppError('Laporan terlalu besar untuk inspector v1', 422, 'REPORT_TOO_LARGE');
   const seenInFile = new Map();
   const prepared = [];
-  const openingExisting = current.filter((item) => item.record_type === 'opening_balance');
+  const sameFiles = await db.import_batches.findAll({
+    where: { file_sha256: sourceFile, sheet_name: fields.sheet_name, status: 'committed' },
+    attributes: ['id'],
+  });
+  const sameFileIds = new Set(sameFiles.map((item) => item.id));
   for (const row of parsed.rows) {
     const errors = [...row.issues];
     let account = null;
@@ -194,7 +281,7 @@ export async function prepareOfficialImport(actor, file, fields) {
         attributes: ['transaction_id', 'previous_fingerprint', 'new_fingerprint'],
       });
       // Limit historical matching to this report (not cross-report lookalikes).
-      const allowed = new Set(current.map((item) => item.id));
+      const allowed = new Set(currentIncludingUnassigned.map((item) => item.id));
       history.push(...revisions.filter((item) => allowed.has(item.transaction_id)));
     }
   }
@@ -208,37 +295,55 @@ export async function prepareOfficialImport(actor, file, fields) {
     ambiguous: 0,
     invalid: 0,
   };
+  const currentIds = new Set(current.map((item) => item.id));
+  const currentHistory = history.filter((item) => currentIds.has(item.transaction_id));
+  const unassignedIndex = indexUnassignedOrigins(unassigned, history);
   const items = prepared.map((row) => {
-    let match = classifyImportRow(row, current, history, seenInFile);
+    let match = classifyImportRow(
+      row,
+      row.record_type === 'opening_balance' ? [] : current,
+      row.record_type === 'opening_balance' ? [] : currentHistory,
+      seenInFile
+    );
     if (
       row.record_type === 'opening_balance' &&
-      openingExisting.length &&
-      match.match_status === 'new'
-    ) {
+      match.match_status === 'new' &&
+      current.some(
+        (item) =>
+          item.record_type === 'opening_balance' &&
+          sameFileIds.has(item.origin_import_batch_id)
+      )
+    )
       match = {
         match_status: 'ambiguous',
-        match_details: {
-          source: 'existing_opening_balance',
-          candidates: openingExisting.map((item) => item.id),
-        },
+        matched_transaction_id: null,
+        match_details: { source: 'same_source_file' },
       };
-    }
+    if (row.record_type !== 'opening_balance')
+      match = flagUnassignedOriginMatch(match, row, unassignedIndex);
     summaries[match.match_status]++;
     return { ...row, ...match };
   });
-  const previousRows = previousReport
-    ? await db.transactions.findAll({
-        where: { report_id: previousReport.id, deleted_at: null },
-        attributes: ['record_type', 'debit', 'credit', 'reported_balance'],
-        raw: true,
-      })
-    : [];
+  const issueCounts = new Map();
+  for (const row of items) {
+    for (const issue of new Set(row.issues)) {
+      issueCounts.set(issue, (issueCounts.get(issue) || 0) + 1);
+    }
+  }
+  const issueSummaries = [...issueCounts]
+    .map(([issue, count]) => ({ issue, count }))
+    .sort(
+      (left, right) => right.count - left.count || left.issue.localeCompare(right.issue)
+    );
   const openingRows = parsed.rows.filter((row) => row.record_type === 'opening_balance');
   const previousPeriodBalanceCheck = inspectPreviousPeriodBalance(
     openingRows.length === 1 ? openingRows[0].reported_balance : null,
-    previousRows,
+    [],
     previousReport
   );
+  if (openingRows.length === 1)
+    previousPeriodBalanceCheck.reason =
+      'Saldo awal berlaku untuk masing-masing file; saldo antarfile tidak dibandingkan otomatis';
   if (!canReadPreviousReport && openingRows.length === 1) {
     previousPeriodBalanceCheck.reason =
       'Cakupan akses tidak mencakup laporan bulan sebelumnya';
@@ -260,6 +365,7 @@ export async function prepareOfficialImport(actor, file, fields) {
         id,
         report_id: report?.id || null,
         filename: file.originalname,
+        asal_kop: fields.asal_kop,
         file_sha256: sourceFile,
         file_size_bytes: String(file.size),
         sheet_name: fields.sheet_name,
@@ -270,8 +376,9 @@ export async function prepareOfficialImport(actor, file, fields) {
           ...reconciliation,
           report_year: fields.report_year,
           report_month: fields.report_month,
-          rows_summary: summaries,
+          rows_summary: { ...summaries, manual: manualRows.length },
           footer_detected: Boolean(parsed.footer),
+          row_adjustments: fields.row_adjustments,
         },
         reconciliation_status: reconciliation.status,
         total_rows: items.length,
@@ -321,7 +428,8 @@ export async function prepareOfficialImport(actor, file, fields) {
     review_version: 1,
     status: 'review',
     report: { year: fields.report_year, month: fields.report_month },
-    counts: { rows: items.length, ...summaries },
+    counts: { rows: items.length, manual: manualRows.length, ...summaries },
+    issue_summaries: issueSummaries,
     reconciliation,
     master_conflicts_count: items.filter(
       (row) =>
@@ -353,12 +461,78 @@ export async function getImportDraft(actor, id) {
   };
 }
 
-export async function getImportDraftRows(actor, id, page, limit) {
+export async function getImportDraftRows(
+  actor,
+  id,
+  page,
+  limit,
+  filter = 'all',
+  issueMessage = ''
+) {
   const batch = await db.import_batches.findByPk(id);
   if (!batch || !canAccessBatch(actor, batch))
     throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
+  const where = { import_batch_id: id };
+  const conditions = [];
+  if (filter === 'manual') {
+    conditions.push(
+      sequelize.where(
+        sequelize.fn(
+          'JSON_UNQUOTE',
+          sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.source')
+        ),
+        'manual'
+      )
+    );
+  } else if (filter === 'master_conflicts') {
+    conditions.push({
+      [Op.or]: [
+        sequelize.where(
+          sequelize.fn(
+            'JSON_SEARCH',
+            sequelize.col('validation_issues'),
+            'one',
+            '%belum terdaftar%'
+          ),
+          { [Op.ne]: null }
+        ),
+        sequelize.where(
+          sequelize.fn(
+            'JSON_SEARCH',
+            sequelize.col('validation_issues'),
+            'one',
+            '%nonaktif%'
+          ),
+          { [Op.ne]: null }
+        ),
+        sequelize.where(
+          sequelize.fn(
+            'JSON_EXTRACT',
+            sequelize.col('normalized_data'),
+            '$.master_warning'
+          ),
+          { [Op.ne]: null }
+        ),
+      ],
+    });
+  } else if (filter !== 'all') {
+    where.match_status = filter;
+  }
+  if (issueMessage) {
+    conditions.push(
+      sequelize.where(
+        sequelize.fn(
+          'JSON_CONTAINS',
+          sequelize.col('validation_issues'),
+          JSON.stringify(issueMessage)
+        ),
+        1
+      )
+    );
+  }
+  if (conditions.length) where[Op.and] = conditions;
   const result = await db.import_rows.findAndCountAll({
-    where: { import_batch_id: id },
+    where,
     order: [['row_number', 'ASC']],
     limit,
     offset: (page - 1) * limit,

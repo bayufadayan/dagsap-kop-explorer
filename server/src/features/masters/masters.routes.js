@@ -22,7 +22,7 @@ mastersRoutes.use(authenticate);
 
 const revisionsQuerySchema = z
   .object({
-    entity_type: z.enum(['account', 'department', 'pic_mapping']).optional(),
+    entity_type: z.enum(['account', 'department', 'pic_mapping', 'depo_cabang']).optional(),
     entity_id: z.string().uuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),

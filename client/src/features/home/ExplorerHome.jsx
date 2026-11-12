@@ -21,12 +21,14 @@ import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import ExplorerChart from "../charts/components/ExplorerChart";
 import {
+  createTransactions,
   getExplorerChart,
   getExplorerOptions,
   getExplorerPivot,
   getExplorerSummary,
   getReports,
   getTransactions,
+  validateManualTransactions,
 } from "../explorer/api/explorerApi";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
@@ -35,6 +37,7 @@ import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
 import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
+import { downloadTemplateExcel } from "../export/helper/downloadTemplateExcel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
 import ImportRollbackPanel from "../imports/components/ImportRollbackPanel";
 import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
@@ -51,7 +54,7 @@ import ExplorerEmptyState from "./ExplorerEmptyState";
 import FloatingToolbar from "./FloatingToolbar";
 import FloatingToolPanel from "./FloatingToolPanel";
 
-export default function ExplorerHome({ onTemporary }) {
+export default function ExplorerHome({ onTemporary, onAccess }) {
   const user = useAuthStore((state) => state.user);
   const clear = useAuthStore((state) => state.clear);
   const queryClient = useQueryClient();
@@ -62,6 +65,8 @@ export default function ExplorerHome({ onTemporary }) {
     period: "",
     department_id: "",
     account_id: "",
+    asal_kop: "",
+    depo_cabang: "",
     date_from: "",
     date_to: "",
     record_type: "",
@@ -70,6 +75,7 @@ export default function ExplorerHome({ onTemporary }) {
   const [draftSearch, setDraftSearch] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [page, setPage] = useState(1);
+  const [columnFilters, setColumnFilters] = useState({});
   const [viewMode, setViewMode] = useState("table");
   const [chartDimension, setChartDimension] = useState("month");
   const [chartMetric, setChartMetric] = useState("compare");
@@ -86,6 +92,7 @@ export default function ExplorerHome({ onTemporary }) {
   const [showViews, setShowViews] = useState(false);
   const [showShares, setShowShares] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [showSandbox, setShowSandbox] = useState(false);
   const [temporaryData, setTemporaryData] = useState(null);
   const [shareViewId, setShareViewId] = useState("");
@@ -98,6 +105,8 @@ export default function ExplorerHome({ onTemporary }) {
   const filterParams = Object.fromEntries(
     Object.entries(filters).filter(([, value]) => value !== ""),
   );
+  if (Object.keys(columnFilters).length)
+    filterParams.column_filters = JSON.stringify(columnFilters);
   const optionsParams = {
     ...(filters.year && { year: filters.year }),
     ...(filters.month && { month: filters.month }),
@@ -117,11 +126,21 @@ export default function ExplorerHome({ onTemporary }) {
     queryFn: () => getExplorerOptions(optionsParams),
     enabled: canView,
   });
+  const summaryFilters = { year: filters.year, month: filters.month, asal_kop: filters.asal_kop };
+  const canShowSummary = Boolean(
+    filters.year && filters.month && filters.asal_kop && filters.asal_kop !== "__belum_diisi__",
+  );
   const summaryQuery = useQuery({
-    queryKey: ["explorer-summary", filterParams],
-    queryFn: () => getExplorerSummary(filterParams),
-    enabled: canView,
+    queryKey: ["explorer-summary", summaryFilters],
+    queryFn: () => getExplorerSummary(summaryFilters),
+    enabled: canView && canShowSummary,
   });
+  const sourceFiles = summaryQuery.data?.source_files || [];
+  const selectedPeriod = canShowSummary
+    ? new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(
+        new Date(Number(filters.year), Number(filters.month) - 1, 1),
+      )
+    : "";
   const chartQuery = useQuery({
     queryKey: ["explorer-chart", filterParams, chartDimension],
     queryFn: () => getExplorerChart({ ...filterParams, dimension: chartDimension }),
@@ -142,6 +161,7 @@ export default function ExplorerHome({ onTemporary }) {
     queryFn: () =>
       getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }),
     enabled: canView,
+    placeholderData: (previous) => previous,
   });
 
   async function handleLogout() {
@@ -155,6 +175,21 @@ export default function ExplorerHome({ onTemporary }) {
     }
   }
 
+  async function handleCreateTransactions(payload) {
+    const result = await createTransactions(payload);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["reports"] }),
+      queryClient.invalidateQueries({ queryKey: ["explorer-options"] }),
+      queryClient.invalidateQueries({ queryKey: ["explorer-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["transactions"] }),
+    ]);
+    return result;
+  }
+
+  async function handleValidateManualTransactions(payload) {
+    return validateManualTransactions(payload);
+  }
+
   function changeFilter(name, value) {
     setFilters((previous) => {
       const next = { ...previous, [name]: value };
@@ -162,6 +197,8 @@ export default function ExplorerHome({ onTemporary }) {
         next.period = "";
         next.department_id = "";
         next.account_id = "";
+        next.asal_kop = "";
+        next.depo_cabang = "";
       }
       if (name === "year") next.month = "";
       if (name === "date_from" && next.date_to && value > next.date_to) next.date_to = "";
@@ -177,12 +214,15 @@ export default function ExplorerHome({ onTemporary }) {
   }
 
   function resetFilters() {
+    setColumnFilters({});
     setFilters({
       year: "",
       month: "",
       period: "",
       department_id: "",
       account_id: "",
+      asal_kop: "",
+      depo_cabang: "",
       date_from: "",
       date_to: "",
       record_type: "",
@@ -218,7 +258,9 @@ export default function ExplorerHome({ onTemporary }) {
   }
 
   function applySavedView(config, name) {
-    setFilters({ ...config.filters });
+    const { column_filters: savedColumnFilters, ...savedFilters } = config.filters;
+    setColumnFilters(savedColumnFilters || {});
+    setFilters({ asal_kop: "", depo_cabang: "", ...savedFilters });
     setDraftSearch(config.filters.q || "");
     setSortBy(config.sort_by);
     setSortOrder(config.sort_order);
@@ -297,7 +339,11 @@ export default function ExplorerHome({ onTemporary }) {
       />
     );
 
-  const empty = canView && reportsQuery.isSuccess && !reportsQuery.data?.length;
+  const empty =
+    canView &&
+    reportsQuery.isSuccess &&
+    !reportsQuery.data?.length &&
+    !user?.permissions?.includes("transactions.create");
   const filterControls = {
     filters,
     draftSearch,
@@ -356,10 +402,36 @@ export default function ExplorerHome({ onTemporary }) {
     },
     {
       key: "export",
-      label: "Export Excel",
+      label: "Unduh Excel",
       icon: Download,
-      disabled: !user?.permissions?.includes("explorer.export") || empty || !canView,
-      onClick: () => setShowExport(true),
+      disabled:
+        !user?.permissions?.includes("explorer.export") &&
+        !user?.permissions?.includes("imports.create"),
+      closeOnAction: true,
+      panel: (
+        <div className="floating-menu">
+          <button
+            type="button"
+            onClick={async () => {
+              setDownloadError("");
+              try {
+                await downloadTemplateExcel();
+              } catch {
+                setDownloadError("Template Excel gagal diunduh. Silakan coba lagi.");
+              }
+            }}
+          >
+            <Download size={18} /> Download Template Excel
+          </button>
+          <button
+            type="button"
+            disabled={!user?.permissions?.includes("explorer.export") || empty || !canView}
+            onClick={() => setShowExport(true)}
+          >
+            <Download size={18} /> Export Excel
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -393,10 +465,16 @@ export default function ExplorerHome({ onTemporary }) {
           }}
           onViews={() => setShowViews(true)}
           onSettings={() => setShowSettings(true)}
+          onAccess={onAccess}
           showExport={false}
         />
       </FloatingToolPanel>
       <div className="workspace-content">
+        {downloadError && (
+          <div className="alert alert-danger" role="alert">
+            {downloadError}
+          </div>
+        )}
         {empty ? (
           <ExplorerEmptyState
             onImport={() => setShowImport(true)}
@@ -411,8 +489,19 @@ export default function ExplorerHome({ onTemporary }) {
           <>
             <div className="workspace-context">
               <div>
-                <h1 className="workspace-title">Data Explorer</h1>
+                <h1 className="workspace-title">
+                  Data Explorer{canShowSummary ? ` (KOP ${filters.asal_kop} · ${selectedPeriod})` : ""}
+                </h1>
                 <p>{reportsQuery.data?.length || 0} laporan · Kas Operasional Pusat</p>
+                {canShowSummary && sourceFiles.length === 1 && (
+                  <p className="workspace-source-file">File Excel: {sourceFiles[0].filename}</p>
+                )}
+                {canShowSummary && sourceFiles.length > 1 && (
+                  <details className="workspace-source-files">
+                    <summary>{sourceFiles.length} file Excel</summary>
+                    <ul>{sourceFiles.map((file) => <li key={file.id}>{file.filename}</li>)}</ul>
+                  </details>
+                )}
                 {activeViewName && (
                   <div className="kop-active-view">
                     <Bookmark size={13} /> View aktif: {activeViewName}{" "}
@@ -497,11 +586,17 @@ export default function ExplorerHome({ onTemporary }) {
                   </div>
                 </FloatingToolPanel>
                 <ExplorerFilters {...filterControls} section="search" />
-                <ExplorerSummary
-                  summary={summaryQuery.data}
-                  balanceSummary={summaryQuery.data?.balance_summary}
-                  loading={summaryQuery.isPending}
-                />
+                {canShowSummary ? (
+                  <ExplorerSummary
+                    summary={summaryQuery.data}
+                    balanceSummary={summaryQuery.data?.balance_summary}
+                    loading={summaryQuery.isPending}
+                  />
+                ) : (
+                  <p className="text-secondary small">
+                    Pilih tahun, bulan, dan satu Asal KOP untuk melihat ringkasan.
+                  </p>
+                )}
                 {summaryQuery.isError && (
                   <div className="alert alert-warning small">
                     Ringkasan belum bisa dimuat: {getApiErrorMessage(summaryQuery.error)}
@@ -519,10 +614,35 @@ export default function ExplorerHome({ onTemporary }) {
                     sortBy={sortBy}
                     sortOrder={sortOrder}
                     onSort={handleSort}
+                    columnFilters={columnFilters}
+                    onClearColumnFilters={() => {
+                      setColumnFilters({});
+                      setPage(1);
+                      setActiveViewName("");
+                    }}
+                    filtering={transactionsQuery.isFetching && !transactionsQuery.isPending}
+                    onColumnFilter={(key, value) => {
+                      setColumnFilters((current) => {
+                        const next = { ...current };
+                        if (value) next[key] = value;
+                        else delete next[key];
+                        return next;
+                      });
+                      setPage(1);
+                      setActiveViewName("");
+                    }}
                     onPage={setPage}
                     onDetail={setDetailId}
                     hasReports={Boolean(reportsQuery.data?.length)}
                     visibleColumns={visibleColumns}
+                    canCreate={Boolean(user?.permissions?.includes("transactions.create"))}
+                    canManageMasters={Boolean(user?.permissions?.includes("masters.manage"))}
+                    canOverwrite={Boolean(user?.permissions?.includes("transactions.overwrite"))}
+                    defaultYear={Number(filters.year) || new Date().getFullYear()}
+                    defaultMonth={Number(filters.month) || new Date().getMonth() + 1}
+                    onCreate={handleCreateTransactions}
+                    onValidate={handleValidateManualTransactions}
+                    onManageMasters={() => setShowSettings(true)}
                   />
                 ) : viewMode === "chart" ? (
                   <ExplorerChart
@@ -607,7 +727,7 @@ export default function ExplorerHome({ onTemporary }) {
       )}
       {showViews && (
         <SavedViewsPanel
-          filters={filters}
+          filters={{ ...filters, column_filters: columnFilters }}
           sortBy={sortBy}
           sortOrder={sortOrder}
           showAdvanced={showAdvanced}

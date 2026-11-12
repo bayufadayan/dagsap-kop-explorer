@@ -18,12 +18,15 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.83.0",
+    "ag-grid-community": "^36.3.0",
+    "ag-grid-react": "^36.3.0",
     "axios": "^1.10.0",
     "bootstrap": "^5.3.3",
     "exceljs": "^4.4.0",
     "lucide-react": "^0.468.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zustand": "^5.0.6"
   },
   "devDependencies": {

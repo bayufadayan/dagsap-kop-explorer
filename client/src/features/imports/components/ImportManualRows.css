@@ -1,0 +1,89 @@
+.kop-import-manual {
+  margin: 18px 0;
+  padding-top: 4px;
+}
+
+.kop-import-manual .kop-import-map-header {
+  align-items: center;
+}
+
+.kop-import-manual .kop-import-map-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kop-import-manual-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--kop-line);
+  border-radius: 10px;
+  background: var(--kop-paper);
+}
+
+.kop-import-manual-table {
+  width: 100%;
+  min-width: 1540px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.kop-import-manual-table th,
+.kop-import-manual-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--kop-line);
+  text-align: left;
+}
+
+.kop-import-manual-table thead th {
+  color: var(--kop-muted);
+  background: #e7ece8;
+  white-space: nowrap;
+}
+
+.kop-import-manual-table tbody th {
+  color: var(--kop-green-dark);
+  white-space: nowrap;
+}
+
+.kop-import-manual-table input {
+  width: 100%;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--kop-line-strong);
+  border-radius: 6px;
+  background: var(--kop-paper);
+  color: var(--kop-ink);
+  font: inherit;
+}
+
+.kop-import-manual-table td:nth-child(6) input {
+  min-width: 230px;
+}
+
+.kop-import-manual-table input:focus {
+  outline: 2px solid #b7ddc1;
+  outline-offset: 1px;
+  border-color: var(--kop-green);
+}
+
+.kop-import-manual-remove {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--kop-line-strong);
+  border-radius: 7px;
+  background: var(--kop-paper);
+  color: #8f4039;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .kop-import-manual .kop-import-map-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

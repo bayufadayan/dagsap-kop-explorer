@@ -86,6 +86,15 @@ export async function listShareLinks(actor) {
 }
 
 export async function createShareLink(actor, input, requestId) {
+  if (
+    actor.originScope !== null &&
+    input.permissions.some((code) => !actor.permissions.includes(code))
+  )
+    throw new AppError(
+      'Tautan tidak dapat memiliki izin melebihi izin akun',
+      403,
+      'FORBIDDEN'
+    );
   return sequelize.transaction(async (transaction) => {
     const count = await db.share_links.count({
       where: { created_by_user_id: actor.userId },

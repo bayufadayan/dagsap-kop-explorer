@@ -4,11 +4,12 @@ import { Op } from 'sequelize';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
+import { assertOriginScope, originScopeWhere } from '../../shared/originScope.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import { snapshotTransaction } from './transactionEdit.service.js';
 
 export async function getDeletedTransactions(actor, query) {
-  const where = { deleted_at: { [Op.ne]: null } };
+  const where = { deleted_at: { [Op.ne]: null }, ...originScopeWhere(actor) };
   if (actor.scopeType === 'report') where.report_id = actor.scopeReportId;
   const { count, rows } = await db.transactions.findAndCountAll({
     where,
@@ -22,6 +23,8 @@ export async function getDeletedTransactions(actor, query) {
       'debit',
       'credit',
       'reported_balance',
+      'depo_cabang',
+      'asal_kop',
       'version',
       'deleted_at',
       'origin_import_batch_id',
@@ -70,6 +73,7 @@ export async function changeTransactionDeletion(actor, id, input, action) {
     });
     if (!record || record.report_id !== report.id)
       throw new AppError('Transaksi tidak ditemukan', 404, 'TRANSACTION_NOT_FOUND');
+    assertOriginScope(actor, record.asal_kop);
     if (record.version !== input.expected_version)
       throw new AppError(
         'Versi transaksi berubah. Muat ulang sebelum melanjutkan.',
@@ -114,7 +118,13 @@ export async function changeTransactionDeletion(actor, id, input, action) {
     }
     if (action === 'restore' && record.record_type === 'opening_balance') {
       const active = await db.transactions.findOne({
-        where: { report_id: report.id, record_type: 'opening_balance', deleted_at: null },
+        where: {
+          report_id: report.id,
+          asal_kop: record.asal_kop,
+          origin_import_batch_id: record.origin_import_batch_id,
+          record_type: 'opening_balance',
+          deleted_at: null,
+        },
         transaction,
       });
       if (active)

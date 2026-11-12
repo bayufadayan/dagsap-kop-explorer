@@ -21,6 +21,8 @@ export default function ExplorerTransactionHistory({ transactionId }) {
     ["account_name_snapshot", "Nama akun"],
     ["description", "Keterangan"],
     ["reference_no", "Nomor referensi"],
+    ["depo_cabang", "Depo/Cabang"],
+    ["asal_kop", "Asal KOP"],
     ["debit", "Debet"],
     ["credit", "Kredit"],
     ["deleted_at", "Status penghapusan"],

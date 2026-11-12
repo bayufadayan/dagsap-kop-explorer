@@ -13,7 +13,12 @@ const code = z
     'Kode akun hanya boleh berisi huruf, angka, titik, garis, slash, atau underscore'
   );
 
-export const masterTypeSchema = z.enum(['departments', 'accounts', 'pic-mappings']);
+export const masterTypeSchema = z.enum([
+  'departments',
+  'accounts',
+  'pic-mappings',
+  'depo-cabang',
+]);
 export const masterIdSchema = z.string().uuid();
 export const masterQuerySchema = z
   .object({
@@ -26,6 +31,18 @@ export const masterQuerySchema = z
   .strict();
 
 const schemas = {
+  'depo-cabang': {
+    create: z.object({ name, aliases: z.array(name).max(50).default([]) }).strict(),
+    update: z
+      .object({
+        expected_version: z.number().int().positive(),
+        name: name.optional(),
+        aliases: z.array(name).max(50).optional(),
+        is_active: z.boolean().optional(),
+        reason,
+      })
+      .strict(),
+  },
   departments: {
     create: z.object({ name }).strict(),
     update: z

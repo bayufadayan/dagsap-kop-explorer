@@ -8,6 +8,7 @@ import {
   Link2,
   RotateCcw,
   Settings2,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ export default function ExplorerCommandBar({
   onShares,
   onViews,
   onSettings,
+  onAccess,
   showExport = true,
 }) {
   const permissions = user?.permissions || [];
@@ -78,6 +80,12 @@ export default function ExplorerCommandBar({
           <button type="button" onClick={onRollback}>
             <RotateCcw size={18} />
             <span>Rollback</span>
+          </button>
+        )}
+        {user?.accessType === "user" && permissions.includes("users.permissions.manage") && (
+          <button type="button" onClick={onAccess}>
+            <ShieldCheck size={18} />
+            <span>Kelola akun dan akses</span>
           </button>
         )}
         {permissions.includes("masters.manage") ? (

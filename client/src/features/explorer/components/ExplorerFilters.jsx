@@ -65,6 +65,26 @@ export default function ExplorerFilters({
       empty: "Semua Akun",
       options: options.accounts.map((account) => [account.id, `${account.code}: ${account.name}`]),
     },
+    {
+      key: "asal_kop",
+      label: "Asal KOP",
+      group: "filters",
+      empty: "Semua Asal KOP",
+      options: [
+        ...(options.asal_kop || []).map((value) => [value, value]),
+        ...(options.has_unknown_asal_kop ? [["__belum_diisi__", "Belum diisi"]] : []),
+      ],
+    },
+    {
+      key: "depo_cabang",
+      label: "Depo/Cabang",
+      group: "filters",
+      empty: "Semua Depo/Cabang",
+      options: [
+        ...(options.depo_cabang || []).map((value) => [value, value]),
+        ...(options.has_unknown_depo_cabang ? [["__belum_diisi__", "Belum diisi"]] : []),
+      ],
+    },
     { key: "date_from", label: "Tanggal dari", group: "period", type: "date" },
     { key: "date_to", label: "Tanggal sampai", group: "period", type: "date" },
     {

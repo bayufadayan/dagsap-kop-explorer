@@ -29,6 +29,7 @@ const mapping = {
 test('server parser validates money and dates conservatively', () => {
   assert.equal(parseDate('31-Mar-26'), '2026-03-31');
   assert.equal(parseAmount('Rp 24.335.000,25'), '24335000.25');
+  assert.equal(parseAmount('1.000.000,50'), '1000000.50');
   assert.equal(parseAmount(1234.567), null);
   assert.equal(parseAmount({ formula: '1+2' }), null);
   assert.equal(decimalCents('-0.50'), -50n);

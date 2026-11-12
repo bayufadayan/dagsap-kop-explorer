@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { cancelOfficialImport, getOfficialImportRows } from "../api/importsApi";
 import ImportCommitReviewPanel from "./ImportCommitReviewPanel";
@@ -13,6 +13,12 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
   const [cancelled, setCancelled] = useState(false);
   const [showCommitReview, setShowCommitReview] = useState(false);
   const [committed, setCommitted] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [issueFilter, setIssueFilter] = useState("");
+  const [showAllIssueSummaries, setShowAllIssueSummaries] = useState(false);
+  const [showRows, setShowRows] = useState(false);
+  const rowsRef = useRef(null);
+  const requestRef = useRef(0);
   const reconciliation = draft.reconciliation;
   const balances = reconciliation.balance_checks;
   const previousBalance = reconciliation.previous_period_balance_check;
@@ -26,20 +32,67 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
     return `${negative ? "-" : ""}Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
   }
 
-  async function loadRows(nextPage) {
+  async function loadRows(nextPage, nextFilter = filter, nextIssue = issueFilter) {
+    const request = ++requestRef.current;
+    if (nextFilter !== filter || nextIssue !== issueFilter) setRows([]);
+    setFilter(nextFilter);
+    setIssueFilter(nextIssue);
+    setShowRows(true);
     setBusy(true);
     setError("");
     try {
-      const result = await getOfficialImportRows(draft.batch_id, nextPage);
+      const result = await getOfficialImportRows(
+        draft.batch_id,
+        nextPage,
+        50,
+        nextFilter,
+        nextIssue || undefined,
+      );
+      if (request !== requestRef.current) return;
       setRows(result.rows);
       setPage(nextPage);
       setTotalPages(Math.max(1, result.pagination.total_pages));
     } catch (err) {
+      if (request !== requestRef.current) return;
+      setRows([]);
       setError(err.response?.data?.error?.message || "Gagal memuat hasil review");
     } finally {
-      setBusy(false);
+      if (request === requestRef.current) setBusy(false);
     }
   }
+
+  function selectFilter(value) {
+    loadRows(1, value === filter && showRows && value !== "all" ? "all" : value, "");
+    requestAnimationFrame(() =>
+      rowsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+  }
+
+  function selectIssue(issue) {
+    loadRows(1, "all", issue === issueFilter ? "" : issue);
+    requestAnimationFrame(() =>
+      rowsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+  }
+
+  const firstFilters = [
+    ["all", `${draft.counts.rows} baris`],
+    ...(draft.counts.manual > 0 ? [["manual", `${draft.counts.manual} input manual`]] : []),
+    ["new", `${draft.counts.new} baru`],
+    ["exact_duplicate", `${draft.counts.exact_duplicate} duplikat`],
+    ["ambiguous", `${draft.counts.ambiguous} ambigu`],
+    ["invalid", `${draft.counts.invalid} invalid`],
+  ];
+  const secondFilters = [
+    ["historical_match", `${draft.counts.historical_match} kecocokan historis`],
+    ["period_candidate", `${draft.counts.period_candidate} revisi periode`],
+    ["amount_candidate", `${draft.counts.amount_candidate} revisi nominal`],
+    ["master_conflicts", `${draft.master_conflicts_count} masalah/perbedaan master`],
+  ];
+  const issueSummaries = draft.issue_summaries || [];
+  const visibleIssueSummaries = showAllIssueSummaries
+    ? issueSummaries
+    : issueSummaries.slice(0, 10);
 
   async function cancelDraft() {
     if (
@@ -64,20 +117,76 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
         <span>Draft #{draft.batch_id.slice(0, 8)}</span>
       </div>
       <div className="kop-import-stats">
-        <span>{draft.counts.rows} baris</span>
-        <span>{draft.counts.new} baru</span>
-        <span>{draft.counts.exact_duplicate} duplikat</span>
-        <span>{draft.counts.ambiguous} ambigu</span>
-        <span className={draft.counts.invalid ? "text-danger" : "text-success"}>
-          {draft.counts.invalid} invalid
-        </span>
+        {firstFilters.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={showRows && filter === value && !issueFilter}
+            disabled={cancelled || committed}
+            className={
+              value === "invalid"
+                ? draft.counts.invalid
+                  ? "text-danger"
+                  : "text-success"
+                : undefined
+            }
+            onClick={() => selectFilter(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       <div className="kop-import-stats">
-        <span>{draft.counts.historical_match} kecocokan historis</span>
-        <span>{draft.counts.period_candidate} revisi periode</span>
-        <span>{draft.counts.amount_candidate} revisi nominal</span>
-        <span>{draft.master_conflicts_count} masalah/perbedaan master</span>
+        {secondFilters.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={showRows && filter === value && !issueFilter}
+            disabled={cancelled || committed}
+            onClick={() => selectFilter(value)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
+      {issueSummaries.length > 0 && (
+        <section className="kop-import-issue-summary" aria-label="Ringkasan masalah validasi">
+          <div className="kop-import-map-header">
+            <h4>Masalah validasi berulang</h4>
+            <span>{issueSummaries.length} jenis</span>
+          </div>
+          <div className="kop-import-issue-list">
+            {visibleIssueSummaries.map(({ issue, count }) => (
+              <button
+                key={issue}
+                type="button"
+                aria-pressed={issueFilter === issue}
+                disabled={cancelled || committed}
+                onClick={() => selectIssue(issue)}
+              >
+                <strong>{count} baris</strong>
+                <span>{issue}</span>
+              </button>
+            ))}
+          </div>
+          {issueSummaries.length > 10 && (
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0 mt-2"
+              onClick={() => setShowAllIssueSummaries((value) => !value)}
+            >
+              {showAllIssueSummaries
+                ? "Tampilkan lebih sedikit"
+                : `Tampilkan ${issueSummaries.length - 10} jenis lainnya`}
+            </button>
+          )}
+          {issueFilter && (
+            <p className="small text-secondary mt-2 mb-0">
+              Filter aktif. Klik masalah yang sama lagi untuk menampilkan semua baris.
+            </p>
+          )}
+        </section>
+      )}
       <div
         className={`kop-import-warning ${reconciliation.status === "mismatch" ? "kop-import-danger" : ""}`}
       >
@@ -193,7 +302,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
               type="button"
               className="btn btn-outline-success btn-sm"
               disabled={busy}
-              onClick={() => loadRows(1)}
+              onClick={() => loadRows(1, "all")}
             >
               Lihat hasil per baris
             </button>
@@ -217,6 +326,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
           {showCommitReview && (
             <ImportCommitReviewPanel
               batchId={draft.batch_id}
+              counts={draft.counts}
               onCommitted={(result) => {
                 setCommitted(true);
                 onCommitted?.(result);
@@ -228,14 +338,31 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
               <LoaderCircle size={14} /> Memuat...
             </p>
           )}
+          <div ref={rowsRef} aria-live="polite">
+            {showRows && !busy && !error && (
+              <p className="small text-secondary">
+                {issueFilter ? (
+                  <>Baris dengan masalah: {issueFilter}.</>
+                ) : (
+                  <>
+                    Menampilkan:{" "}
+                    {[...firstFilters, ...secondFilters].find(([value]) => value === filter)?.[1]}.
+                  </>
+                )}
+                {rows.length === 0 && " Tidak ada baris untuk kategori ini."}
+              </p>
+            )}
+          </div>
           {rows.length > 0 && (
             <div className="kop-import-table-wrap">
               <table className="table table-sm align-middle">
                 <thead>
                   <tr>
                     <th>Baris</th>
+                    <th>Sumber</th>
                     <th>Tanggal</th>
                     <th>Keterangan</th>
+                    <th>Depo/Cabang</th>
                     <th>Status</th>
                     <th>Validasi</th>
                   </tr>
@@ -244,15 +371,21 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                   {rows.map((item) => (
                     <tr key={item.id}>
                       <td>{item.row_number}</td>
+                      <td>{item.data?.source === "manual" ? "Input manual" : "Excel"}</td>
                       <td>{item.data?.transaction_date || "-"}</td>
                       <td>{item.data?.description || "-"}</td>
+                      <td>{item.data?.depo_cabang || "-"}</td>
                       <td>
-                        <span className="badge text-bg-light">{item.match_status}</span>
+                        <span className="badge text-bg-light">
+                          {item.match_details?.source === "unassigned_origin"
+                            ? "Mirip data tanpa Asal KOP"
+                            : item.match_status}
+                        </span>
                       </td>
                       <td>
                         {item.issues?.length ? (
                           <span className="text-danger" title={item.issues.join("; ")}>
-                            <AlertTriangle size={13} /> {item.issues[0]}
+                            <AlertTriangle size={13} /> {issueFilter || item.issues[0]}
                           </span>
                         ) : (
                           <span className="text-success">

@@ -3,11 +3,13 @@ import "./ExplorerEditTransactionForm.css";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { useAuthStore } from "../../../stores/useAuthStore";
 import { getMasterData } from "../../masters/api/mastersApi";
 import { updateTransaction } from "../api/explorerApi";
 import { getApiErrorMessage } from "../helper/explorerFormat";
 
 export default function ExplorerEditTransactionForm({ transaction, onCancel, onSaved }) {
+  const user = useAuthStore((state) => state.user);
   const [form, setForm] = useState({
     transaction_date: transaction.transaction_date,
     period: transaction.period,
@@ -16,6 +18,8 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
     account_id: transaction.account?.id || "",
     description: transaction.description,
     reference_no: transaction.reference_no || "",
+    depo_cabang: transaction.depo_cabang || "",
+    asal_kop: transaction.asal_kop || "",
     debit: String(transaction.debit),
     credit: String(transaction.credit),
     reason: "",
@@ -46,6 +50,8 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
           account_id: form.account_id,
           description: form.description,
           reference_no: form.reference_no.trim() || null,
+          depo_cabang: form.depo_cabang.trim() || null,
+          asal_kop: form.asal_kop.trim() || null,
           debit: form.debit,
           credit: form.credit,
         },
@@ -172,6 +178,35 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             value={form.reference_no}
             onChange={(event) => setField("reference_no", event.target.value)}
           />
+        </label>
+        <label>
+          Depo/Cabang
+          <input
+            maxLength={150}
+            value={form.depo_cabang}
+            onChange={(event) => setField("depo_cabang", event.target.value)}
+          />
+        </label>
+        <label>
+          Asal KOP
+          {Array.isArray(user?.originScope) ? (
+            <select
+              value={form.asal_kop}
+              onChange={(event) => setField("asal_kop", event.target.value)}
+            >
+              {user.originScope.map((origin) => (
+                <option key={origin} value={origin}>
+                  {origin}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              maxLength={150}
+              value={form.asal_kop}
+              onChange={(event) => setField("asal_kop", event.target.value)}
+            />
+          )}
         </label>
         <label className="explorer-edit-full">
           Keterangan

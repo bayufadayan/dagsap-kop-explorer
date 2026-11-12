@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import ExplorerChart from "../../charts/components/ExplorerChart";
 import ExplorerSummary from "../../explorer/components/ExplorerSummary";
+import { downloadTemplateExcel } from "../../export/helper/downloadTemplateExcel";
 import ExplorerColumnPicker from "../../home/ExplorerColumnPicker";
 import ExplorerEmptyState from "../../home/ExplorerEmptyState";
 import FloatingToolbar from "../../home/FloatingToolbar";
@@ -40,6 +41,7 @@ const columnOptions = [
   { key: "row_number", label: "Baris" },
   { key: "transaction_date", label: "Tanggal" },
   { key: "period", label: "Periode" },
+  { key: "depo_cabang", label: "Depo/Cabang" },
   { key: "pic_name", label: "PIC" },
   { key: "department_name", label: "Departemen" },
   { key: "account_code", label: "No Akun" },
@@ -305,10 +307,30 @@ export default function TemporaryExplorerPage({
     },
     {
       key: "export",
-      label: exporting ? "Menyiapkan export" : "Export Excel",
+      label: "Unduh Excel",
       icon: Download,
-      disabled: !results.total || exporting,
-      onClick: exportExcel,
+      disabled: exporting,
+      closeOnAction: true,
+      panel: (
+        <div className="floating-menu">
+          <button
+            type="button"
+            onClick={async () => {
+              setExportError("");
+              try {
+                await downloadTemplateExcel();
+              } catch {
+                setExportError("Template Excel gagal diunduh. Silakan coba lagi.");
+              }
+            }}
+          >
+            <Download size={18} /> Download Template Excel
+          </button>
+          <button type="button" disabled={!results.total || exporting} onClick={exportExcel}>
+            <Download size={18} /> Export Excel
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -330,6 +352,11 @@ export default function TemporaryExplorerPage({
         }
       />
       <div className="workspace-content">
+        {exportError && (
+          <div className="alert alert-danger" role="alert">
+            {exportError}
+          </div>
+        )}
         {!hasFile ? (
           <ExplorerEmptyState
             onImport={onChangeFile}
@@ -369,11 +396,6 @@ export default function TemporaryExplorerPage({
                 Cari
               </button>
             </form>
-            {exportError && (
-              <div className="alert alert-danger" role="alert">
-                {exportError}
-              </div>
-            )}
             {(data.partial || data.warnings?.length > 0) && (
               <div className="kop-temporary-notices">
                 {data.partial && (

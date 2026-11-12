@@ -1,0 +1,525 @@
+import "./AccessPage.css";
+
+import { ArrowLeft, Plus, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import api from "../../api/client";
+import { useAuthStore } from "../../stores/useAuthStore";
+import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
+
+const PERMISSION_LABELS = Object.fromEntries([
+  ["explorer.view", "Lihat transaksi"],
+  ["explorer.sandbox", "Preview Excel sementara"],
+  ["explorer.export", "Ekspor data"],
+  ["imports.create", "Import Excel"],
+  ["imports.history.view", "Lihat riwayat import"],
+  ["imports.rollback", "Batalkan import"],
+  ["imports.validation.override", "Lanjutkan import dengan pengecualian"],
+  ["transactions.create", "Tambah transaksi"],
+  ["transactions.edit", "Edit transaksi"],
+  ["transactions.overwrite", "Timpa transaksi"],
+  ["transactions.delete", "Hapus transaksi"],
+  ["transactions.restore", "Pulihkan transaksi"],
+  ["masters.manage", "Kelola master data"],
+  ["audit.view", "Lihat riwayat perubahan"],
+  ["views.manage", "Kelola tampilan tersimpan"],
+  ["shares.manage", "Kelola tautan berbagi"],
+  ["users.permissions.manage", "Kelola akun dan akses"],
+]);
+
+export default function AccessPage({ onBack, onDirtyChange }) {
+  const [accounts, setAccounts] = useState([]);
+  const [permissions, setPermissions] = useState([]);
+  const [origins, setOrigins] = useState([]);
+  const [newOrigin, setNewOrigin] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const user = useAuthStore((state) => state.user);
+  const setUser = useAuthStore((state) => state.setUser);
+  const [form, setForm] = useState(null);
+  const [password, setPassword] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const permissionCodes = permissions.map(({ code }) => code);
+  const selectedPermissionCount = permissionCodes.filter((code) =>
+    form?.permissions.includes(code),
+  ).length;
+  const allPermissionsSelected =
+    permissionCodes.length > 0 && selectedPermissionCount === permissionCodes.length;
+  const somePermissionsSelected = selectedPermissionCount > 0 && !allPermissionsSelected;
+
+  async function loadAccounts() {
+    try {
+      const [accountResponse, permissionResponse, originResponse] = await Promise.all([
+        api.get("/users"),
+        api.get("/permissions"),
+        api.get("/users/origins/available"),
+      ]);
+      setAccounts(accountResponse.data.data);
+      setPermissions(permissionResponse.data.data);
+      setOrigins(originResponse.data.data);
+      setLoadError("");
+    } catch (err) {
+      setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([api.get("/users"), api.get("/permissions"), api.get("/users/origins/available")])
+      .then(([accountResponse, permissionResponse, originResponse]) => {
+        if (!active) return;
+        setAccounts(accountResponse.data.data);
+        setPermissions(permissionResponse.data.data);
+        setOrigins(originResponse.data.data);
+      })
+      .catch((err) => {
+        if (active) setLoadError(getApiErrorMessage(err, "Gagal memuat daftar akun dan izin."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function reloadAccounts() {
+    setLoading(true);
+    setLoadError("");
+    return loadAccounts();
+  }
+
+  function updateForm(changes) {
+    setForm((current) => ({ ...current, ...changes }));
+    setDirty(true);
+    onDirtyChange(true);
+    setError("");
+  }
+
+  function closeForm() {
+    if (busy) return;
+    if (dirty && !window.confirm("Perubahan belum disimpan. Kembali ke daftar akun?")) return;
+    setForm(null);
+    setPassword("");
+    setDirty(false);
+    onDirtyChange(false);
+    setError("");
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return;
+    const name = form.display_name.trim();
+    const username = form.username.trim();
+    if (!name || !username || (!form.id && !password)) {
+      setError("Isi nama, username, dan kata sandi untuk akun baru.");
+      return;
+    }
+    if (!form.id && (password.length < 14 || new TextEncoder().encode(password).length > 72)) {
+      setError("Kata sandi minimal 14 karakter dan maksimal 72 byte.");
+      return;
+    }
+    if (Array.isArray(form.origin_scope) && !form.origin_scope.length) {
+      setError("Pilih setidaknya satu Asal KOP atau pilih semua.");
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      const payload = {
+        display_name: name,
+        username,
+        permissions: form.permissions,
+        origin_scope: form.origin_scope,
+      };
+      if (form.id) await api.put(`/users/${form.id}`, payload);
+      else await api.post("/users", { ...payload, password });
+      setForm(null);
+      setPassword("");
+      setDirty(false);
+      onDirtyChange(false);
+      setNotice(form.id ? "Akun dan izin diperbarui." : "Akun berhasil dibuat.");
+      await reloadAccounts();
+      if (form.id === user?.userId) {
+        try {
+          const response = await api.get("/auth/me");
+          setUser(response.data.data);
+        } catch {
+          /* Session is rechecked on the next request. */
+        }
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Gagal menyimpan akun."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeStatus(account) {
+    if (
+      busy ||
+      (account.is_active &&
+        !window.confirm(
+          `Nonaktifkan akun ${account.display_name}? Pengguna akan kehilangan akses.`,
+        ))
+    )
+      return;
+    setBusy(true);
+    setLoadError("");
+    try {
+      await api.patch(`/users/${account.id}/status`, { is_active: !account.is_active });
+      setNotice(
+        `Akun ${account.display_name} ${account.is_active ? "dinonaktifkan" : "diaktifkan"}.`,
+      );
+      await reloadAccounts();
+    } catch (err) {
+      setLoadError(getApiErrorMessage(err, "Gagal mengubah status akun."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="access-page">
+      <div className="access-page-content">
+        <button type="button" className="access-back" onClick={form ? closeForm : onBack}>
+          <ArrowLeft size={17} /> {form ? "Kembali ke daftar akun" : "Kembali ke transaksi"}
+        </button>
+        <div className="access-heading">
+          <div>
+            <span className="access-eyebrow">
+              <ShieldCheck size={16} /> Pengaturan aplikasi
+            </span>
+            <h1>
+              {form ? (form.id ? "Atur akun dan akses" : "Tambah akun") : "Kelola akun dan akses"}
+            </h1>
+            <p>
+              {form
+                ? "Isi informasi akun dan pilih akses yang diperlukan."
+                : "Atur akun dan hak akses pengguna dalam satu tempat."}
+            </p>
+          </div>
+          {!form && (
+            <button
+              type="button"
+              className="btn btn-success"
+              disabled={loading || busy || Boolean(loadError)}
+              onClick={() => {
+                setNotice("");
+                setNewOrigin("");
+                setForm({
+                  display_name: "",
+                  username: "",
+                  permissions: [],
+                  origin_scope: user?.originScope === null ? null : [],
+                });
+              }}
+            >
+              <Plus size={17} /> Tambah akun
+            </button>
+          )}
+        </div>
+        {loadError && (
+          <div className="alert alert-danger" role="alert">
+            {loadError}{" "}
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm"
+              onClick={reloadAccounts}
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+        {notice && (
+          <p className="access-notice" role="status">
+            {notice}
+          </p>
+        )}
+        {!form ? (
+          <section className="access-surface" aria-label="Daftar akun">
+            <div className="access-section-heading">
+              <div>
+                <h2>Daftar akun</h2>
+                <p>{loading ? "Memuat akun..." : `${accounts.length} akun`}</p>
+              </div>
+            </div>
+            {loading ? (
+              <p className="access-empty" role="status">
+                Memuat daftar akun...
+              </p>
+            ) : accounts.length ? (
+              <div className="access-table-wrap">
+                <table className="access-table">
+                  <thead>
+                    <tr>
+                      <th>Nama</th>
+                      <th>Username</th>
+                      <th>Status</th>
+                      <th>Akses</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accounts.map((account) => (
+                      <tr key={account.id}>
+                        <td>
+                          <strong>{account.display_name}</strong>
+                        </td>
+                        <td>{account.username}</td>
+                        <td>
+                          <span
+                            className={account.is_active ? "access-status active" : "access-status"}
+                          >
+                            {account.is_active ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </td>
+                        <td>{account.permissions.length} izin</td>
+                        <td>
+                          <div className="access-actions">
+                            <button
+                              type="button"
+                              className="btn btn-outline-success btn-sm"
+                              disabled={busy}
+                              onClick={() => {
+                                setNotice("");
+                                setNewOrigin("");
+                                setForm({
+                                  ...account,
+                                  permissions: [...account.permissions],
+                                  origin_scope: account.origin_scope
+                                    ? [...account.origin_scope]
+                                    : null,
+                                });
+                              }}
+                            >
+                              Atur akses
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-secondary btn-sm"
+                              disabled={busy || (account.id === user?.userId && account.is_active)}
+                              title={
+                                account.id === user?.userId && account.is_active
+                                  ? "Akun sendiri tidak dapat dinonaktifkan"
+                                  : undefined
+                              }
+                              onClick={() => changeStatus(account)}
+                            >
+                              {account.is_active ? "Nonaktifkan" : "Aktifkan"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : loadError ? null : (
+              <p className="access-empty">Belum ada akun. Tekan Tambah akun untuk membuatnya.</p>
+            )}
+          </section>
+        ) : (
+          <form className="access-surface access-form" onSubmit={save}>
+            <section>
+              <h2>Informasi akun</h2>
+              <div className="access-fields">
+                <label>
+                  Nama
+                  <input
+                    className="form-control"
+                    value={form.display_name}
+                    maxLength={150}
+                    disabled={busy}
+                    onChange={(event) => updateForm({ display_name: event.target.value })}
+                    required
+                  />
+                </label>
+                <label>
+                  Username
+                  <input
+                    className="form-control"
+                    value={form.username}
+                    maxLength={80}
+                    autoComplete="off"
+                    disabled={busy}
+                    onChange={(event) => updateForm({ username: event.target.value })}
+                    required
+                  />
+                </label>
+                {!form.id && (
+                  <label>
+                    Kata sandi
+                    <input
+                      className="form-control"
+                      type="password"
+                      value={password}
+                      autoComplete="new-password"
+                      disabled={busy}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setDirty(true);
+                        onDirtyChange(true);
+                      }}
+                      required
+                    />
+                    <small>Minimal 14 karakter, maksimal 72 byte.</small>
+                  </label>
+                )}
+              </div>
+            </section>
+            <fieldset>
+              <legend>Cakupan Asal KOP</legend>
+              <p>
+                Pilih data Asal KOP yang dapat diakses akun ini. Data tanpa Asal KOP hanya tersedia
+                bagi akun dengan akses semua.
+              </p>
+              <div className="access-permissions">
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={busy || user?.originScope !== null}
+                    checked={form.origin_scope === null}
+                    onChange={(event) =>
+                      updateForm({ origin_scope: event.target.checked ? null : [] })
+                    }
+                  />
+                  <span>Semua Asal KOP</span>
+                </label>
+                {[...new Set([...origins, ...(form.origin_scope || [])])].map((origin) => (
+                  <label key={origin}>
+                    <input
+                      type="checkbox"
+                      disabled={
+                        busy ||
+                        form.origin_scope === null ||
+                        (user?.originScope !== null && !user?.originScope?.includes(origin))
+                      }
+                      checked={form.origin_scope === null || form.origin_scope.includes(origin)}
+                      onChange={(event) =>
+                        updateForm({
+                          origin_scope: event.target.checked
+                            ? [...form.origin_scope, origin]
+                            : form.origin_scope.filter((item) => item !== origin),
+                        })
+                      }
+                    />
+                    <span>{origin}</span>
+                  </label>
+                ))}
+              </div>
+              {form.origin_scope !== null && user?.originScope === null && (
+                <div className="access-fields">
+                  <label>
+                    Asal KOP lain
+                    <input
+                      className="form-control"
+                      value={newOrigin}
+                      maxLength={150}
+                      disabled={busy}
+                      onChange={(event) => setNewOrigin(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-outline-success"
+                    disabled={busy || !newOrigin.trim()}
+                    onClick={() => {
+                      const value = newOrigin.trim().replace(/\s+/g, " ");
+                      const existing = [...origins, ...form.origin_scope].find(
+                        (name) =>
+                          name.toLocaleLowerCase("id-ID") === value.toLocaleLowerCase("id-ID"),
+                      );
+                      const name = existing || value;
+                      if (!form.origin_scope.includes(name))
+                        updateForm({ origin_scope: [...form.origin_scope, name] });
+                      setNewOrigin("");
+                    }}
+                  >
+                    Tambahkan pilihan
+                  </button>
+                </div>
+              )}
+            </fieldset>
+            <fieldset>
+              <legend>Hak akses</legend>
+              <p>Pilih tindakan yang boleh dilakukan akun ini.</p>
+              <label className="access-permission-select-all">
+                <input
+                  type="checkbox"
+                  checked={allPermissionsSelected}
+                  disabled={busy || permissions.length === 0}
+                  ref={(input) => {
+                    if (input) input.indeterminate = somePermissionsSelected;
+                  }}
+                  onChange={(event) =>
+                    updateForm({
+                      permissions: event.target.checked
+                        ? permissionCodes
+                        : form.id === user?.userId
+                          ? form.permissions.filter((code) => code === "users.permissions.manage")
+                          : [],
+                    })
+                  }
+                />
+                <span>Pilih semua</span>
+              </label>
+              <div className="access-permissions">
+                {permissions.map(({ code, name }) => (
+                  <label key={code}>
+                    <input
+                      type="checkbox"
+                      disabled={
+                        busy || (form.id === user?.userId && code === "users.permissions.manage")
+                      }
+                      title={
+                        form.id === user?.userId && code === "users.permissions.manage"
+                          ? "Izin kelola akses sendiri tidak dapat dicabut"
+                          : undefined
+                      }
+                      checked={form.permissions.includes(code)}
+                      onChange={(event) =>
+                        updateForm({
+                          permissions: event.target.checked
+                            ? [...form.permissions, code]
+                            : form.permissions.filter((value) => value !== code),
+                        })
+                      }
+                    />
+                    <span>{PERMISSION_LABELS[code] || name}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {error && (
+              <p className="access-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="access-form-footer">
+              <span>{dirty ? "Perubahan belum disimpan" : "Pilih akses yang dibutuhkan"}</span>
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={closeForm}
+                  disabled={busy}
+                >
+                  Batal
+                </button>
+                <button type="submit" className="btn btn-success" disabled={busy}>
+                  {busy ? "Menyimpan..." : "Simpan akun"}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}

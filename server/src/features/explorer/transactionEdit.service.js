@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
+import { assertOriginScope, canAccessOrigin } from '../../shared/originScope.js';
 import { transactionFingerprint } from '../imports/imports.fingerprint.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import { getTransaction } from './explorer.service.js';
@@ -20,6 +21,8 @@ const FIELDS = [
   'account_name_snapshot',
   'description',
   'reference_no',
+  'depo_cabang',
+  'asal_kop',
   'debit',
   'credit',
   'reported_balance',
@@ -47,6 +50,7 @@ function toFingerprintPayload(record) {
     account_code: record.account_code_snapshot,
     description: record.description,
     reference_no: record.reference_no,
+    depo_cabang: record.depo_cabang,
     debit: record.debit,
     credit: record.credit,
   };
@@ -74,6 +78,7 @@ export async function editTransaction(actor, id, input) {
     });
     if (!record || record.deleted_at || record.report_id !== report.id)
       throw new AppError('Transaksi tidak ditemukan', 404, 'TRANSACTION_NOT_FOUND');
+    assertOriginScope(actor, record.asal_kop);
     if (record.record_type !== 'transaction')
       throw new AppError(
         'Saldo awal belum dapat diedit dari formulir ini',
@@ -97,10 +102,13 @@ export async function editTransaction(actor, id, input) {
       account_id: record.account_id,
       description: record.description,
       reference_no: record.reference_no,
+      depo_cabang: record.depo_cabang,
+      asal_kop: record.asal_kop,
       debit: String(record.debit),
       credit: String(record.credit),
       ...input.changes,
     };
+    assertOriginScope(actor, updated.asal_kop);
     if (
       (updated.debit === '0.00' && updated.credit === '0.00') ||
       (updated.debit !== '0.00' && updated.credit !== '0.00')
@@ -155,6 +163,8 @@ export async function editTransaction(actor, id, input) {
         before.account_id === account.id ? before.account_name_snapshot : account.name,
       description: updated.description,
       reference_no: updated.reference_no || null,
+      depo_cabang: updated.depo_cabang || null,
+      asal_kop: updated.asal_kop || null,
       debit: updated.debit,
       credit: updated.credit,
     };
@@ -215,7 +225,7 @@ export async function editTransaction(actor, id, input) {
 
 export async function getTransactionRevisions(actor, id, query) {
   // Share links restricted by Saved View must not bypass that filter via revisions.
-  if (actor.accessType === 'share') await getTransaction(actor, id);
+  await getTransaction(actor, id);
   const row = await db.transactions.findByPk(id, { attributes: ['id', 'report_id'] });
   if (!row || (actor.scopeType === 'report' && actor.scopeReportId !== row.report_id))
     throw new AppError('Transaksi tidak ditemukan', 404, 'TRANSACTION_NOT_FOUND');
@@ -228,16 +238,20 @@ export async function getTransactionRevisions(actor, id, query) {
   return {
     rows: result.rows.map((record) => {
       const item = record.get({ plain: true });
+      const visibleBefore =
+        !item.before_data || canAccessOrigin(actor, item.before_data.asal_kop);
+      const visibleAfter =
+        !item.after_data || canAccessOrigin(actor, item.after_data.asal_kop);
       return {
         id: item.id,
         version: item.version,
         action: item.action,
         source: item.source,
         actor_label: item.actor_label_snapshot,
-        reason: item.reason,
+        reason: visibleBefore && visibleAfter ? item.reason : null,
         created_at: item.created_at,
-        before: item.before_data,
-        after: item.after_data,
+        before: visibleBefore ? item.before_data : null,
+        after: visibleAfter ? item.after_data : null,
       };
     }),
     pagination: {

@@ -5,6 +5,7 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
+import { originScopeWhere } from '../../shared/originScope.js';
 import {
   cleanMasterName,
   normalizeAccountCode,
@@ -18,6 +19,8 @@ import {
 } from './imports.commitPolicy.js';
 import {
   classifyImportRow,
+  flagUnassignedOriginMatch,
+  indexUnassignedOrigins,
   normalizeText,
   transactionFingerprint,
 } from './imports.fingerprint.js';
@@ -42,9 +45,11 @@ function snapshotTransaction(record) {
     'account_name_snapshot',
     'description',
     'reference_no',
+    'depo_cabang',
     'debit',
     'credit',
     'reported_balance',
+    'asal_kop',
     'initial_fingerprint',
     'current_fingerprint',
     'revision_fingerprint',
@@ -70,7 +75,9 @@ async function logMaster(
       ? 'accounts'
       : type === 'department'
         ? 'departments'
-        : 'pic-mappings';
+        : type === 'depo_cabang'
+          ? 'depo-cabang'
+          : 'pic-mappings';
   const after = snapshotMaster(key, record);
   await db.master_revisions.create(
     {
@@ -115,14 +122,16 @@ async function logTransaction(record, actor, rowId, transaction, before = null) 
 }
 
 async function readMasters(transaction) {
-  const [accounts, departments, pics] = await Promise.all([
+  const [accounts, departments, pics, branches] = await Promise.all([
     db.accounts.findAll({ transaction }),
     db.departments.findAll({ transaction }),
     db.pic_mappings.findAll({ transaction }),
+    db.depo_cabang_masters.findAll({ transaction }),
   ]);
   return {
     accounts: new Map(accounts.map((item) => [normalizeAccountCode(item.code), item])),
     departments: new Map(departments.map((item) => [normalizeMasterName(item.name), item])),
+    branches: new Map(branches.map((item) => [normalizeMasterName(item.name), item])),
     pics: new Map(
       pics.map((item) => [`${item.department_id}::${normalizeMasterName(item.name)}`, item])
     ),
@@ -133,11 +142,28 @@ function getMissing(rows, masters) {
   const accounts = new Map();
   const departments = new Map();
   const pics = new Map();
+  const branches = new Map();
   const conflicts = new Map();
   const inactive = new Map();
   for (const item of rows) {
     const row = item.normalized_data;
-    if (!row || row.record_type === 'opening_balance') continue;
+    if (!row) continue;
+    if (row.depo_cabang) {
+      const key = normalizeMasterName(row.depo_cabang);
+      const branch = masters.branches.get(key);
+      if (branch && !branch.is_active)
+        inactive.set(
+          `b:${key}`,
+          `Depo/Cabang ${row.depo_cabang} nonaktif; aktifkan lewat Settings.`
+        );
+      if (!branch && !branches.has(key))
+        branches.set(key, {
+          key,
+          name: cleanMasterName(row.depo_cabang),
+          row_number: item.row_number,
+        });
+    }
+    if (row.record_type === 'opening_balance') continue;
     const accountKey = masterApprovalKey('account', row);
     const departmentKey = masterApprovalKey('department', row);
     const picKey = masterApprovalKey('pic_mapping', row);
@@ -212,6 +238,7 @@ function getMissing(rows, masters) {
     accounts: [...accounts.values()],
     departments: [...departments.values()],
     pics: [...pics.values()],
+    branches: [...branches.values()],
     conflicts: [...conflicts.values()],
     inactive: [...inactive.values()],
   };
@@ -228,7 +255,11 @@ export async function getImportReview(actor, id) {
     order: [['row_number', 'ASC']],
   });
   const missing = getMissing(rows, await readMasters());
-  const count = missing.accounts.length + missing.departments.length + missing.pics.length;
+  const count =
+    missing.accounts.length +
+    missing.departments.length +
+    missing.pics.length +
+    missing.branches.length;
   if (count > MAX_PREVIEW_MASTERS)
     throw new AppError(
       'Terlalu banyak master baru; pecah Excel menjadi beberapa file',
@@ -243,6 +274,7 @@ export async function getImportReview(actor, id) {
     reconciliation_reason: batch.validation_summary?.reason,
     can_manage_master:
       actor.permissions.includes('masters.manage') && actor.scopeType !== 'report',
+    can_update_shared_master: actor.originScope === null,
     can_overwrite: actor.permissions.includes('transactions.overwrite'),
     can_override_reconciliation: actor.permissions.includes('imports.validation.override'),
     has_discrepancy:
@@ -327,9 +359,19 @@ export async function commitOfficialImport(actor, id, input) {
       if (!allRows.length || allRows.length !== batch.total_rows)
         throw new AppError('Draft tidak lengkap', 409, 'IMPORT_INCOMPLETE_DRAFT');
       const overrides = new Map(input.row_decisions.map((item) => [item.row_id, item]));
+      const resetIds = new Set(input.row_decision_resets);
+      const bulkOverrides = new Map(
+        input.bulk_row_decisions.map((item) => [item.match_status, item.decision])
+      );
+      const rowIds = new Set(allRows.map((row) => row.id));
       if (
         overrides.size !== input.row_decisions.length ||
-        input.row_decisions.some((item) => !allRows.some((row) => row.id === item.row_id))
+        resetIds.size !== input.row_decision_resets.length ||
+        bulkOverrides.size !== input.bulk_row_decisions.length ||
+        input.row_decisions.some(
+          (item) => !rowIds.has(item.row_id) || resetIds.has(item.row_id)
+        ) ||
+        input.row_decision_resets.some((rowId) => !rowIds.has(rowId))
       ) {
         throw new AppError(
           'Keputusan mengandung baris duplikat atau asing',
@@ -368,12 +410,33 @@ export async function commitOfficialImport(actor, id, input) {
           { transaction }
         );
       // Locking the report serializes imports for the same report. Lock active rows before matching.
-      const existing = await db.transactions.findAll({
-        where: { report_id: report.id, deleted_at: null },
+      const existingIncludingUnassigned = await db.transactions.findAll({
+        where: {
+          report_id: report.id,
+          [Op.or]: [{ asal_kop: batch.asal_kop }, { asal_kop: null }],
+          [Op.and]: [originScopeWhere(actor)],
+          deleted_at: null,
+        },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      const priorIds = new Set(existing.map((item) => item.id));
+      const existing = batch.asal_kop
+        ? existingIncludingUnassigned.filter((item) => item.asal_kop !== null)
+        : existingIncludingUnassigned;
+      const unassigned = batch.asal_kop
+        ? existingIncludingUnassigned.filter((item) => item.asal_kop === null)
+        : [];
+      const sameFiles = await db.import_batches.findAll({
+        where: {
+          file_sha256: batch.file_sha256,
+          sheet_name: batch.sheet_name,
+          status: 'committed',
+        },
+        attributes: ['id'],
+        transaction,
+      });
+      const sameFileIds = new Set(sameFiles.map((entry) => entry.id));
+      const priorIds = new Set(existingIncludingUnassigned.map((item) => item.id));
       const previousRevisions = priorIds.size
         ? await db.transaction_revisions.findAll({
             where: { transaction_id: { [Op.in]: [...priorIds] } },
@@ -388,8 +451,9 @@ export async function commitOfficialImport(actor, id, input) {
         accounts: new Set(proposed.accounts.map((item) => item.key)),
         departments: new Set(proposed.departments.map((item) => item.key)),
         pics: new Set(proposed.pics.map((item) => item.key)),
+        branches: new Set(proposed.branches.map((item) => item.key)),
       };
-      for (const type of ['accounts', 'departments', 'pics']) {
+      for (const type of ['accounts', 'departments', 'pics', 'branches']) {
         if (
           new Set(input.approved_masters[type]).size !==
             input.approved_masters[type].length ||
@@ -424,6 +488,12 @@ export async function commitOfficialImport(actor, id, input) {
       const requestedMasterChange =
         Object.values(input.approved_masters).some((list) => list.length) ||
         input.account_updates.length;
+      if (input.account_updates.length && actor.originScope !== null)
+        throw new AppError(
+          'Perubahan master bersama memerlukan cakupan Semua Asal KOP',
+          403,
+          'ORIGIN_SCOPE_MASTER_RESTRICTED'
+        );
       if (
         requestedMasterChange &&
         (!actor.permissions.includes('masters.manage') || actor.scopeType === 'report')
@@ -435,6 +505,30 @@ export async function commitOfficialImport(actor, id, input) {
         );
       const firstMasterRow = (number) =>
         allRows.find((item) => item.row_number === number)?.id;
+      for (const item of proposed.branches) {
+        if (!input.approved_masters.branches.includes(item.key)) continue;
+        const record = await db.depo_cabang_masters.create(
+          {
+            id: randomUUID(),
+            name: item.name,
+            normalized_name: item.key,
+            aliases: [],
+            is_active: true,
+            version: 1,
+            created_at: now,
+            updated_at: now,
+          },
+          { transaction }
+        );
+        await logMaster(
+          record,
+          'depo_cabang',
+          actor,
+          id,
+          firstMasterRow(item.row_number),
+          transaction
+        );
+      }
       for (const item of proposed.departments) {
         if (!input.approved_masters.departments.includes(item.key)) continue;
         const record = await db.departments.create(
@@ -560,9 +654,36 @@ export async function commitOfficialImport(actor, id, input) {
       }
 
       const seenInFile = new Map();
+      const branchNames = [
+        ...new Set(
+          allRows.map((item) => item.normalized_data?.depo_cabang).filter(Boolean)
+        ),
+      ];
+      if (batch.asal_kop && branchNames.length) {
+        const activeBranches = await db.depo_cabang_masters.findAll({
+          where: { name: { [Op.in]: branchNames }, is_active: true },
+          attributes: ['name'],
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        const activeNames = new Set(
+          activeBranches.map((branch) => normalizeMasterName(branch.name))
+        );
+        if (branchNames.some((name) => !activeNames.has(normalizeMasterName(name))))
+          throw new AppError(
+            'Master Depo/Cabang berubah atau nonaktif. Validasi ulang file.',
+            409,
+            'IMPORT_BRANCH_MASTER_CHANGED'
+          );
+      }
+      const currentIds = new Set(existing.map((entry) => entry.id));
+      const currentHistory = previousRevisions.filter((entry) =>
+        currentIds.has(entry.transaction_id)
+      );
+      const unassignedIndex = indexUnassignedOrigins(unassigned, previousRevisions);
       const updated = [];
       const totals = { inserted: 0, updated: 0, skipped: 0, rejected: 0 };
-      let activeOpening = existing.some((row) => row.record_type === 'opening_balance');
+      let activeOpening = false;
       for (const item of allRows) {
         const row = { ...item.normalized_data };
         if (
@@ -619,6 +740,8 @@ export async function commitOfficialImport(actor, id, input) {
         } else {
           row.account_id = null;
           row.department_id = null;
+          row.account_name_snapshot = row.account_name || null;
+          row.department_name_snapshot = row.department_name || null;
         }
         row.exact_fingerprint = transactionFingerprint(row, expectedYear, expectedMonth);
         row.revision_fingerprint = transactionFingerprint(
@@ -629,10 +752,26 @@ export async function commitOfficialImport(actor, id, input) {
         );
         let match = classifyImportRow(
           { ...row, issues: [], row_number: item.row_number },
-          existing,
-          previousRevisions,
+          row.record_type === 'opening_balance' ? [] : existing,
+          row.record_type === 'opening_balance' ? [] : currentHistory,
           seenInFile
         );
+        if (row.record_type !== 'opening_balance')
+          match = flagUnassignedOriginMatch(match, row, unassignedIndex);
+        if (
+          row.record_type === 'opening_balance' &&
+          match.match_status === 'new' &&
+          existing.some(
+            (entry) =>
+              entry.record_type === 'opening_balance' &&
+              sameFileIds.has(entry.origin_import_batch_id)
+          )
+        )
+          match = {
+            match_status: 'ambiguous',
+            matched_transaction_id: null,
+            match_details: { source: 'same_source_file' },
+          };
         if (
           row.record_type === 'opening_balance' &&
           activeOpening &&
@@ -643,7 +782,20 @@ export async function commitOfficialImport(actor, id, input) {
             matched_transaction_id: null,
             match_details: { source: 'existing_opening_balance' },
           };
-        const choice = overrides.get(item.id);
+        const bulkDecision = bulkOverrides.get(item.match_status);
+        const choice =
+          overrides.get(item.id) ||
+          (!resetIds.has(item.id) && bulkDecision
+            ? {
+                decision: bulkDecision,
+                ...(bulkDecision === 'overwrite'
+                  ? {
+                      expected_transaction_version:
+                        item.match_details?.expected_transaction_version,
+                    }
+                  : {}),
+              }
+            : null);
         const decision = choice?.decision || defaultRowDecision(match.match_status);
         if (decision === 'pending')
           throw new AppError(
@@ -685,6 +837,8 @@ export async function commitOfficialImport(actor, id, input) {
               account_name_snapshot: row.account_name_snapshot || null,
               description: row.description,
               reference_no: row.reference_no || null,
+              depo_cabang: row.depo_cabang || null,
+              asal_kop: batch.asal_kop,
               debit: row.debit,
               credit: row.credit,
               reported_balance: row.reported_balance,
@@ -719,6 +873,8 @@ export async function commitOfficialImport(actor, id, input) {
               account_name_snapshot: row.account_name_snapshot || null,
               description: row.description,
               reference_no: row.reference_no || null,
+              depo_cabang: row.depo_cabang || null,
+              asal_kop: batch.asal_kop,
               debit: row.debit,
               credit: row.credit,
               reported_balance: row.reported_balance,

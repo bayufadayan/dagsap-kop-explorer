@@ -84,11 +84,19 @@ export async function getSessionActor(session, allowExpiredAccess = false) {
       permissions,
       scopeType: 'all',
       scopeReportId: null,
+      originScope: user.origin_scope ?? null,
     };
   }
   const link = await db.share_links.findByPk(session.share_link_id);
-  const permissions = await readPermissions('share', session.share_link_id);
+  let permissions = await readPermissions('share', session.share_link_id);
   if (!isLinkUsable(link, permissions)) return null;
+  const creator = await db.users.findByPk(link.created_by_user_id);
+  if (!creator) return null;
+  if (creator.origin_scope !== null) {
+    const creatorPermissions = await readPermissions('user', creator.id);
+    permissions = permissions.filter((code) => creatorPermissions.includes(code));
+    if (!permissions.includes('explorer.view')) return null;
+  }
   let sharedView = null;
   if (link.saved_view_id) {
     const view = await db.saved_views.findByPk(link.saved_view_id);
@@ -103,6 +111,7 @@ export async function getSessionActor(session, allowExpiredAccess = false) {
     permissions,
     scopeType: link.scope_type,
     scopeReportId: link.scope_report_id,
+    originScope: creator.origin_scope ?? null,
     sharedView,
   };
 }

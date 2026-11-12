@@ -1,0 +1,913 @@
+diff --git a/client/src/features/imports/api/importsApi.js b/client/src/features/imports/api/importsApi.js
+index ab07222..e21929e 100644
+--- a/client/src/features/imports/api/importsApi.js
++++ b/client/src/features/imports/api/importsApi.js
+@@ -21,8 +21,10 @@ export async function prepareOfficialImport(file, configuration) {
+   return response.data.data;
+ }
+ 
+-export async function getOfficialImportRows(batchId, page = 1, limit = 50, filter = "all") {
+-  const response = await api.get(`/imports/${batchId}/rows`, { params: { page, limit, filter } });
++export async function getOfficialImportRows(batchId, page = 1, limit = 50, filter = "all", issue) {
++  const response = await api.get(`/imports/${batchId}/rows`, {
++    params: { page, limit, filter, ...(issue ? { issue } : {}) },
++  });
+   return { rows: response.data.data, pagination: response.data.meta };
+ }
+ 
+diff --git a/client/src/features/imports/components/ImportCommitReviewPanel.jsx b/client/src/features/imports/components/ImportCommitReviewPanel.jsx
+index 157a9af..c2b0a54 100644
+--- a/client/src/features/imports/components/ImportCommitReviewPanel.jsx
++++ b/client/src/features/imports/components/ImportCommitReviewPanel.jsx
+@@ -7,11 +7,57 @@ import {
+   getOfficialImportRows,
+ } from "../api/importsApi";
+ 
+-export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
++function getDecisionChoices(status, canOverwrite) {
++  if (status === "new")
++    return [
++      ["", "Otomatis: Insert"],
++      ["skip", "Lewati"],
++    ];
++  if (status === "exact_duplicate" || status === "historical_match") {
++    return [
++      ["", "Otomatis: Lewati"],
++      ["insert_as_new", "Insert sebagai baru"],
++    ];
++  }
++  if (status === "invalid") {
++    return [
++      ["", "Cek ulang setelah master"],
++      ["skip", "Lewati baris"],
++      ["insert_as_new", "Insert baru (jika cocok)"],
++    ];
++  }
++  if (status === "ambiguous") {
++    return [
++      ["", "Pilih keputusan"],
++      ["skip", "Lewati"],
++      ["insert_as_new", "Insert sebagai baru"],
++    ];
++  }
++  return [
++    ["", "Otomatis: Pertahankan DB"],
++    ["insert_as_new", "Insert sebagai baru"],
++    ...(canOverwrite ? [["overwrite", "Overwrite kandidat"]] : []),
++  ];
++}
++
++const statusLabels = {
++  new: "Baru",
++  exact_duplicate: "Duplikat",
++  historical_match: "Kecocokan historis",
++  period_candidate: "Kandidat revisi periode",
++  amount_candidate: "Kandidat revisi nominal",
++  ambiguous: "Ambigu",
++  invalid: "Invalid",
++};
++
++export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommitted }) {
+   const [review, setReview] = useState(null);
+   const [rows, setRows] = useState([]);
+   const [page, setPage] = useState(1);
+   const [totalPages, setTotalPages] = useState(1);
++  const [filteredTotal, setFilteredTotal] = useState(counts.rows ?? 0);
++  const [rowsLoading, setRowsLoading] = useState(false);
++  const [statusFilter, setStatusFilter] = useState("all");
+   const [approved, setApproved] = useState({
+     accounts: [],
+     departments: [],
+@@ -20,9 +66,12 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+   });
+   const [accountUpdates, setAccountUpdates] = useState([]);
+   const [decisions, setDecisions] = useState({});
++  const [bulkDecisions, setBulkDecisions] = useState({});
+   const [reason, setReason] = useState("");
+   const [acknowledged, setAcknowledged] = useState(false);
+   const [busy, setBusy] = useState(false);
++  const [bulkDecision, setBulkDecision] = useState("");
++  const [bulkFeedback, setBulkFeedback] = useState("");
+   const [error, setError] = useState("");
+   const [committed, setCommitted] = useState(null);
+ 
+@@ -47,23 +96,29 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+     let active = true;
+     async function load() {
+       setBusy(true);
++      setRowsLoading(true);
++      setError("");
+       try {
+-        const data = await getOfficialImportRows(batchId, page, 100);
++        const data = await getOfficialImportRows(batchId, page, 100, statusFilter);
+         if (active) {
+           setRows(data.rows);
+           setTotalPages(Math.max(1, data.pagination.total_pages));
++          setFilteredTotal(data.pagination.total);
+         }
+       } catch (err) {
+         if (active) setError(err.response?.data?.error?.message || "Gagal memuat baris review");
+       } finally {
+-        if (active) setBusy(false);
++        if (active) {
++          setBusy(false);
++          setRowsLoading(false);
++        }
+       }
+     }
+     load();
+     return () => {
+       active = false;
+     };
+-  }, [batchId, review, page]);
++  }, [batchId, review, page, statusFilter]);
+ 
+   function toggleMaster(type, key, enabled) {
+     setApproved((previous) => ({
+@@ -100,7 +155,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+         approved_masters: approved,
+         account_updates: accountUpdates,
+         row_decisions: Object.entries(decisions)
+-          .filter(([, decision]) => decision)
++          .filter(([, value]) => value && value.decision !== "__automatic__")
+           .map(([row_id, value]) => ({
+             row_id,
+             decision: value.decision,
+@@ -108,6 +163,13 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+               expected_transaction_version: value.expected_transaction_version,
+             }),
+           })),
++        row_decision_resets: Object.entries(decisions)
++          .filter(([, value]) => value?.decision === "__automatic__")
++          .map(([row_id]) => row_id),
++        bulk_row_decisions: Object.entries(bulkDecisions).map(([match_status, decision]) => ({
++          match_status,
++          decision,
++        })),
+         acknowledge_unverifiable: acknowledged,
+         override_reason: reason.trim() || undefined,
+       });
+@@ -123,6 +185,39 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+     }
+   }
+ 
++  function selectStatus(status) {
++    setStatusFilter(status);
++    setPage(1);
++    setRows([]);
++    setRowsLoading(true);
++    setFilteredTotal(status === "all" ? (counts.rows ?? review.total_rows) : counts[status] || 0);
++    setBulkDecision("");
++    setBulkFeedback("");
++  }
++
++  function applyBulkDecision() {
++    if (!review || statusFilter === "all" || statusFilter === "invalid" || !bulkDecision || busy)
++      return;
++
++    setBulkDecisions((previous) => {
++      const next = { ...previous };
++      if (bulkDecision === "__automatic__") delete next[statusFilter];
++      else next[statusFilter] = bulkDecision;
++      return next;
++    });
++    setDecisions((previous) =>
++      Object.fromEntries(
++        Object.entries(previous).filter(([, value]) => value.status !== statusFilter),
++      ),
++    );
++    setBulkFeedback(
++      bulkDecision === "__automatic__"
++        ? `Keputusan otomatis dipulihkan untuk ${filteredTotal} baris ${statusLabels[statusFilter]?.toLowerCase() || statusFilter}.`
++        : `Keputusan diterapkan ke ${filteredTotal} baris ${statusLabels[statusFilter]?.toLowerCase() || statusFilter}.`,
++    );
++    setBulkDecision("");
++  }
++
+   if (!review && !error)
+     return <div className="text-secondary small my-3">Memuat review dan usulan master...</div>;
+   if (!review) return <div className="alert alert-danger small">{error}</div>;
+@@ -142,6 +237,13 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+     { type: "pics", title: "PIC mapping baru", records: missing.pics },
+     { type: "branches", title: "Depo/Cabang baru", records: missing.branches || [] },
+   ];
++  const statusFilters = [
++    ["all", "Semua", counts.rows ?? review.total_rows],
++    ...Object.entries(statusLabels).map(([status, label]) => [status, label, counts[status] || 0]),
++  ];
++  const bulkChoices = getDecisionChoices(statusFilter, review.can_overwrite).filter(
++    ([value]) => value,
++  );
+ 
+   return (
+     <section className="kop-commit-review">
+@@ -242,7 +344,7 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+       <div className="kop-import-map-header">
+         <h3>Keputusan per baris</h3>
+         <span>
+-          Halaman {page}/{totalPages} · {review.total_rows} baris
++          Halaman {page}/{totalPages} · {filteredTotal} baris
+         </span>
+       </div>
+       <p className="small text-secondary">
+@@ -250,6 +352,71 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+         Status ambigu wajib dipilih. "Insert sebagai baru" dipakai bila dua transaksi identik memang
+         sah.
+       </p>
++      <div className="kop-import-stats kop-review-status-filters" aria-label="Filter status baris">
++        {statusFilters.map(([status, label, count]) => (
++          <button
++            key={status}
++            type="button"
++            aria-pressed={statusFilter === status}
++            disabled={busy}
++            onClick={() => selectStatus(status)}
++          >
++            {label} <span>{count}</span>
++          </button>
++        ))}
++      </div>
++      {statusFilter === "all" ? (
++        <p className="small text-secondary kop-review-bulk-hint">
++          Pilih satu status untuk menerapkan keputusan ke seluruh baris dengan status tersebut.
++        </p>
++      ) : statusFilter === "invalid" ? (
++        <p className="small text-danger kop-review-bulk-hint">
++          Baris invalid perlu ditinjau satu per satu. Setujui master atau perbaiki nilainya, lalu
++          pilih keputusan pada baris terkait.
++        </p>
++      ) : (
++        <div className="kop-review-bulk-toolbar">
++          <label className="form-label small mb-0" htmlFor="kop-bulk-row-decision">
++            Keputusan untuk {filteredTotal} baris {statusLabels[statusFilter]?.toLowerCase()}
++          </label>
++          <div className="d-flex gap-2 flex-wrap">
++            <select
++              id="kop-bulk-row-decision"
++              className="form-select form-select-sm"
++              value={bulkDecision}
++              disabled={busy || filteredTotal === 0}
++              onChange={(event) => setBulkDecision(event.target.value)}
++            >
++              <option value="">Pilih keputusan untuk semua baris</option>
++              <option value="__automatic__">Kembalikan ke keputusan otomatis</option>
++              {bulkChoices.map(([value, label]) => (
++                <option value={value} key={value}>
++                  {label}
++                </option>
++              ))}
++            </select>
++            <button
++              type="button"
++              className="btn btn-outline-success btn-sm"
++              disabled={busy || !bulkDecision || filteredTotal === 0}
++              onClick={applyBulkDecision}
++            >
++              {`Terapkan ke ${filteredTotal} baris`}
++            </button>
++          </div>
++          {bulkDecisions[statusFilter] && (
++            <span className="small text-success">
++              Keputusan massal aktif:{" "}
++              {getDecisionChoices(statusFilter, review.can_overwrite).find(
++                ([value]) => value === bulkDecisions[statusFilter],
++              )?.[1] || bulkDecisions[statusFilter]}
++              {` untuk ${filteredTotal} baris.`}
++            </span>
++          )}
++          {bulkFeedback && <span className="small text-success">{bulkFeedback}</span>}
++        </div>
++      )}
++      {rowsLoading && <p className="small text-secondary">Memuat baris...</p>}
+       <div className="kop-import-table-wrap">
+         <table className="table table-sm align-middle">
+           <thead>
+@@ -263,36 +430,12 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+           </thead>
+           <tbody>
+             {rows.map((item) => {
+-              const current = decisions[item.id]?.decision || "";
+-              const choices =
+-                item.match_status === "new"
+-                  ? [
+-                      ["", "Otomatis: Insert"],
+-                      ["skip", "Lewati"],
+-                    ]
+-                  : item.match_status === "exact_duplicate" ||
+-                      item.match_status === "historical_match"
+-                    ? [
+-                        ["", "Otomatis: Lewati"],
+-                        ["insert_as_new", "Insert sebagai baru"],
+-                      ]
+-                    : item.match_status === "invalid"
+-                      ? [
+-                          ["", "Cek ulang setelah master"],
+-                          ["skip", "Lewati baris"],
+-                          ["insert_as_new", "Insert baru (jika cocok)"],
+-                        ]
+-                      : item.match_status === "ambiguous"
+-                        ? [
+-                            ["", "Pilih keputusan"],
+-                            ["skip", "Lewati"],
+-                            ["insert_as_new", "Insert sebagai baru"],
+-                          ]
+-                        : [
+-                            ["", "Otomatis: Pertahankan DB"],
+-                            ["insert_as_new", "Insert sebagai baru"],
+-                            ...(review.can_overwrite ? [["overwrite", "Overwrite kandidat"]] : []),
+-                          ];
++              const rowDecision = decisions[item.id];
++              const current =
++                rowDecision?.decision === "__automatic__"
++                  ? ""
++                  : rowDecision?.decision || bulkDecisions[item.match_status] || "";
++              const choices = getDecisionChoices(item.match_status, review.can_overwrite);
+               const isOverwrite = current === "overwrite";
+               return (
+                 <tr key={item.id}>
+@@ -312,22 +455,32 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+                       className="form-select form-select-sm"
+                       value={current}
+                       disabled={busy}
+-                      onChange={(event) =>
+-                        setDecisions((previous) => ({
+-                          ...previous,
+-                          [item.id]: event.target.value
+-                            ? {
+-                                decision: event.target.value,
+-                                ...(event.target.value === "overwrite"
+-                                  ? {
+-                                      expected_transaction_version:
+-                                        item.match_details?.expected_transaction_version,
+-                                    }
+-                                  : {}),
+-                              }
+-                            : undefined,
+-                        }))
+-                      }
++                      onChange={(event) => {
++                        const decision = event.target.value;
++                        setDecisions((previous) => {
++                          const next = { ...previous };
++                          if (decision) {
++                            next[item.id] = {
++                              decision,
++                              status: item.match_status,
++                              ...(decision === "overwrite"
++                                ? {
++                                    expected_transaction_version:
++                                      item.match_details?.expected_transaction_version,
++                                  }
++                                : {}),
++                            };
++                          } else if (bulkDecisions[item.match_status]) {
++                            next[item.id] = {
++                              decision: "__automatic__",
++                              status: item.match_status,
++                            };
++                          } else {
++                            delete next[item.id];
++                          }
++                          return next;
++                        });
++                      }}
+                     >
+                       {choices.map(([value, label]) => (
+                         <option value={value} key={value}>
+@@ -348,6 +501,9 @@ export default function ImportCommitReviewPanel({ batchId, onCommitted }) {
+           </tbody>
+         </table>
+       </div>
++      {!rows.length && !rowsLoading && !busy && (
++        <p className="small text-secondary">Tidak ada baris dengan status ini.</p>
++      )}
+       <div className="d-flex justify-content-between my-2">
+         <button
+           className="btn btn-outline-secondary btn-sm"
+diff --git a/client/src/features/imports/components/ImportInspectorModal.css b/client/src/features/imports/components/ImportInspectorModal.css
+index 97f5b82..c7d2174 100644
+--- a/client/src/features/imports/components/ImportInspectorModal.css
++++ b/client/src/features/imports/components/ImportInspectorModal.css
+@@ -460,6 +460,72 @@
+   flex-wrap: wrap;
+ }
+ 
++.kop-official-result .kop-import-stats button[aria-pressed="true"] {
++  border-color: var(--kop-green-dark);
++  background: #dcefe3;
++  color: #164b2d;
++}
++
++.kop-import-issue-summary {
++  margin: 12px 0 16px;
++  padding: 12px;
++  border: 1px solid var(--kop-line);
++  border-radius: 9px;
++  background: #f7f9f7;
++}
++
++.kop-import-issue-summary .kop-import-map-header {
++  margin-bottom: 9px;
++}
++
++.kop-import-issue-summary h4 {
++  margin: 0;
++  font-size: 13px;
++  font-weight: 700;
++}
++
++.kop-import-issue-list {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 6px;
++}
++
++.kop-import-issue-list button {
++  min-height: 40px;
++  display: flex;
++  align-items: flex-start;
++  gap: 8px;
++  padding: 8px 10px;
++  border: 1px solid var(--kop-line);
++  border-radius: 6px;
++  background: var(--kop-paper);
++  color: var(--kop-ink-soft);
++  font: inherit;
++  font-size: 11px;
++  line-height: 1.45;
++  text-align: left;
++  cursor: pointer;
++}
++
++.kop-import-issue-list button:hover,
++.kop-import-issue-list button[aria-pressed="true"] {
++  border-color: var(--kop-green-dark);
++  background: #e8f3eb;
++  color: #164b2d;
++}
++
++.kop-import-issue-list button strong {
++  flex: none;
++  color: #164b2d;
++  white-space: nowrap;
++}
++
++.kop-import-issue-list button:focus-visible,
++.kop-official-result .kop-import-stats button:focus-visible {
++  outline: 3px solid #286343;
++  outline-offset: 2px;
++}
++
+ .kop-official-result .kop-import-table-wrap {
+   margin: 12px 0;
+ }
+@@ -544,6 +610,34 @@
+   font-size: 11px;
+ }
+ 
++.kop-review-status-filters button span {
++  margin-left: 4px;
++  color: inherit;
++  font-variant-numeric: tabular-nums;
++}
++
++.kop-review-bulk-hint {
++  margin: 0 0 10px;
++}
++
++.kop-review-bulk-toolbar {
++  display: grid;
++  gap: 7px;
++  margin: 0 0 12px;
++  padding: 11px;
++  border: 1px solid var(--kop-line);
++  border-radius: 8px;
++  background: #f2f5f2;
++}
++
++.kop-review-bulk-toolbar .form-select {
++  width: min(360px, 100%);
++}
++
++.kop-review-bulk-toolbar .btn {
++  min-height: 36px;
++}
++
+ @media (max-width: 840px) {
+   .kop-import-overlay {
+     padding: 8px;
+@@ -581,6 +675,10 @@
+   .kop-import-skeleton {
+     overflow-x: auto;
+   }
++
++  .kop-import-issue-list {
++    grid-template-columns: 1fr;
++  }
+ }
+ 
+ .kop-import-dialog .text-secondary {
+diff --git a/client/src/features/imports/components/OfficialImportDraftResults.jsx b/client/src/features/imports/components/OfficialImportDraftResults.jsx
+index a842cce..8afb892 100644
+--- a/client/src/features/imports/components/OfficialImportDraftResults.jsx
++++ b/client/src/features/imports/components/OfficialImportDraftResults.jsx
+@@ -14,6 +14,8 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+   const [showCommitReview, setShowCommitReview] = useState(false);
+   const [committed, setCommitted] = useState(false);
+   const [filter, setFilter] = useState("all");
++  const [issueFilter, setIssueFilter] = useState("");
++  const [showAllIssueSummaries, setShowAllIssueSummaries] = useState(false);
+   const [showRows, setShowRows] = useState(false);
+   const rowsRef = useRef(null);
+   const requestRef = useRef(0);
+@@ -30,15 +32,22 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+     return `${negative ? "-" : ""}Rp${grouped}${fraction === "00" ? "" : `,${fraction}`}`;
+   }
+ 
+-  async function loadRows(nextPage, nextFilter = filter) {
++  async function loadRows(nextPage, nextFilter = filter, nextIssue = issueFilter) {
+     const request = ++requestRef.current;
+-    if (nextFilter !== filter) setRows([]);
++    if (nextFilter !== filter || nextIssue !== issueFilter) setRows([]);
+     setFilter(nextFilter);
++    setIssueFilter(nextIssue);
+     setShowRows(true);
+     setBusy(true);
+     setError("");
+     try {
+-      const result = await getOfficialImportRows(draft.batch_id, nextPage, 50, nextFilter);
++      const result = await getOfficialImportRows(
++        draft.batch_id,
++        nextPage,
++        50,
++        nextFilter,
++        nextIssue || undefined,
++      );
+       if (request !== requestRef.current) return;
+       setRows(result.rows);
+       setPage(nextPage);
+@@ -53,7 +62,14 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+   }
+ 
+   function selectFilter(value) {
+-    loadRows(1, value === filter && showRows && value !== "all" ? "all" : value);
++    loadRows(1, value === filter && showRows && value !== "all" ? "all" : value, "");
++    requestAnimationFrame(() =>
++      rowsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
++    );
++  }
++
++  function selectIssue(issue) {
++    loadRows(1, "all", issue === issueFilter ? "" : issue);
+     requestAnimationFrame(() =>
+       rowsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+     );
+@@ -73,6 +89,10 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+     ["amount_candidate", `${draft.counts.amount_candidate} revisi nominal`],
+     ["master_conflicts", `${draft.master_conflicts_count} masalah/perbedaan master`],
+   ];
++  const issueSummaries = draft.issue_summaries || [];
++  const visibleIssueSummaries = showAllIssueSummaries
++    ? issueSummaries
++    : issueSummaries.slice(0, 10);
+ 
+   async function cancelDraft() {
+     if (
+@@ -101,7 +121,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+           <button
+             key={value}
+             type="button"
+-            aria-pressed={showRows && filter === value}
++            aria-pressed={showRows && filter === value && !issueFilter}
+             disabled={cancelled || committed}
+             className={
+               value === "invalid"
+@@ -121,7 +141,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+           <button
+             key={value}
+             type="button"
+-            aria-pressed={showRows && filter === value}
++            aria-pressed={showRows && filter === value && !issueFilter}
+             disabled={cancelled || committed}
+             onClick={() => selectFilter(value)}
+           >
+@@ -129,6 +149,44 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+           </button>
+         ))}
+       </div>
++      {issueSummaries.length > 0 && (
++        <section className="kop-import-issue-summary" aria-label="Ringkasan masalah validasi">
++          <div className="kop-import-map-header">
++            <h4>Masalah validasi berulang</h4>
++            <span>{issueSummaries.length} jenis</span>
++          </div>
++          <div className="kop-import-issue-list">
++            {visibleIssueSummaries.map(({ issue, count }) => (
++              <button
++                key={issue}
++                type="button"
++                aria-pressed={issueFilter === issue}
++                disabled={cancelled || committed}
++                onClick={() => selectIssue(issue)}
++              >
++                <strong>{count} baris</strong>
++                <span>{issue}</span>
++              </button>
++            ))}
++          </div>
++          {issueSummaries.length > 10 && (
++            <button
++              type="button"
++              className="btn btn-link btn-sm p-0 mt-2"
++              onClick={() => setShowAllIssueSummaries((value) => !value)}
++            >
++              {showAllIssueSummaries
++                ? "Tampilkan lebih sedikit"
++                : `Tampilkan ${issueSummaries.length - 10} jenis lainnya`}
++            </button>
++          )}
++          {issueFilter && (
++            <p className="small text-secondary mt-2 mb-0">
++              Filter aktif. Klik masalah yang sama lagi untuk menampilkan semua baris.
++            </p>
++          )}
++        </section>
++      )}
+       <div
+         className={`kop-import-warning ${reconciliation.status === "mismatch" ? "kop-import-danger" : ""}`}
+       >
+@@ -268,6 +326,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+           {showCommitReview && (
+             <ImportCommitReviewPanel
+               batchId={draft.batch_id}
++              counts={draft.counts}
+               onCommitted={(result) => {
+                 setCommitted(true);
+                 onCommitted?.(result);
+@@ -282,8 +341,14 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+           <div ref={rowsRef} aria-live="polite">
+             {showRows && !busy && !error && (
+               <p className="small text-secondary">
+-                Menampilkan:{" "}
+-                {[...firstFilters, ...secondFilters].find(([value]) => value === filter)?.[1]}.
++                {issueFilter ? (
++                  <>Baris dengan masalah: {issueFilter}.</>
++                ) : (
++                  <>
++                    Menampilkan:{" "}
++                    {[...firstFilters, ...secondFilters].find(([value]) => value === filter)?.[1]}.
++                  </>
++                )}
+                 {rows.length === 0 && " Tidak ada baris untuk kategori ini."}
+               </p>
+             )}
+@@ -320,7 +385,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
+                       <td>
+                         {item.issues?.length ? (
+                           <span className="text-danger" title={item.issues.join("; ")}>
+-                            <AlertTriangle size={13} /> {item.issues[0]}
++                            <AlertTriangle size={13} /> {issueFilter || item.issues[0]}
+                           </span>
+                         ) : (
+                           <span className="text-success">
+diff --git a/server/src/features/imports/imports.commit.js b/server/src/features/imports/imports.commit.js
+index 0cbc0c0..a11248d 100644
+--- a/server/src/features/imports/imports.commit.js
++++ b/server/src/features/imports/imports.commit.js
+@@ -359,9 +359,19 @@ export async function commitOfficialImport(actor, id, input) {
+       if (!allRows.length || allRows.length !== batch.total_rows)
+         throw new AppError('Draft tidak lengkap', 409, 'IMPORT_INCOMPLETE_DRAFT');
+       const overrides = new Map(input.row_decisions.map((item) => [item.row_id, item]));
++      const resetIds = new Set(input.row_decision_resets);
++      const bulkOverrides = new Map(
++        input.bulk_row_decisions.map((item) => [item.match_status, item.decision])
++      );
++      const rowIds = new Set(allRows.map((row) => row.id));
+       if (
+         overrides.size !== input.row_decisions.length ||
+-        input.row_decisions.some((item) => !allRows.some((row) => row.id === item.row_id))
++        resetIds.size !== input.row_decision_resets.length ||
++        bulkOverrides.size !== input.bulk_row_decisions.length ||
++        input.row_decisions.some(
++          (item) => !rowIds.has(item.row_id) || resetIds.has(item.row_id)
++        ) ||
++        input.row_decision_resets.some((rowId) => !rowIds.has(rowId))
+       ) {
+         throw new AppError(
+           'Keputusan mengandung baris duplikat atau asing',
+@@ -772,7 +782,20 @@ export async function commitOfficialImport(actor, id, input) {
+             matched_transaction_id: null,
+             match_details: { source: 'existing_opening_balance' },
+           };
+-        const choice = overrides.get(item.id);
++        const bulkDecision = bulkOverrides.get(item.match_status);
++        const choice =
++          overrides.get(item.id) ||
++          (!resetIds.has(item.id) && bulkDecision
++            ? {
++                decision: bulkDecision,
++                ...(bulkDecision === 'overwrite'
++                  ? {
++                      expected_transaction_version:
++                        item.match_details?.expected_transaction_version,
++                    }
++                  : {}),
++              }
++            : null);
+         const decision = choice?.decision || defaultRowDecision(match.match_status);
+         if (decision === 'pending')
+           throw new AppError(
+diff --git a/server/src/features/imports/imports.routes.js b/server/src/features/imports/imports.routes.js
+index c378857..679e05e 100644
+--- a/server/src/features/imports/imports.routes.js
++++ b/server/src/features/imports/imports.routes.js
+@@ -86,6 +86,7 @@ importsRoutes.get('/:id/rows', authorize('imports.create'), async (req, res) =>
+           'master_conflicts',
+         ])
+         .default('all'),
++      issue: z.string().trim().min(1).max(300).optional(),
+     })
+     .strict()
+     .parse(req.query);
+@@ -94,7 +95,8 @@ importsRoutes.get('/:id/rows', authorize('imports.create'), async (req, res) =>
+     importIdSchema.parse(req.params.id),
+     options.page,
+     options.limit,
+-    options.filter
++    options.filter,
++    options.issue
+   );
+   return res.json({
+     success: true,
+diff --git a/server/src/features/imports/imports.service.js b/server/src/features/imports/imports.service.js
+index d2c6fd0..d8844a8 100644
+--- a/server/src/features/imports/imports.service.js
++++ b/server/src/features/imports/imports.service.js
+@@ -324,6 +324,17 @@ export async function prepareOfficialImport(actor, file, fields) {
+     summaries[match.match_status]++;
+     return { ...row, ...match };
+   });
++  const issueCounts = new Map();
++  for (const row of items) {
++    for (const issue of new Set(row.issues)) {
++      issueCounts.set(issue, (issueCounts.get(issue) || 0) + 1);
++    }
++  }
++  const issueSummaries = [...issueCounts]
++    .map(([issue, count]) => ({ issue, count }))
++    .sort(
++      (left, right) => right.count - left.count || left.issue.localeCompare(right.issue)
++    );
+   const openingRows = parsed.rows.filter((row) => row.record_type === 'opening_balance');
+   const previousPeriodBalanceCheck = inspectPreviousPeriodBalance(
+     openingRows.length === 1 ? openingRows[0].reported_balance : null,
+@@ -418,6 +429,7 @@ export async function prepareOfficialImport(actor, file, fields) {
+     status: 'review',
+     report: { year: fields.report_year, month: fields.report_month },
+     counts: { rows: items.length, manual: manualRows.length, ...summaries },
++    issue_summaries: issueSummaries,
+     reconciliation,
+     master_conflicts_count: items.filter(
+       (row) =>
+@@ -449,47 +461,76 @@ export async function getImportDraft(actor, id) {
+   };
+ }
+ 
+-export async function getImportDraftRows(actor, id, page, limit, filter = 'all') {
++export async function getImportDraftRows(
++  actor,
++  id,
++  page,
++  limit,
++  filter = 'all',
++  issueMessage = ''
++) {
+   const batch = await db.import_batches.findByPk(id);
+   if (!batch || !canAccessBatch(actor, batch))
+     throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
+   const where = { import_batch_id: id };
++  const conditions = [];
+   if (filter === 'manual') {
+-    where[Op.and] = sequelize.where(
+-      sequelize.fn(
+-        'JSON_UNQUOTE',
+-        sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.source')
+-      ),
+-      'manual'
+-    );
+-  } else if (filter === 'master_conflicts') {
+-    where[Op.or] = [
++    conditions.push(
+       sequelize.where(
+         sequelize.fn(
+-          'JSON_SEARCH',
+-          sequelize.col('validation_issues'),
+-          'one',
+-          '%belum terdaftar%'
++          'JSON_UNQUOTE',
++          sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.source')
++        ),
++        'manual'
++      )
++    );
++  } else if (filter === 'master_conflicts') {
++    conditions.push({
++      [Op.or]: [
++        sequelize.where(
++          sequelize.fn(
++            'JSON_SEARCH',
++            sequelize.col('validation_issues'),
++            'one',
++            '%belum terdaftar%'
++          ),
++          { [Op.ne]: null }
++        ),
++        sequelize.where(
++          sequelize.fn(
++            'JSON_SEARCH',
++            sequelize.col('validation_issues'),
++            'one',
++            '%nonaktif%'
++          ),
++          { [Op.ne]: null }
+         ),
+-        { [Op.ne]: null }
+-      ),
++        sequelize.where(
++          sequelize.fn(
++            'JSON_EXTRACT',
++            sequelize.col('normalized_data'),
++            '$.master_warning'
++          ),
++          { [Op.ne]: null }
++        ),
++      ],
++    });
++  } else if (filter !== 'all') {
++    where.match_status = filter;
++  }
++  if (issueMessage) {
++    conditions.push(
+       sequelize.where(
+         sequelize.fn(
+-          'JSON_SEARCH',
++          'JSON_CONTAINS',
+           sequelize.col('validation_issues'),
+-          'one',
+-          '%nonaktif%'
++          JSON.stringify(issueMessage)
+         ),
+-        { [Op.ne]: null }
+-      ),
+-      sequelize.where(
+-        sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.master_warning'),
+-        { [Op.ne]: null }
+-      ),
+-    ];
+-  } else if (filter !== 'all') {
+-    where.match_status = filter;
++        1
++      )
++    );
+   }
++  if (conditions.length) where[Op.and] = conditions;
+   const result = await db.import_rows.findAndCountAll({
+     where,
+     order: [['row_number', 'ASC']],
+diff --git a/server/src/features/imports/imports.validation.js b/server/src/features/imports/imports.validation.js
+index 60fd805..2d1d599 100644
+--- a/server/src/features/imports/imports.validation.js
++++ b/server/src/features/imports/imports.validation.js
+@@ -174,6 +174,32 @@ export const commitImportSchema = z
+       )
+       .max(20000)
+       .default([]),
++    row_decision_resets: z.array(z.string().uuid()).max(20000).default([]),
++    bulk_row_decisions: z
++      .array(
++        z
++          .object({
++            match_status: z.enum([
++              'new',
++              'exact_duplicate',
++              'ambiguous',
++              'historical_match',
++              'period_candidate',
++              'amount_candidate',
++            ]),
++            decision: z.enum([
++              'skip',
++              'keep_database',
++              'reject',
++              'insert',
++              'insert_as_new',
++              'overwrite',
++            ]),
++          })
++          .strict()
++      )
++      .max(6)
++      .default([]),
+     acknowledge_unverifiable: z.boolean().default(false),
+     override_reason: z.string().trim().max(1000).optional(),
+   })

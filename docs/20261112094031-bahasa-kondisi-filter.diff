@@ -1,0 +1,1118 @@
+diff --git a/client/package.json b/client/package.json
+index 28c889e..2ca27f9 100644
+--- a/client/package.json
++++ b/client/package.json
+@@ -18,6 +18,8 @@
+   },
+   "dependencies": {
+     "@tanstack/react-query": "^5.83.0",
++    "ag-grid-community": "^36.3.0",
++    "ag-grid-react": "^36.3.0",
+     "axios": "^1.10.0",
+     "bootstrap": "^5.3.3",
+     "exceljs": "^4.4.0",
+diff --git a/client/src/features/explorer/components/ExplorerTable.css b/client/src/features/explorer/components/ExplorerTable.css
+index b973c0c..7a74f3c 100644
+--- a/client/src/features/explorer/components/ExplorerTable.css
++++ b/client/src/features/explorer/components/ExplorerTable.css
+@@ -38,6 +38,8 @@
+ .explorer-table-heading-actions {
+   display: flex;
+   align-items: center;
++  justify-content: flex-end;
++  flex-wrap: wrap;
+   gap: 12px;
+ }
+ 
+@@ -55,6 +57,202 @@
+   overscroll-behavior-x: contain;
+ }
+ 
++.explorer-grid {
++  width: 100%;
++  font-variant-numeric: tabular-nums;
++}
++
++.explorer-grid .ag-header-cell {
++  font-size: 11px;
++  font-weight: 750;
++}
++
++.explorer-grid .ag-header-cell-comp-wrapper {
++  width: 100%;
++  min-width: 0;
++}
++
++.explorer-grid .ag-header-cell .ag-react-container {
++  width: 100%;
++}
++
++.explorer-grid .ag-cell {
++  display: flex;
++  align-items: center;
++  overflow: hidden;
++  line-height: normal;
++}
++
++.explorer-grid .ag-cell-value {
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.explorer-grid .ag-react-container {
++  display: flex;
++  align-items: center;
++  min-width: 0;
++}
++
++.explorer-grid .explorer-period-badge {
++  height: auto;
++  line-height: normal;
++}
++
++.explorer-grid .explorer-grid-money {
++  justify-content: flex-end;
++}
++
++.explorer-grid .explorer-grid-header-money .ag-header-cell-comp-wrapper {
++  margin-left: auto;
++}
++
++.explorer-grid-sort {
++  display: flex;
++  align-items: center;
++  gap: 5px;
++  min-height: 28px;
++  padding: 0;
++  border: 0;
++  background: transparent;
++  color: inherit;
++  font: inherit;
++  cursor: pointer;
++}
++
++.explorer-grid-header {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 2px;
++  width: 100%;
++  min-width: 0;
++}
++
++.explorer-grid-header-label,
++.explorer-grid-sort span {
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.explorer-grid-sort {
++  min-width: 0;
++}
++
++.explorer-grid-filter-trigger {
++  flex: none;
++  display: grid;
++  place-items: center;
++  width: 28px;
++  height: 30px;
++  padding: 0;
++  border: 0;
++  border-radius: 5px;
++  background: transparent;
++  color: #52665a;
++  cursor: pointer;
++}
++
++.explorer-grid-filter-trigger:hover,
++.explorer-grid-filter-trigger.is-active {
++  background: #d7eadd;
++  color: #075c32;
++}
++
++.explorer-grid-filter-trigger:focus-visible,
++.explorer-grid-sort:focus-visible,
++.explorer-grid-filter-popover :focus-visible {
++  outline: 2px solid #087c43;
++  outline-offset: 1px;
++}
++
++.explorer-grid-filter-popover {
++  position: fixed;
++  z-index: 2000;
++  width: min(280px, calc(100vw - 16px));
++  max-height: calc(100vh - 16px);
++  overflow-y: auto;
++  display: grid;
++  gap: 12px;
++  padding: 14px;
++  border: 1px solid #c8d5cc;
++  border-radius: 9px;
++  background: #fff;
++  box-shadow: 0 8px 24px #1d352323;
++  color: #24392e;
++  font-size: 13px;
++}
++
++.explorer-grid-filter-heading,
++.explorer-grid-filter-actions {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++}
++
++.explorer-grid-filter-heading button {
++  display: grid;
++  place-items: center;
++  width: 30px;
++  height: 30px;
++  padding: 0;
++  border: 0;
++  border-radius: 5px;
++  background: transparent;
++  color: #52665a;
++}
++
++.explorer-grid-filter-popover label {
++  display: grid;
++  gap: 5px;
++  font-weight: 600;
++}
++
++.explorer-grid-filter-popover input,
++.explorer-grid-filter-popover select {
++  width: 100%;
++  min-width: 0;
++  min-height: 38px;
++  padding: 7px 9px;
++  border: 1px solid #b8c9bf;
++  border-radius: 5px;
++  background: #fff;
++  color: #24392e;
++  font-weight: 400;
++}
++
++.explorer-grid-filter-actions button {
++  min-height: 36px;
++  padding: 6px 12px;
++  border: 1px solid #aabdb1;
++  border-radius: 5px;
++  background: #fff;
++  color: #24392e;
++}
++
++.explorer-grid-filter-actions button[type="submit"] {
++  border-color: #087c43;
++  background: #087c43;
++  color: #fff;
++}
++
++.explorer-grid .explorer-row-detail {
++  height: 44px;
++  max-height: 44px;
++}
++
++.explorer-grid .explorer-grid-opening .ag-cell {
++  background: #e4f2e8;
++}
++
++.explorer-grid .explorer-grid-opening.ag-row-hover .ag-cell {
++  background: #d9ebdf;
++}
++
+ .explorer-data-table {
+   width: 100%;
+   min-width: 1090px;
+@@ -287,6 +485,7 @@
+ 
+   .explorer-table-heading {
+     padding: 16px 14px 14px;
++    flex-wrap: wrap;
+   }
+ 
+   .explorer-data-status {
+diff --git a/client/src/features/explorer/components/ExplorerTable.jsx b/client/src/features/explorer/components/ExplorerTable.jsx
+index ee4a6dd..18327d0 100644
+--- a/client/src/features/explorer/components/ExplorerTable.jsx
++++ b/client/src/features/explorer/components/ExplorerTable.jsx
+@@ -1,8 +1,6 @@
+ import "./ExplorerTable.css";
+ 
+ import {
+-  ArrowDown,
+-  ArrowUp,
+   ChevronLeft,
+   ChevronRight,
+   Database,
+@@ -10,11 +8,10 @@ import {
+   LoaderCircle,
+   Plus,
+ } from "lucide-react";
+-import { useState } from "react";
++import { useRef, useState } from "react";
+ 
+-import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
+-import { formatDate, formatMoney } from "../helper/explorerFormat";
+ import ExplorerManualEntry from "./ExplorerManualEntry";
++import ExplorerTransactionGrid from "./ExplorerTransactionGrid";
+ 
+ export default function ExplorerTable({
+   rows,
+@@ -37,11 +34,14 @@ export default function ExplorerTable({
+   canManageMasters,
+   canOverwrite,
+   onManageMasters,
++  columnFilters,
++  onColumnFilter,
++  onClearColumnFilters,
++  filtering,
+ }) {
+   const [showManualEntry, setShowManualEntry] = useState(false);
+   const [notice, setNotice] = useState("");
+-  const shownColumns = EXPLORER_COLUMNS.filter((column) => visibleColumns.includes(column.key));
+-  const sortableColumns = ["transaction_date", "pic_name", "description", "debit", "credit"];
++  const columnStateRef = useRef(null);
+   const totalPages = Math.max(pagination?.total_pages || 0, 1);
+   const currentPage = pagination?.page || 1;
+ 
+@@ -55,8 +55,18 @@ export default function ExplorerTable({
+               ? "Memuat data..."
+               : `${(pagination?.total ?? 0).toLocaleString("id-ID")} record ditemukan`}
+           </p>
++          {filtering && <p role="status">Memuat hasil filter...</p>}
+         </div>
+         <div className="explorer-table-heading-actions">
++          {Object.keys(columnFilters).length > 0 && (
++            <button
++              type="button"
++              className="btn btn-sm btn-outline-secondary"
++              onClick={onClearColumnFilters}
++            >
++              Hapus filter kolom
++            </button>
++          )}
+           {canCreate && (
+             <button
+               type="button"
+@@ -117,7 +127,7 @@ export default function ExplorerTable({
+           <LoaderCircle className="explorer-spin" size={25} />
+           <p>Memuat transaksi...</p>
+         </div>
+-      ) : !rows.length ? (
++      ) : !rows.length && !Object.keys(columnFilters).length ? (
+         <div className="explorer-table-state">
+           <div className="explorer-table-empty-icon">
+             {hasReports ? <Database size={25} /> : <FileSpreadsheet size={25} />}
+@@ -132,113 +142,17 @@ export default function ExplorerTable({
+           </p>
+         </div>
+       ) : (
+-        <div className="explorer-table-scroll">
+-          <table
+-            className="explorer-data-table"
+-            style={{ minWidth: Math.max(580, shownColumns.length * 125 + 78) }}
+-          >
+-            <thead>
+-              <tr>
+-                <th scope="col" className="explorer-action-heading">
+-                  Detail
+-                </th>
+-                {shownColumns.map((column) => (
+-                  <th
+-                    scope="col"
+-                    key={column.key}
+-                    aria-sort={
+-                      sortableColumns.includes(column.key) && sortBy === column.key
+-                        ? sortOrder === "asc"
+-                          ? "ascending"
+-                          : "descending"
+-                        : undefined
+-                    }
+-                    className={
+-                      ["debit", "credit", "reported_balance"].includes(column.key) ? "text-end" : ""
+-                    }
+-                  >
+-                    {sortableColumns.includes(column.key) ? (
+-                      <button type="button" onClick={() => onSort(column.key)}>
+-                        {column.label}
+-                        {sortBy === column.key &&
+-                          (sortOrder === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
+-                      </button>
+-                    ) : (
+-                      column.label
+-                    )}
+-                  </th>
+-                ))}
+-              </tr>
+-            </thead>
+-            <tbody>
+-              {rows.map((row) => (
+-                <tr
+-                  key={row.id}
+-                  className={row.record_type === "opening_balance" ? "explorer-opening-row" : ""}
+-                >
+-                  <td className="explorer-action-cell">
+-                    <button
+-                      type="button"
+-                      className="explorer-row-detail"
+-                      aria-label={`Lihat detail ${row.description || "transaksi"}`}
+-                      onClick={(event) => {
+-                        event.stopPropagation();
+-                        onDetail(row.id);
+-                      }}
+-                    >
+-                      Lihat <ChevronRight size={13} />
+-                    </button>
+-                  </td>
+-                  {shownColumns.map((column) => (
+-                    <td
+-                      key={column.key}
+-                      className={
+-                        column.key === "transaction_date"
+-                          ? "text-nowrap explorer-cell-date"
+-                          : column.key === "description"
+-                            ? "explorer-description"
+-                            : column.key === "debit"
+-                              ? "text-end text-nowrap explorer-debit"
+-                              : column.key === "credit"
+-                                ? "text-end text-nowrap explorer-credit"
+-                                : column.key === "reported_balance"
+-                                  ? "text-end text-nowrap"
+-                                  : ""
+-                      }
+-                      style={
+-                        column.key === "transaction_date" && row.origin_import_batch?.color
+-                          ? { borderLeft: `3px solid ${row.origin_import_batch.color}` }
+-                          : undefined
+-                      }
+-                    >
+-                      {column.key === "transaction_date" && formatDate(row.transaction_date)}
+-                      {column.key === "period" && (
+-                        <span className="explorer-period-badge">{row.period}</span>
+-                      )}
+-                      {column.key === "pic_name" && (row.pic_name || "-")}
+-                      {column.key === "department" && (row.department?.name || "-")}
+-                      {column.key === "account" && (row.account?.code || "-")}
+-                      {column.key === "description" && (
+-                        <>
+-                          {row.record_type === "opening_balance" && (
+-                            <span className="explorer-opening-tag">Saldo Awal</span>
+-                          )}
+-                          {row.description || "-"}
+-                        </>
+-                      )}
+-                      {column.key === "reference_no" && (row.reference_no || "-")}
+-                      {column.key === "debit" && formatMoney(row.debit)}
+-                      {column.key === "credit" && formatMoney(row.credit)}
+-                      {column.key === "reported_balance" && formatMoney(row.reported_balance)}
+-                      {column.key === "depo_cabang" && (row.depo_cabang || "-")}
+-                      {column.key === "asal_kop" && (row.asal_kop || "-")}
+-                    </td>
+-                  ))}
+-                </tr>
+-              ))}
+-            </tbody>
+-          </table>
+-        </div>
++        <ExplorerTransactionGrid
++          rows={rows}
++          visibleColumns={visibleColumns}
++          sortBy={sortBy}
++          sortOrder={sortOrder}
++          onSort={onSort}
++          onDetail={onDetail}
++          columnStateRef={columnStateRef}
++          columnFilters={columnFilters}
++          onColumnFilter={onColumnFilter}
++        />
+       )}
+       {!error && !loading && rows.length > 0 && (
+         <div className="explorer-paging">
+diff --git a/client/src/features/home/ExplorerHome.jsx b/client/src/features/home/ExplorerHome.jsx
+index 081102e..b21d125 100644
+--- a/client/src/features/home/ExplorerHome.jsx
++++ b/client/src/features/home/ExplorerHome.jsx
+@@ -75,6 +75,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+   const [draftSearch, setDraftSearch] = useState("");
+   const [showAdvanced, setShowAdvanced] = useState(false);
+   const [page, setPage] = useState(1);
++  const [columnFilters, setColumnFilters] = useState({});
+   const [viewMode, setViewMode] = useState("table");
+   const [chartDimension, setChartDimension] = useState("month");
+   const [chartMetric, setChartMetric] = useState("compare");
+@@ -104,6 +105,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+   const filterParams = Object.fromEntries(
+     Object.entries(filters).filter(([, value]) => value !== ""),
+   );
++  if (Object.keys(columnFilters).length)
++    filterParams.column_filters = JSON.stringify(columnFilters);
+   const optionsParams = {
+     ...(filters.year && { year: filters.year }),
+     ...(filters.month && { month: filters.month }),
+@@ -158,6 +161,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+     queryFn: () =>
+       getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }),
+     enabled: canView,
++    placeholderData: (previous) => previous,
+   });
+ 
+   async function handleLogout() {
+@@ -210,6 +214,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+   }
+ 
+   function resetFilters() {
++    setColumnFilters({});
+     setFilters({
+       year: "",
+       month: "",
+@@ -253,7 +258,9 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+   }
+ 
+   function applySavedView(config, name) {
+-    setFilters({ asal_kop: "", depo_cabang: "", ...config.filters });
++    const { column_filters: savedColumnFilters, ...savedFilters } = config.filters;
++    setColumnFilters(savedColumnFilters || {});
++    setFilters({ asal_kop: "", depo_cabang: "", ...savedFilters });
+     setDraftSearch(config.filters.q || "");
+     setSortBy(config.sort_by);
+     setSortOrder(config.sort_order);
+@@ -607,6 +614,23 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+                     sortBy={sortBy}
+                     sortOrder={sortOrder}
+                     onSort={handleSort}
++                    columnFilters={columnFilters}
++                    onClearColumnFilters={() => {
++                      setColumnFilters({});
++                      setPage(1);
++                      setActiveViewName("");
++                    }}
++                    filtering={transactionsQuery.isFetching && !transactionsQuery.isPending}
++                    onColumnFilter={(key, value) => {
++                      setColumnFilters((current) => {
++                        const next = { ...current };
++                        if (value) next[key] = value;
++                        else delete next[key];
++                        return next;
++                      });
++                      setPage(1);
++                      setActiveViewName("");
++                    }}
+                     onPage={setPage}
+                     onDetail={setDetailId}
+                     hasReports={Boolean(reportsQuery.data?.length)}
+@@ -703,7 +727,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
+       )}
+       {showViews && (
+         <SavedViewsPanel
+-          filters={filters}
++          filters={{ ...filters, column_filters: columnFilters }}
+           sortBy={sortBy}
+           sortOrder={sortOrder}
+           showAdvanced={showAdvanced}
+diff --git a/package-lock.json b/package-lock.json
+index 506b919..abb7ea0 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -20,6 +20,8 @@
+       "version": "1.1.0",
+       "dependencies": {
+         "@tanstack/react-query": "^5.83.0",
++        "ag-grid-community": "^36.3.0",
++        "ag-grid-react": "^36.3.0",
+         "axios": "^1.10.0",
+         "bootstrap": "^5.3.3",
+         "exceljs": "^4.4.0",
+@@ -1868,6 +1870,42 @@
+         "acorn": "^6.0.0 || ^7.0.0 || ^8.0.0"
+       }
+     },
++    "node_modules/ag-charts-types": {
++      "version": "14.3.0",
++      "resolved": "https://registry.npmjs.org/ag-charts-types/-/ag-charts-types-14.3.0.tgz",
++      "integrity": "sha512-6VtzUYBKN5mFY24/Eye3RUn1AAq7s+/B4hEu83ZOK/Pjqx26tHq2MoxiXlBE8F7oQO0VpjV5rZZaw6wxSpMNJg==",
++      "license": "MIT"
++    },
++    "node_modules/ag-grid-community": {
++      "version": "36.3.0",
++      "resolved": "https://registry.npmjs.org/ag-grid-community/-/ag-grid-community-36.3.0.tgz",
++      "integrity": "sha512-0JRaIwE82TuOcx+upA3OnTyhDAIUDqrMxLoBib6yVON0SyfICdpOnwD4QdiT0A1lgrC8SkzLBFRst73bTREF6Q==",
++      "license": "MIT",
++      "dependencies": {
++        "ag-charts-types": "14.3.0",
++        "ag-stack": "36.3.0"
++      }
++    },
++    "node_modules/ag-grid-react": {
++      "version": "36.3.0",
++      "resolved": "https://registry.npmjs.org/ag-grid-react/-/ag-grid-react-36.3.0.tgz",
++      "integrity": "sha512-Ttpb5J7b3oun8AdzTrLnXd5iMyh/G3R1esdG3nXnrfPC4kzFsM3sD0/h/wATE3dw7MH1oEKERa7xvQ+8QLuk1A==",
++      "license": "MIT",
++      "dependencies": {
++        "ag-grid-community": "36.3.0",
++        "prop-types": "^15.8.1"
++      },
++      "peerDependencies": {
++        "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
++        "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
++      }
++    },
++    "node_modules/ag-stack": {
++      "version": "36.3.0",
++      "resolved": "https://registry.npmjs.org/ag-stack/-/ag-stack-36.3.0.tgz",
++      "integrity": "sha512-KbX/b6cM0GIJ4cz6W3jk8YoDG/XpqOC4WurYl8CDuQtER2d4rihjPI4tOLN4LqS0yfVspZ31ED1273kfG+6m0w==",
++      "license": "MIT"
++    },
+     "node_modules/agent-base": {
+       "version": "6.0.2",
+       "resolved": "https://registry.npmjs.org/agent-base/-/agent-base-6.0.2.tgz",
+@@ -4876,7 +4914,6 @@
+       "version": "4.0.0",
+       "resolved": "https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz",
+       "integrity": "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==",
+-      "dev": true,
+       "license": "MIT"
+     },
+     "node_modules/jsesc": {
+@@ -5174,6 +5211,18 @@
+       "integrity": "sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==",
+       "license": "Apache-2.0"
+     },
++    "node_modules/loose-envify": {
++      "version": "1.4.0",
++      "resolved": "https://registry.npmjs.org/loose-envify/-/loose-envify-1.4.0.tgz",
++      "integrity": "sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==",
++      "license": "MIT",
++      "dependencies": {
++        "js-tokens": "^3.0.0 || ^4.0.0"
++      },
++      "bin": {
++        "loose-envify": "cli.js"
++      }
++    },
+     "node_modules/lru-cache": {
+       "version": "5.1.1",
+       "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-5.1.1.tgz",
+@@ -5810,6 +5859,17 @@
+       "integrity": "sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==",
+       "license": "MIT"
+     },
++    "node_modules/prop-types": {
++      "version": "15.8.1",
++      "resolved": "https://registry.npmjs.org/prop-types/-/prop-types-15.8.1.tgz",
++      "integrity": "sha512-oj87CgZICdulUohogVAR7AjlC0327U4el4L6eAvOqCeudMDVU0NThNaV+b9Df4dXgSP1gXMTnPdhfe/2qDH5cg==",
++      "license": "MIT",
++      "dependencies": {
++        "loose-envify": "^1.4.0",
++        "object-assign": "^4.1.1",
++        "react-is": "^16.13.1"
++      }
++    },
+     "node_modules/proto-list": {
+       "version": "1.2.4",
+       "resolved": "https://registry.npmjs.org/proto-list/-/proto-list-1.2.4.tgz",
+@@ -5938,6 +5998,12 @@
+         "react": "^19.3.0"
+       }
+     },
++    "node_modules/react-is": {
++      "version": "16.13.1",
++      "resolved": "https://registry.npmjs.org/react-is/-/react-is-16.13.1.tgz",
++      "integrity": "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==",
++      "license": "MIT"
++    },
+     "node_modules/react-refresh": {
+       "version": "0.17.0",
+       "resolved": "https://registry.npmjs.org/react-refresh/-/react-refresh-0.17.0.tgz",
+diff --git a/server/src/features/explorer/explorer.service.js b/server/src/features/explorer/explorer.service.js
+index 75f3aeb..f480e2b 100644
+--- a/server/src/features/explorer/explorer.service.js
++++ b/server/src/features/explorer/explorer.service.js
+@@ -1,4 +1,4 @@
+-import { Op } from 'sequelize';
++import { cast, col, fn, Op, where as sqlWhere } from 'sequelize';
+ 
+ import { db } from '../../config/database.js';
+ import { assertReportScope } from '../../middlewares/authenticate.js';
+@@ -79,16 +79,19 @@ function viewFilters(actor) {
+ }
+ 
+ function hasDetailFilters(filters = {}) {
+-  return [
+-    'period',
+-    'department_id',
+-    'account_id',
+-    'record_type',
+-    'q',
+-    'date_from',
+-    'date_to',
+-    'depo_cabang',
+-  ].some((key) => filters[key]);
++  return (
++    Boolean(Object.keys(filters.column_filters || {}).length) ||
++    [
++      'period',
++      'department_id',
++      'account_id',
++      'record_type',
++      'q',
++      'date_from',
++      'date_to',
++      'depo_cabang',
++    ].some((key) => filters[key])
++  );
+ }
+ 
+ async function getReportBalanceSummary(actor, filters) {
+@@ -166,6 +169,43 @@ async function resolveReportWhere(actor, filters) {
+ 
+ function filterConditions(filters) {
+   const where = {};
++  const columnNames = {
++    transaction_date: 'transaction_date',
++    period: 'period',
++    pic_name: 'pic_name',
++    department: 'department_name_snapshot',
++    account: 'account_code_snapshot',
++    description: 'description',
++    reference_no: 'reference_no',
++    debit: 'debit',
++    credit: 'credit',
++    reported_balance: 'reported_balance',
++    depo_cabang: 'depo_cabang',
++    asal_kop: 'asal_kop',
++  };
++  if (filters.column_filters) {
++    where[Op.and] = Object.entries(filters.column_filters)
++      .filter(([, filter]) => (typeof filter === 'string' ? filter : filter.value).trim())
++      .map(([key, filter]) => {
++        const operator = typeof filter === 'string' ? 'contains' : filter.operator;
++        let term = (typeof filter === 'string' ? filter : filter.value).trim();
++        if (['debit', 'credit', 'reported_balance'].includes(key)) {
++          if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(term)) term = term.replace(/\./g, '');
++          term = term.replace(',', '.');
++          if (operator === 'equals' && /^\d+(\.\d{1,2})?$/.test(term)) {
++            const [whole, decimals = ''] = term.split('.');
++            term = `${whole}.${decimals.padEnd(2, '0')}`;
++          }
++        }
++        const escaped = term.replace(/[\\%_]/g, '\\$&');
++        const pattern = operator === 'equals' ? escaped
++          : operator === 'startsWith' ? `${escaped}%`
++          : operator === 'endsWith' ? `%${escaped}` : `%${escaped}%`;
++        return sqlWhere(fn('COALESCE', cast(col(`transactions.${columnNames[key]}`), 'CHAR'), ''), {
++          [operator === 'notContains' ? Op.notLike : Op.like]: pattern,
++        });
++      });
++  }
+   if (filters.period) where.period = filters.period;
+   if (filters.department_id) where.department_id = filters.department_id;
+   if (filters.account_id) where.account_id = filters.account_id;
+diff --git a/server/src/features/explorer/explorer.validation.js b/server/src/features/explorer/explorer.validation.js
+index 1cc5652..6a892fd 100644
+--- a/server/src/features/explorer/explorer.validation.js
++++ b/server/src/features/explorer/explorer.validation.js
+@@ -1,6 +1,32 @@
+ import { z } from 'zod';
+ 
+ const uuid = z.string().uuid();
++const columnFilter = (max) =>
++  z.union([
++    z.string().max(max),
++    z
++      .object({
++        operator: z.enum(['contains', 'notContains', 'equals', 'startsWith', 'endsWith']),
++        value: z.string().max(max),
++      })
++      .strict(),
++  ]);
++export const columnFiltersSchema = z
++  .object({
++    transaction_date: columnFilter(50).optional(),
++    period: columnFilter(50).optional(),
++    pic_name: columnFilter(150).optional(),
++    department: columnFilter(150).optional(),
++    account: columnFilter(150).optional(),
++    description: columnFilter(150).optional(),
++    reference_no: columnFilter(150).optional(),
++    debit: columnFilter(50).optional(),
++    credit: columnFilter(50).optional(),
++    reported_balance: columnFilter(50).optional(),
++    depo_cabang: columnFilter(150).optional(),
++    asal_kop: columnFilter(150).optional(),
++  })
++  .strict();
+ const date = z
+   .string()
+   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal harus YYYY-MM-DD')
+@@ -27,6 +53,21 @@ const baseFiltersSchema = reportQuerySchema
+     depo_cabang: z.string().trim().min(1).max(150).optional(),
+     record_type: z.enum(['transaction', 'opening_balance']).optional(),
+     q: z.string().trim().max(150).optional(),
++    column_filters: z
++      .string()
++      .max(4000)
++      .transform((value, ctx) => {
++        try {
++          return columnFiltersSchema.parse(JSON.parse(value));
++        } catch {
++          ctx.addIssue({
++            code: z.ZodIssueCode.custom,
++            message: 'Filter kolom tidak valid',
++          });
++          return z.NEVER;
++        }
++      })
++      .optional(),
+     date_from: date.optional(),
+     date_to: date.optional(),
+   })
+diff --git a/server/src/features/views/views.validation.js b/server/src/features/views/views.validation.js
+index 05ea5d1..1c0ac1a 100644
+--- a/server/src/features/views/views.validation.js
++++ b/server/src/features/views/views.validation.js
+@@ -1,5 +1,7 @@
+ import { z } from 'zod';
+ 
++import { columnFiltersSchema } from '../explorer/explorer.validation.js';
++
+ export const savedViewIdSchema = z.string().uuid();
+ 
+ const date = z
+@@ -23,6 +25,7 @@ const filtersSchema = z
+     date_to: z.union([z.literal(''), date]),
+     record_type: z.enum(['', 'transaction', 'opening_balance']),
+     q: z.string().max(150),
++    column_filters: columnFiltersSchema.optional(),
+   })
+   .strict()
+   .refine(
+diff --git a/client/src/features/explorer/components/ExplorerTransactionGrid.jsx b/client/src/features/explorer/components/ExplorerTransactionGrid.jsx
+new file mode 100644
+index 0000000..325f6a9
+--- /dev/null
++++ b/client/src/features/explorer/components/ExplorerTransactionGrid.jsx
+@@ -0,0 +1,139 @@
++import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
++import { AgGridReact } from "ag-grid-react";
++import { ChevronRight } from "lucide-react";
++
++import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
++import { formatDate, formatMoney } from "../helper/explorerFormat";
++import ExplorerGridHeader from "./ExplorerGridHeader";
++
++ModuleRegistry.registerModules([AllCommunityModule]);
++
++const theme = themeQuartz.withParams({
++  fontFamily: "inherit",
++  fontSize: 12,
++  backgroundColor: "#ffffff",
++  foregroundColor: "#394b42",
++  headerBackgroundColor: "#eef1ed",
++  headerTextColor: "#55635b",
++  borderColor: "#dce4de",
++  rowHoverColor: "#f3f8f4",
++  headerHeight: 46,
++  rowHeight: 69,
++  wrapperBorder: false,
++  wrapperBorderRadius: 0,
++});
++
++const sortableColumns = ["transaction_date", "pic_name", "description", "debit", "credit"];
++const moneyColumns = ["debit", "credit", "reported_balance"];
++
++export default function ExplorerTransactionGrid({
++  rows,
++  visibleColumns,
++  sortBy,
++  sortOrder,
++  onSort,
++  onDetail,
++  columnStateRef,
++  columnFilters,
++  onColumnFilter,
++}) {
++  const columns = [
++    {
++      colId: "detail",
++      headerName: "Detail",
++      pinned: "left",
++      lockPosition: true,
++      resizable: false,
++      width: 82,
++      cellRenderer: ({ data }) => (
++        <button
++          type="button"
++          className="explorer-row-detail"
++          aria-label={`Lihat detail ${data.description || "transaksi"}`}
++          onClick={() => onDetail(data.id)}
++        >
++          Lihat <ChevronRight size={13} />
++        </button>
++      ),
++    },
++    ...EXPLORER_COLUMNS.map(({ key, label }) => ({
++      colId: key,
++      headerName: label,
++      hide: !visibleColumns.includes(key),
++      minWidth: key === "description" ? 220 : 140,
++      initialFlex: key === "description" ? 2 : 1,
++      headerClass: moneyColumns.includes(key) ? "explorer-grid-header-money" : "",
++      headerComponent: ExplorerGridHeader,
++      headerComponentParams: {
++        columnKey: key,
++        filterValue: columnFilters[key] || "",
++        onFilter: onColumnFilter,
++        onSort,
++        sortBy,
++        sortOrder,
++        sortable: sortableColumns.includes(key),
++      },
++      cellClass: [
++        moneyColumns.includes(key) ? "explorer-grid-money" : "",
++        key === "debit" ? "explorer-debit" : "",
++        key === "credit" ? "explorer-credit" : "",
++        key === "transaction_date" ? "explorer-cell-date" : "",
++      ],
++      cellStyle: ({ data }) =>
++        key === "transaction_date" && data.origin_import_batch?.color
++          ? { borderLeft: `3px solid ${data.origin_import_batch.color}` }
++          : undefined,
++      cellRenderer: ({ data }) => {
++        if (key === "transaction_date") return formatDate(data.transaction_date);
++        if (key === "period") return <span className="explorer-period-badge">{data.period}</span>;
++        if (key === "department") return data.department?.name || "-";
++        if (key === "account") return data.account?.code || "-";
++        if (key === "description")
++          return (
++            <>
++              {data.record_type === "opening_balance" && (
++                <span className="explorer-opening-tag">Saldo Awal</span>
++              )}
++              {data.description || "-"}
++            </>
++          );
++        if (moneyColumns.includes(key)) return formatMoney(data[key]);
++        return data[key] || "-";
++      },
++    })),
++  ];
++
++  function rememberColumns(event) {
++    columnStateRef.current = event.api
++      .getColumnState()
++      .map(({ colId, width }) => ({ colId, width, flex: null }));
++  }
++
++  return (
++    <div className="explorer-grid">
++      <AgGridReact
++        theme={theme}
++        rowData={rows}
++        columnDefs={columns}
++        defaultColDef={{ sortable: false, resizable: true }}
++        getRowId={({ data }) => data.id}
++        getRowClass={({ data }) =>
++          data.record_type === "opening_balance" ? "explorer-grid-opening" : ""
++        }
++        domLayout="autoHeight"
++        overlayNoRowsTemplate="<span>Tidak ada transaksi yang cocok dengan filter.</span>"
++        maintainColumnOrder
++        onGridReady={(event) => {
++          if (columnStateRef.current)
++            event.api.applyColumnState({ state: columnStateRef.current, applyOrder: true });
++        }}
++        onColumnMoved={(event) => {
++          if (event.finished && event.source === "uiColumnMoved") rememberColumns(event);
++        }}
++        onColumnResized={(event) => {
++          if (event.finished && event.source === "uiColumnResized") rememberColumns(event);
++        }}
++      />
++    </div>
++  );
++}
+diff --git a/client/src/features/explorer/components/ExplorerGridHeader.jsx b/client/src/features/explorer/components/ExplorerGridHeader.jsx
+new file mode 100644
+index 0000000..733a015
+--- /dev/null
++++ b/client/src/features/explorer/components/ExplorerGridHeader.jsx
+@@ -0,0 +1,175 @@
++import { ArrowDown, ArrowUp, Filter, X } from "lucide-react";
++import { useEffect, useRef, useState } from "react";
++import { createPortal } from "react-dom";
++
++export default function ExplorerGridHeader({
++  displayName,
++  columnKey,
++  filterValue,
++  onFilter,
++  onSort,
++  sortBy,
++  sortOrder,
++  sortable,
++}) {
++  const [open, setOpen] = useState(false);
++  const [position, setPosition] = useState({ top: 0, left: 0 });
++  const [operator, setOperator] = useState("contains");
++  const [draft, setDraft] = useState("");
++  const triggerRef = useRef(null);
++  const panelRef = useRef(null);
++  const inputRef = useRef(null);
++  const current =
++    typeof filterValue === "string"
++      ? { operator: "contains", value: filterValue }
++      : filterValue || { operator: "contains", value: "" };
++
++  useEffect(() => {
++    if (!open) return undefined;
++    inputRef.current?.focus();
++    function handlePointer(event) {
++      if (!panelRef.current?.contains(event.target) && !triggerRef.current?.contains(event.target))
++        setOpen(false);
++    }
++    function handleKey(event) {
++      if (event.key === "Escape") {
++        setOpen(false);
++        triggerRef.current?.focus();
++      }
++    }
++    function closeOnScroll(event) {
++      if (!panelRef.current?.contains(event.target)) setOpen(false);
++    }
++    function closeOnResize() {
++      setOpen(false);
++    }
++    document.addEventListener("pointerdown", handlePointer);
++    document.addEventListener("keydown", handleKey);
++    document.addEventListener("scroll", closeOnScroll, true);
++    window.addEventListener("resize", closeOnResize);
++    return () => {
++      document.removeEventListener("pointerdown", handlePointer);
++      document.removeEventListener("keydown", handleKey);
++      document.removeEventListener("scroll", closeOnScroll, true);
++      window.removeEventListener("resize", closeOnResize);
++    };
++  }, [open]);
++
++  function toggleFilter(event) {
++    event.stopPropagation();
++    if (open) return setOpen(false);
++    const rect = triggerRef.current.getBoundingClientRect();
++    setPosition({
++      left: Math.max(8, Math.min(rect.right - 280, window.innerWidth - 288)),
++      top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 310)),
++    });
++    setOperator(current.operator);
++    setDraft(current.value);
++    setOpen(true);
++  }
++
++  function apply(event) {
++    event.preventDefault();
++    const value = draft.trim();
++    onFilter(columnKey, value ? { operator, value } : "");
++    setOpen(false);
++  }
++
++  return (
++    <div className="explorer-grid-header">
++      {sortable ? (
++        <button type="button" className="explorer-grid-sort" onClick={() => onSort(columnKey)}>
++          <span>{displayName}</span>
++          {sortBy === columnKey &&
++            (sortOrder === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
++        </button>
++      ) : (
++        <span className="explorer-grid-header-label">{displayName}</span>
++      )}
++      <button
++        ref={triggerRef}
++        type="button"
++        className={`explorer-grid-filter-trigger${current.value ? " is-active" : ""}`}
++        aria-label={`Filter ${displayName}${current.value ? ", aktif" : ""}`}
++        aria-expanded={open}
++        aria-haspopup="dialog"
++        onMouseDown={(event) => event.stopPropagation()}
++        onClick={toggleFilter}
++      >
++        <Filter size={14} />
++      </button>
++      {open &&
++        createPortal(
++          <form
++            ref={panelRef}
++            className="explorer-grid-filter-popover"
++            role="dialog"
++            aria-label={`Filter ${displayName}`}
++            style={position}
++            onSubmit={apply}
++            onMouseDown={(event) => event.stopPropagation()}
++            onKeyDown={(event) => {
++              event.stopPropagation();
++              if (event.key === "Escape") {
++                setOpen(false);
++                triggerRef.current?.focus();
++              }
++            }}
++          >
++            <div className="explorer-grid-filter-heading">
++              <strong>Filter {displayName}</strong>
++              <button
++                type="button"
++                aria-label="Tutup filter"
++                onClick={() => {
++                  setOpen(false);
++                  triggerRef.current?.focus();
++                }}
++              >
++                <X size={16} />
++              </button>
++            </div>
++            <label>
++              Kondisi
++              <select value={operator} onChange={(event) => setOperator(event.target.value)}>
++                <option value="contains">Contains</option>
++                <option value="notContains">Not contains</option>
++                <option value="equals">Equals</option>
++                <option value="startsWith">Starts with</option>
++                <option value="endsWith">Ends with</option>
++              </select>
++            </label>
++            <label>
++              Nilai
++              <input
++                ref={inputRef}
++                value={draft}
++                onChange={(event) => setDraft(event.target.value)}
++                maxLength={
++                  ["transaction_date", "period", "debit", "credit", "reported_balance"].includes(
++                    columnKey,
++                  )
++                    ? 50
++                    : 150
++                }
++                placeholder={columnKey === "transaction_date" ? "YYYY-MM-DD" : "Masukkan nilai"}
++              />
++            </label>
++            <div className="explorer-grid-filter-actions">
++              <button
++                type="button"
++                onClick={() => {
++                  onFilter(columnKey, "");
++                  setOpen(false);
++                }}
++              >
++                Hapus
++              </button>
++              <button type="submit">Terapkan</button>
++            </div>
++          </form>,
++          document.body,
++        )}
++    </div>
++  );
++}

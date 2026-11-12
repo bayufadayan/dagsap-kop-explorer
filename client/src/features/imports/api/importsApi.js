@@ -7,13 +7,24 @@ export async function prepareOfficialImport(file, configuration) {
   form.append("report_month", String(configuration.month));
   form.append("sheet_name", configuration.sheetName);
   form.append("header_row", String(configuration.headerRow));
-  form.append("column_mapping", JSON.stringify(configuration.mapping));
+  form.append("asal_kop", configuration.asalKop);
+  form.append("depo_overrides", JSON.stringify(configuration.depoOverrides || []));
+  form.append(
+    "column_mapping",
+    JSON.stringify(
+      Object.fromEntries(Object.entries(configuration.mapping).filter(([, value]) => value)),
+    ),
+  );
+  form.append("manual_rows", JSON.stringify(configuration.manualRows || []));
+  form.append("row_adjustments", JSON.stringify(configuration.rowAdjustments || {}));
   const response = await api.post("/imports/prepare", form);
   return response.data.data;
 }
 
-export async function getOfficialImportRows(batchId, page = 1, limit = 50) {
-  const response = await api.get(`/imports/${batchId}/rows`, { params: { page, limit } });
+export async function getOfficialImportRows(batchId, page = 1, limit = 50, filter = "all", issue) {
+  const response = await api.get(`/imports/${batchId}/rows`, {
+    params: { page, limit, filter, ...(issue ? { issue } : {}) },
+  });
   return { rows: response.data.data, pagination: response.data.meta };
 }
 

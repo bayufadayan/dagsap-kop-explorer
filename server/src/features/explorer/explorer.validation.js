@@ -1,6 +1,32 @@
 import { z } from 'zod';
 
 const uuid = z.string().uuid();
+const columnFilter = (max) =>
+  z.union([
+    z.string().max(max),
+    z
+      .object({
+        operator: z.enum(['contains', 'notContains', 'equals', 'startsWith', 'endsWith']),
+        value: z.string().max(max),
+      })
+      .strict(),
+  ]);
+export const columnFiltersSchema = z
+  .object({
+    transaction_date: columnFilter(50).optional(),
+    period: columnFilter(50).optional(),
+    pic_name: columnFilter(150).optional(),
+    department: columnFilter(150).optional(),
+    account: columnFilter(150).optional(),
+    description: columnFilter(150).optional(),
+    reference_no: columnFilter(150).optional(),
+    debit: columnFilter(50).optional(),
+    credit: columnFilter(50).optional(),
+    reported_balance: columnFilter(50).optional(),
+    depo_cabang: columnFilter(150).optional(),
+    asal_kop: columnFilter(150).optional(),
+  })
+  .strict();
 const date = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal harus YYYY-MM-DD')
@@ -23,8 +49,25 @@ const baseFiltersSchema = reportQuerySchema
     period: z.string().trim().min(1).max(20).optional(),
     department_id: uuid.optional(),
     account_id: uuid.optional(),
+    asal_kop: z.string().trim().min(1).max(150).optional(),
+    depo_cabang: z.string().trim().min(1).max(150).optional(),
     record_type: z.enum(['transaction', 'opening_balance']).optional(),
     q: z.string().trim().max(150).optional(),
+    column_filters: z
+      .string()
+      .max(4000)
+      .transform((value, ctx) => {
+        try {
+          return columnFiltersSchema.parse(JSON.parse(value));
+        } catch {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Filter kolom tidak valid',
+          });
+          return z.NEVER;
+        }
+      })
+      .optional(),
     date_from: date.optional(),
     date_to: date.optional(),
   })
