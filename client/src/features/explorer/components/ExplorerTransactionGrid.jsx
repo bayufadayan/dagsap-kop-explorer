@@ -1,0 +1,139 @@
+import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
+import { AgGridReact } from "ag-grid-react";
+import { ChevronRight } from "lucide-react";
+
+import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
+import { formatDate, formatMoney } from "../helper/explorerFormat";
+import ExplorerGridHeader from "./ExplorerGridHeader";
+
+ModuleRegistry.registerModules([AllCommunityModule]);
+
+const theme = themeQuartz.withParams({
+  fontFamily: "inherit",
+  fontSize: 12,
+  backgroundColor: "#ffffff",
+  foregroundColor: "#394b42",
+  headerBackgroundColor: "#eef1ed",
+  headerTextColor: "#55635b",
+  borderColor: "#dce4de",
+  rowHoverColor: "#f3f8f4",
+  headerHeight: 46,
+  rowHeight: 69,
+  wrapperBorder: false,
+  wrapperBorderRadius: 0,
+});
+
+const sortableColumns = ["transaction_date", "pic_name", "description", "debit", "credit"];
+const moneyColumns = ["debit", "credit", "reported_balance"];
+
+export default function ExplorerTransactionGrid({
+  rows,
+  visibleColumns,
+  sortBy,
+  sortOrder,
+  onSort,
+  onDetail,
+  columnStateRef,
+  columnFilters,
+  onColumnFilter,
+}) {
+  const columns = [
+    {
+      colId: "detail",
+      headerName: "Detail",
+      pinned: "left",
+      lockPosition: true,
+      resizable: false,
+      width: 82,
+      cellRenderer: ({ data }) => (
+        <button
+          type="button"
+          className="explorer-row-detail"
+          aria-label={`Lihat detail ${data.description || "transaksi"}`}
+          onClick={() => onDetail(data.id)}
+        >
+          Lihat <ChevronRight size={13} />
+        </button>
+      ),
+    },
+    ...EXPLORER_COLUMNS.map(({ key, label }) => ({
+      colId: key,
+      headerName: label,
+      hide: !visibleColumns.includes(key),
+      minWidth: key === "description" ? 220 : 140,
+      initialFlex: key === "description" ? 2 : 1,
+      headerClass: moneyColumns.includes(key) ? "explorer-grid-header-money" : "",
+      headerComponent: ExplorerGridHeader,
+      headerComponentParams: {
+        columnKey: key,
+        filterValue: columnFilters[key] || "",
+        onFilter: onColumnFilter,
+        onSort,
+        sortBy,
+        sortOrder,
+        sortable: sortableColumns.includes(key),
+      },
+      cellClass: [
+        moneyColumns.includes(key) ? "explorer-grid-money" : "",
+        key === "debit" ? "explorer-debit" : "",
+        key === "credit" ? "explorer-credit" : "",
+        key === "transaction_date" ? "explorer-cell-date" : "",
+      ],
+      cellStyle: ({ data }) =>
+        key === "transaction_date" && data.origin_import_batch?.color
+          ? { borderLeft: `3px solid ${data.origin_import_batch.color}` }
+          : undefined,
+      cellRenderer: ({ data }) => {
+        if (key === "transaction_date") return formatDate(data.transaction_date);
+        if (key === "period") return <span className="explorer-period-badge">{data.period}</span>;
+        if (key === "department") return data.department?.name || "-";
+        if (key === "account") return data.account?.code || "-";
+        if (key === "description")
+          return (
+            <>
+              {data.record_type === "opening_balance" && (
+                <span className="explorer-opening-tag">Saldo Awal</span>
+              )}
+              {data.description || "-"}
+            </>
+          );
+        if (moneyColumns.includes(key)) return formatMoney(data[key]);
+        return data[key] || "-";
+      },
+    })),
+  ];
+
+  function rememberColumns(event) {
+    columnStateRef.current = event.api
+      .getColumnState()
+      .map(({ colId, width }) => ({ colId, width, flex: null }));
+  }
+
+  return (
+    <div className="explorer-grid">
+      <AgGridReact
+        theme={theme}
+        rowData={rows}
+        columnDefs={columns}
+        defaultColDef={{ sortable: false, resizable: true }}
+        getRowId={({ data }) => data.id}
+        getRowClass={({ data }) =>
+          data.record_type === "opening_balance" ? "explorer-grid-opening" : ""
+        }
+        domLayout="autoHeight"
+        overlayNoRowsTemplate="<span>Tidak ada transaksi yang cocok dengan filter.</span>"
+        maintainColumnOrder
+        onGridReady={(event) => {
+          if (columnStateRef.current)
+            event.api.applyColumnState({ state: columnStateRef.current, applyOrder: true });
+        }}
+        onColumnMoved={(event) => {
+          if (event.finished && event.source === "uiColumnMoved") rememberColumns(event);
+        }}
+        onColumnResized={(event) => {
+          if (event.finished && event.source === "uiColumnResized") rememberColumns(event);
+        }}
+      />
+    </div>
+  );
+}

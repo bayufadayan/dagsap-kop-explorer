@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { cast, col, fn, Op, where as sqlWhere } from 'sequelize';
 
 import { db } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
@@ -79,16 +79,19 @@ function viewFilters(actor) {
 }
 
 function hasDetailFilters(filters = {}) {
-  return [
-    'period',
-    'department_id',
-    'account_id',
-    'record_type',
-    'q',
-    'date_from',
-    'date_to',
-    'depo_cabang',
-  ].some((key) => filters[key]);
+  return (
+    Boolean(Object.keys(filters.column_filters || {}).length) ||
+    [
+      'period',
+      'department_id',
+      'account_id',
+      'record_type',
+      'q',
+      'date_from',
+      'date_to',
+      'depo_cabang',
+    ].some((key) => filters[key])
+  );
 }
 
 async function getReportBalanceSummary(actor, filters) {
@@ -166,6 +169,43 @@ async function resolveReportWhere(actor, filters) {
 
 function filterConditions(filters) {
   const where = {};
+  const columnNames = {
+    transaction_date: 'transaction_date',
+    period: 'period',
+    pic_name: 'pic_name',
+    department: 'department_name_snapshot',
+    account: 'account_code_snapshot',
+    description: 'description',
+    reference_no: 'reference_no',
+    debit: 'debit',
+    credit: 'credit',
+    reported_balance: 'reported_balance',
+    depo_cabang: 'depo_cabang',
+    asal_kop: 'asal_kop',
+  };
+  if (filters.column_filters) {
+    where[Op.and] = Object.entries(filters.column_filters)
+      .filter(([, filter]) => (typeof filter === 'string' ? filter : filter.value).trim())
+      .map(([key, filter]) => {
+        const operator = typeof filter === 'string' ? 'contains' : filter.operator;
+        let term = (typeof filter === 'string' ? filter : filter.value).trim();
+        if (['debit', 'credit', 'reported_balance'].includes(key)) {
+          if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(term)) term = term.replace(/\./g, '');
+          term = term.replace(',', '.');
+          if (operator === 'equals' && /^\d+(\.\d{1,2})?$/.test(term)) {
+            const [whole, decimals = ''] = term.split('.');
+            term = `${whole}.${decimals.padEnd(2, '0')}`;
+          }
+        }
+        const escaped = term.replace(/[\\%_]/g, '\\$&');
+        const pattern = operator === 'equals' ? escaped
+          : operator === 'startsWith' ? `${escaped}%`
+          : operator === 'endsWith' ? `%${escaped}` : `%${escaped}%`;
+        return sqlWhere(fn('COALESCE', cast(col(`transactions.${columnNames[key]}`), 'CHAR'), ''), {
+          [operator === 'notContains' ? Op.notLike : Op.like]: pattern,
+        });
+      });
+  }
   if (filters.period) where.period = filters.period;
   if (filters.department_id) where.department_id = filters.department_id;
   if (filters.account_id) where.account_id = filters.account_id;

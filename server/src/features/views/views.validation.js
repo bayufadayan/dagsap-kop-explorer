@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { columnFiltersSchema } from '../explorer/explorer.validation.js';
+
 export const savedViewIdSchema = z.string().uuid();
 
 const date = z
@@ -23,6 +25,7 @@ const filtersSchema = z
     date_to: z.union([z.literal(''), date]),
     record_type: z.enum(['', 'transaction', 'opening_balance']),
     q: z.string().max(150),
+    column_filters: columnFiltersSchema.optional(),
   })
   .strict()
   .refine(

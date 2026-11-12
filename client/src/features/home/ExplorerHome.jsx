@@ -75,6 +75,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [draftSearch, setDraftSearch] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [page, setPage] = useState(1);
+  const [columnFilters, setColumnFilters] = useState({});
   const [viewMode, setViewMode] = useState("table");
   const [chartDimension, setChartDimension] = useState("month");
   const [chartMetric, setChartMetric] = useState("compare");
@@ -104,6 +105,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const filterParams = Object.fromEntries(
     Object.entries(filters).filter(([, value]) => value !== ""),
   );
+  if (Object.keys(columnFilters).length)
+    filterParams.column_filters = JSON.stringify(columnFilters);
   const optionsParams = {
     ...(filters.year && { year: filters.year }),
     ...(filters.month && { month: filters.month }),
@@ -158,6 +161,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     queryFn: () =>
       getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }),
     enabled: canView,
+    placeholderData: (previous) => previous,
   });
 
   async function handleLogout() {
@@ -210,6 +214,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function resetFilters() {
+    setColumnFilters({});
     setFilters({
       year: "",
       month: "",
@@ -253,7 +258,9 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function applySavedView(config, name) {
-    setFilters({ asal_kop: "", depo_cabang: "", ...config.filters });
+    const { column_filters: savedColumnFilters, ...savedFilters } = config.filters;
+    setColumnFilters(savedColumnFilters || {});
+    setFilters({ asal_kop: "", depo_cabang: "", ...savedFilters });
     setDraftSearch(config.filters.q || "");
     setSortBy(config.sort_by);
     setSortOrder(config.sort_order);
@@ -607,6 +614,23 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                     sortBy={sortBy}
                     sortOrder={sortOrder}
                     onSort={handleSort}
+                    columnFilters={columnFilters}
+                    onClearColumnFilters={() => {
+                      setColumnFilters({});
+                      setPage(1);
+                      setActiveViewName("");
+                    }}
+                    filtering={transactionsQuery.isFetching && !transactionsQuery.isPending}
+                    onColumnFilter={(key, value) => {
+                      setColumnFilters((current) => {
+                        const next = { ...current };
+                        if (value) next[key] = value;
+                        else delete next[key];
+                        return next;
+                      });
+                      setPage(1);
+                      setActiveViewName("");
+                    }}
                     onPage={setPage}
                     onDetail={setDetailId}
                     hasReports={Boolean(reportsQuery.data?.length)}
@@ -703,7 +727,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       )}
       {showViews && (
         <SavedViewsPanel
-          filters={filters}
+          filters={{ ...filters, column_filters: columnFilters }}
           sortBy={sortBy}
           sortOrder={sortOrder}
           showAdvanced={showAdvanced}

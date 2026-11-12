@@ -18,6 +18,8 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.83.0",
+    "ag-grid-community": "^36.3.0",
+    "ag-grid-react": "^36.3.0",
     "axios": "^1.10.0",
     "bootstrap": "^5.3.3",
     "exceljs": "^4.4.0",

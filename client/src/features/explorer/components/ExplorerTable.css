@@ -38,6 +38,8 @@
 .explorer-table-heading-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -53,6 +55,202 @@
   width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+}
+
+.explorer-grid {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.explorer-grid .ag-header-cell {
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.explorer-grid .ag-header-cell-comp-wrapper {
+  width: 100%;
+  min-width: 0;
+}
+
+.explorer-grid .ag-header-cell .ag-react-container {
+  width: 100%;
+}
+
+.explorer-grid .ag-cell {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  line-height: normal;
+}
+
+.explorer-grid .ag-cell-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-grid .ag-react-container {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.explorer-grid .explorer-period-badge {
+  height: auto;
+  line-height: normal;
+}
+
+.explorer-grid .explorer-grid-money {
+  justify-content: flex-end;
+}
+
+.explorer-grid .explorer-grid-header-money .ag-header-cell-comp-wrapper {
+  margin-left: auto;
+}
+
+.explorer-grid-sort {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.explorer-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+.explorer-grid-header-label,
+.explorer-grid-sort span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-grid-sort {
+  min-width: 0;
+}
+
+.explorer-grid-filter-trigger {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #52665a;
+  cursor: pointer;
+}
+
+.explorer-grid-filter-trigger:hover,
+.explorer-grid-filter-trigger.is-active {
+  background: #d7eadd;
+  color: #075c32;
+}
+
+.explorer-grid-filter-trigger:focus-visible,
+.explorer-grid-sort:focus-visible,
+.explorer-grid-filter-popover :focus-visible {
+  outline: 2px solid #087c43;
+  outline-offset: 1px;
+}
+
+.explorer-grid-filter-popover {
+  position: fixed;
+  z-index: 2000;
+  width: min(280px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #c8d5cc;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 8px 24px #1d352323;
+  color: #24392e;
+  font-size: 13px;
+}
+
+.explorer-grid-filter-heading,
+.explorer-grid-filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.explorer-grid-filter-heading button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #52665a;
+}
+
+.explorer-grid-filter-popover label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.explorer-grid-filter-popover input,
+.explorer-grid-filter-popover select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #b8c9bf;
+  border-radius: 5px;
+  background: #fff;
+  color: #24392e;
+  font-weight: 400;
+}
+
+.explorer-grid-filter-actions button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #aabdb1;
+  border-radius: 5px;
+  background: #fff;
+  color: #24392e;
+}
+
+.explorer-grid-filter-actions button[type="submit"] {
+  border-color: #087c43;
+  background: #087c43;
+  color: #fff;
+}
+
+.explorer-grid .explorer-row-detail {
+  height: 44px;
+  max-height: 44px;
+}
+
+.explorer-grid .explorer-grid-opening .ag-cell {
+  background: #e4f2e8;
+}
+
+.explorer-grid .explorer-grid-opening.ag-row-hover .ag-cell {
+  background: #d9ebdf;
 }
 
 .explorer-data-table {
@@ -287,6 +485,7 @@
 
   .explorer-table-heading {
     padding: 16px 14px 14px;
+    flex-wrap: wrap;
   }
 
   .explorer-data-status {
