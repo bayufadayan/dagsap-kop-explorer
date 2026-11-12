@@ -359,9 +359,19 @@ export async function commitOfficialImport(actor, id, input) {
       if (!allRows.length || allRows.length !== batch.total_rows)
         throw new AppError('Draft tidak lengkap', 409, 'IMPORT_INCOMPLETE_DRAFT');
       const overrides = new Map(input.row_decisions.map((item) => [item.row_id, item]));
+      const resetIds = new Set(input.row_decision_resets);
+      const bulkOverrides = new Map(
+        input.bulk_row_decisions.map((item) => [item.match_status, item.decision])
+      );
+      const rowIds = new Set(allRows.map((row) => row.id));
       if (
         overrides.size !== input.row_decisions.length ||
-        input.row_decisions.some((item) => !allRows.some((row) => row.id === item.row_id))
+        resetIds.size !== input.row_decision_resets.length ||
+        bulkOverrides.size !== input.bulk_row_decisions.length ||
+        input.row_decisions.some(
+          (item) => !rowIds.has(item.row_id) || resetIds.has(item.row_id)
+        ) ||
+        input.row_decision_resets.some((rowId) => !rowIds.has(rowId))
       ) {
         throw new AppError(
           'Keputusan mengandung baris duplikat atau asing',
@@ -772,7 +782,20 @@ export async function commitOfficialImport(actor, id, input) {
             matched_transaction_id: null,
             match_details: { source: 'existing_opening_balance' },
           };
-        const choice = overrides.get(item.id);
+        const bulkDecision = bulkOverrides.get(item.match_status);
+        const choice =
+          overrides.get(item.id) ||
+          (!resetIds.has(item.id) && bulkDecision
+            ? {
+                decision: bulkDecision,
+                ...(bulkDecision === 'overwrite'
+                  ? {
+                      expected_transaction_version:
+                        item.match_details?.expected_transaction_version,
+                    }
+                  : {}),
+              }
+            : null);
         const decision = choice?.decision || defaultRowDecision(match.match_status);
         if (decision === 'pending')
           throw new AppError(

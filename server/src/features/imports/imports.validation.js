@@ -174,6 +174,32 @@ export const commitImportSchema = z
       )
       .max(20000)
       .default([]),
+    row_decision_resets: z.array(z.string().uuid()).max(20000).default([]),
+    bulk_row_decisions: z
+      .array(
+        z
+          .object({
+            match_status: z.enum([
+              'new',
+              'exact_duplicate',
+              'ambiguous',
+              'historical_match',
+              'period_candidate',
+              'amount_candidate',
+            ]),
+            decision: z.enum([
+              'skip',
+              'keep_database',
+              'reject',
+              'insert',
+              'insert_as_new',
+              'overwrite',
+            ]),
+          })
+          .strict()
+      )
+      .max(6)
+      .default([]),
     acknowledge_unverifiable: z.boolean().default(false),
     override_reason: z.string().trim().max(1000).optional(),
   })

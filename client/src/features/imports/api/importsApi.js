@@ -21,8 +21,10 @@ export async function prepareOfficialImport(file, configuration) {
   return response.data.data;
 }
 
-export async function getOfficialImportRows(batchId, page = 1, limit = 50, filter = "all") {
-  const response = await api.get(`/imports/${batchId}/rows`, { params: { page, limit, filter } });
+export async function getOfficialImportRows(batchId, page = 1, limit = 50, filter = "all", issue) {
+  const response = await api.get(`/imports/${batchId}/rows`, {
+    params: { page, limit, filter, ...(issue ? { issue } : {}) },
+  });
   return { rows: response.data.data, pagination: response.data.meta };
 }
 

@@ -324,6 +324,17 @@ export async function prepareOfficialImport(actor, file, fields) {
     summaries[match.match_status]++;
     return { ...row, ...match };
   });
+  const issueCounts = new Map();
+  for (const row of items) {
+    for (const issue of new Set(row.issues)) {
+      issueCounts.set(issue, (issueCounts.get(issue) || 0) + 1);
+    }
+  }
+  const issueSummaries = [...issueCounts]
+    .map(([issue, count]) => ({ issue, count }))
+    .sort(
+      (left, right) => right.count - left.count || left.issue.localeCompare(right.issue)
+    );
   const openingRows = parsed.rows.filter((row) => row.record_type === 'opening_balance');
   const previousPeriodBalanceCheck = inspectPreviousPeriodBalance(
     openingRows.length === 1 ? openingRows[0].reported_balance : null,
@@ -418,6 +429,7 @@ export async function prepareOfficialImport(actor, file, fields) {
     status: 'review',
     report: { year: fields.report_year, month: fields.report_month },
     counts: { rows: items.length, manual: manualRows.length, ...summaries },
+    issue_summaries: issueSummaries,
     reconciliation,
     master_conflicts_count: items.filter(
       (row) =>
@@ -449,47 +461,76 @@ export async function getImportDraft(actor, id) {
   };
 }
 
-export async function getImportDraftRows(actor, id, page, limit, filter = 'all') {
+export async function getImportDraftRows(
+  actor,
+  id,
+  page,
+  limit,
+  filter = 'all',
+  issueMessage = ''
+) {
   const batch = await db.import_batches.findByPk(id);
   if (!batch || !canAccessBatch(actor, batch))
     throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
   const where = { import_batch_id: id };
+  const conditions = [];
   if (filter === 'manual') {
-    where[Op.and] = sequelize.where(
-      sequelize.fn(
-        'JSON_UNQUOTE',
-        sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.source')
-      ),
-      'manual'
+    conditions.push(
+      sequelize.where(
+        sequelize.fn(
+          'JSON_UNQUOTE',
+          sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.source')
+        ),
+        'manual'
+      )
     );
   } else if (filter === 'master_conflicts') {
-    where[Op.or] = [
-      sequelize.where(
-        sequelize.fn(
-          'JSON_SEARCH',
-          sequelize.col('validation_issues'),
-          'one',
-          '%belum terdaftar%'
+    conditions.push({
+      [Op.or]: [
+        sequelize.where(
+          sequelize.fn(
+            'JSON_SEARCH',
+            sequelize.col('validation_issues'),
+            'one',
+            '%belum terdaftar%'
+          ),
+          { [Op.ne]: null }
         ),
-        { [Op.ne]: null }
-      ),
-      sequelize.where(
-        sequelize.fn(
-          'JSON_SEARCH',
-          sequelize.col('validation_issues'),
-          'one',
-          '%nonaktif%'
+        sequelize.where(
+          sequelize.fn(
+            'JSON_SEARCH',
+            sequelize.col('validation_issues'),
+            'one',
+            '%nonaktif%'
+          ),
+          { [Op.ne]: null }
         ),
-        { [Op.ne]: null }
-      ),
-      sequelize.where(
-        sequelize.fn('JSON_EXTRACT', sequelize.col('normalized_data'), '$.master_warning'),
-        { [Op.ne]: null }
-      ),
-    ];
+        sequelize.where(
+          sequelize.fn(
+            'JSON_EXTRACT',
+            sequelize.col('normalized_data'),
+            '$.master_warning'
+          ),
+          { [Op.ne]: null }
+        ),
+      ],
+    });
   } else if (filter !== 'all') {
     where.match_status = filter;
   }
+  if (issueMessage) {
+    conditions.push(
+      sequelize.where(
+        sequelize.fn(
+          'JSON_CONTAINS',
+          sequelize.col('validation_issues'),
+          JSON.stringify(issueMessage)
+        ),
+        1
+      )
+    );
+  }
+  if (conditions.length) where[Op.and] = conditions;
   const result = await db.import_rows.findAndCountAll({
     where,
     order: [['row_number', 'ASC']],

@@ -86,6 +86,7 @@ importsRoutes.get('/:id/rows', authorize('imports.create'), async (req, res) => 
           'master_conflicts',
         ])
         .default('all'),
+      issue: z.string().trim().min(1).max(300).optional(),
     })
     .strict()
     .parse(req.query);
@@ -94,7 +95,8 @@ importsRoutes.get('/:id/rows', authorize('imports.create'), async (req, res) => 
     importIdSchema.parse(req.params.id),
     options.page,
     options.limit,
-    options.filter
+    options.filter,
+    options.issue
   );
   return res.json({
     success: true,
