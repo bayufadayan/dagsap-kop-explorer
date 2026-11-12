@@ -38,7 +38,7 @@
 
 .kop-import-manual-table thead th {
   color: var(--kop-muted);
-  background: #f1f4f1;
+  background: #e7ece8;
   white-space: nowrap;
 }
 
@@ -74,7 +74,7 @@
   height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--kop-line);
+  border: 1px solid var(--kop-line-strong);
   border-radius: 7px;
   background: var(--kop-paper);
   color: #8f4039;

@@ -23,6 +23,10 @@
   background: var(--kop-paper);
   box-shadow: var(--kop-shadow-dialog);
   color: var(--kop-ink);
+  --kop-ink-soft: #34453b;
+  --kop-muted: #4f5e54;
+  --kop-line: #b0bdb4;
+  --kop-line-strong: #84948a;
 }
 
 .kop-import-dialog button {
@@ -67,7 +71,7 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--kop-line);
+  border: 1px solid var(--kop-line-strong);
   border-radius: var(--kop-radius-control);
   background: var(--kop-paper);
   color: var(--kop-ink-soft);
@@ -280,8 +284,15 @@
 .kop-import-mapping select {
   min-height: 44px;
   margin-top: 6px;
+  border-color: var(--kop-line-strong);
   color: var(--kop-ink);
   font-size: 12px;
+}
+
+.kop-import-dialog .form-select,
+.kop-import-dialog .form-control {
+  border-color: var(--kop-line-strong);
+  color: var(--kop-ink);
 }
 
 .kop-import-map-header {
@@ -324,8 +335,8 @@
   padding: 6px 8px;
   border: 1px solid var(--kop-line);
   border-radius: 6px;
-  background: #f2f4f1;
-  color: var(--kop-ink-soft);
+  background: #e7ece8;
+  color: var(--kop-ink);
   font-size: 11px;
   font-weight: 700;
 }
@@ -364,6 +375,7 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  --bs-table-border-color: var(--kop-line);
 }
 
 .kop-import-table-wrap thead {
@@ -375,8 +387,8 @@
 .kop-import-table-wrap th {
   padding: 11px 10px;
   border-bottom-color: var(--kop-line-strong);
-  background: #edf0ec;
-  color: #536058;
+  background: #e7ece8;
+  color: #34473b;
 }
 
 .kop-import-table-wrap td {
@@ -571,6 +583,26 @@
   }
 }
 
+.kop-import-dialog .text-secondary {
+  color: var(--kop-muted) !important;
+}
+
+.kop-import-dialog .text-danger {
+  color: var(--kop-danger) !important;
+}
+
+.kop-import-dialog .text-success {
+  color: var(--kop-green-dark) !important;
+}
+
+.kop-import-dialog .btn-outline-secondary {
+  --bs-btn-color: #34453b;
+  --bs-btn-border-color: #84948a;
+  --bs-btn-hover-color: var(--kop-ink);
+  --bs-btn-hover-bg: #e7ece8;
+  --bs-btn-hover-border-color: #34453b;
+}
+
 @media (max-width: 520px) {
   .kop-import-overlay {
     padding: 0;
@@ -619,7 +651,7 @@
 }
 .kop-import-row-editor {
   padding: 1rem;
-  border: 1px solid #cddbd2;
+  border: 1px solid var(--kop-line-strong);
   border-radius: 8px;
   margin: 1rem 0;
 }
