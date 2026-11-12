@@ -31,13 +31,17 @@ export function serializeTransaction(model, actor) {
     period: row.period,
     record_type: row.record_type,
     pic_name: row.pic_name,
-    department: row.department_id
+    department:
+      row.department_id || (row.record_type === 'opening_balance' && row.department_name_snapshot)
       ? {
           id: row.department_id,
           name: row.department_name_snapshot || row.department?.name || '-',
         }
       : null,
-    account: row.account_id
+    account:
+      row.account_id ||
+      (row.record_type === 'opening_balance' &&
+        (row.account_code_snapshot || row.account_name_snapshot))
       ? {
           id: row.account_id,
           code: row.account_code_snapshot || row.account?.code || '',

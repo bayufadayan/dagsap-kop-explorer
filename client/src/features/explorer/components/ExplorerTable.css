@@ -143,7 +143,11 @@
 }
 
 .explorer-opening-row td {
-  background: #f5f8f4;
+  background: #e4f2e8;
+}
+
+.explorer-data-table tbody tr.explorer-opening-row:hover td {
+  background: #d9ebdf;
 }
 
 .explorer-debit {
@@ -175,7 +179,7 @@
 }
 
 .explorer-opening-row .explorer-action-cell {
-  background: #f5f8f4;
+  background: #e4f2e8;
 }
 
 .explorer-row-detail {

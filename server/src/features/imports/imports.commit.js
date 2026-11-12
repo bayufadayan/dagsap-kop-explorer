@@ -730,6 +730,8 @@ export async function commitOfficialImport(actor, id, input) {
         } else {
           row.account_id = null;
           row.department_id = null;
+          row.account_name_snapshot = row.account_name || null;
+          row.department_name_snapshot = row.department_name || null;
         }
         row.exact_fingerprint = transactionFingerprint(row, expectedYear, expectedMonth);
         row.revision_fingerprint = transactionFingerprint(
