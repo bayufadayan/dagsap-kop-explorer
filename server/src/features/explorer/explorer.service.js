@@ -282,7 +282,19 @@ export async function getSummary(actor, filters) {
       balance_summary: null,
     };
   }
-  const totals = await explorerRepository.summarize(where);
+  const [totals, sources] = await Promise.all([
+    explorerRepository.summarize(where),
+    actor.permissions.includes('imports.history.view')
+      ? explorerRepository.findBalanceSources(where)
+      : Promise.resolve([]),
+  ]);
+  const batchIds = sources.map((source) => source.origin_import_batch_id).filter(Boolean);
+  const batches = batchIds.length
+    ? await db.import_batches.findAll({
+        where: { id: { [Op.in]: batchIds } },
+        attributes: ['id', 'filename', 'asal_kop'],
+      })
+    : [];
   const debit = decimalToCents(totals?.total_debit);
   const credit = decimalToCents(totals?.total_credit);
   return {
@@ -291,6 +303,9 @@ export async function getSummary(actor, filters) {
     total_credit: centsToDecimal(credit),
     net_movement: centsToDecimal(debit - credit),
     balance_summary: await getReportBalanceSummary(actor, filters),
+    source_files: batches.every((batch) => canAccessOrigin(actor, batch.asal_kop))
+      ? batches.map((batch) => ({ id: batch.id, filename: batch.filename }))
+      : [],
   };
 }
 

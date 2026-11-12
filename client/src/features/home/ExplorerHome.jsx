@@ -132,6 +132,12 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     queryFn: () => getExplorerSummary(summaryFilters),
     enabled: canView && canShowSummary,
   });
+  const sourceFiles = summaryQuery.data?.source_files || [];
+  const selectedPeriod = canShowSummary
+    ? new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(
+        new Date(Number(filters.year), Number(filters.month) - 1, 1),
+      )
+    : "";
   const chartQuery = useQuery({
     queryKey: ["explorer-chart", filterParams, chartDimension],
     queryFn: () => getExplorerChart({ ...filterParams, dimension: chartDimension }),
@@ -476,8 +482,19 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           <>
             <div className="workspace-context">
               <div>
-                <h1 className="workspace-title">Data Explorer</h1>
+                <h1 className="workspace-title">
+                  Data Explorer{canShowSummary ? ` (KOP ${filters.asal_kop} · ${selectedPeriod})` : ""}
+                </h1>
                 <p>{reportsQuery.data?.length || 0} laporan · Kas Operasional Pusat</p>
+                {canShowSummary && sourceFiles.length === 1 && (
+                  <p className="workspace-source-file">File Excel: {sourceFiles[0].filename}</p>
+                )}
+                {canShowSummary && sourceFiles.length > 1 && (
+                  <details className="workspace-source-files">
+                    <summary>{sourceFiles.length} file Excel</summary>
+                    <ul>{sourceFiles.map((file) => <li key={file.id}>{file.filename}</li>)}</ul>
+                  </details>
+                )}
                 {activeViewName && (
                   <div className="kop-active-view">
                     <Bookmark size={13} /> View aktif: {activeViewName}{" "}
