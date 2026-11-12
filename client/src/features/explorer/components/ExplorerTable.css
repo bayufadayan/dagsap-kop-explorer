@@ -152,13 +152,13 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #52665a;
+  color: #34473b;
   cursor: pointer;
 }
 
 .explorer-grid-filter-trigger:hover,
 .explorer-grid-filter-trigger.is-active {
-  background: #d7eadd;
+  background: #cfe3d4;
   color: #075c32;
 }
 
@@ -178,7 +178,7 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid #c8d5cc;
+  border: 1px solid #84948a;
   border-radius: 9px;
   background: #fff;
   box-shadow: 0 8px 24px #1d352323;
@@ -218,7 +218,7 @@
   min-width: 0;
   min-height: 38px;
   padding: 7px 9px;
-  border: 1px solid #b8c9bf;
+  border: 1px solid #84948a;
   border-radius: 5px;
   background: #fff;
   color: #24392e;
@@ -228,7 +228,7 @@
 .explorer-grid-filter-actions button {
   min-height: 36px;
   padding: 6px 12px;
-  border: 1px solid #aabdb1;
+  border: 1px solid #84948a;
   border-radius: 5px;
   background: #fff;
   color: #24392e;
@@ -246,11 +246,11 @@
 }
 
 .explorer-grid .explorer-grid-opening .ag-cell {
-  background: #e4f2e8;
+  background: #cfe5d4;
 }
 
 .explorer-grid .explorer-grid-opening.ag-row-hover .ag-cell {
-  background: #d9ebdf;
+  background: #c0ddc8;
 }
 
 .explorer-data-table {
@@ -349,11 +349,11 @@
 }
 
 .explorer-debit {
-  color: #146d42 !important;
+  color: #0d6238 !important;
 }
 
 .explorer-credit {
-  color: #9c463e !important;
+  color: #9d352d !important;
 }
 
 .explorer-action-heading,
@@ -378,6 +378,10 @@
 
 .explorer-opening-row .explorer-action-cell {
   background: #e4f2e8;
+}
+
+.explorer-grid .explorer-row-detail {
+  border-color: #84948a;
 }
 
 .explorer-row-detail {
