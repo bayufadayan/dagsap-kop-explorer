@@ -225,14 +225,11 @@ export function parseAmount(value) {
     value = value.result;
   }
   if (typeof value === "number") {
-    if (
-      !Number.isFinite(value) ||
-      Math.abs(value) >= Number.MAX_SAFE_INTEGER ||
-      !/^-?\d+(?:\.\d{1,2})?$/.test(String(value))
-    )
-      return null;
-    const [whole, fraction = ""] = String(value).split(".");
-    return `${whole}.${fraction.padEnd(2, "0")}`;
+    if (!Number.isFinite(value) || Math.abs(value) >= Number.MAX_SAFE_INTEGER) return null;
+    const rounded = Number(value.toFixed(2));
+    const tolerance = Math.min(Number.EPSILON * Math.max(1, Math.abs(value)) * 2, 0.000001);
+    if (Math.abs(value - rounded) > tolerance) return null;
+    return rounded.toFixed(2);
   }
   let input = String(value)
     .trim()
