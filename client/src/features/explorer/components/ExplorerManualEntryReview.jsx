@@ -2,7 +2,7 @@ import "./ExplorerManualEntryReview.css";
 
 import { ExternalLink } from "lucide-react";
 
-import { formatDate, formatMoney } from "../helper/explorerFormat";
+import { formatDate, formatMoney, formatMoneyInput } from "../helper/explorerFormat";
 
 const STATUS_LABELS = {
   new: "Baru",
@@ -119,8 +119,9 @@ export default function ExplorerManualEntryReview({
                     )}
                     {row.status === "invalid" && amountIssue && inputRow && (
                       <p className="explorer-manual-entered-amount">
-                        Nominal yang diisi: Debet {inputRow.debit || "(kosong)"} · Kredit{" "}
-                        {inputRow.credit || "(kosong)"}
+                        Nominal yang diisi: Debet{" "}
+                        {inputRow.debit ? formatMoneyInput(inputRow.debit) : "(kosong)"} · Kredit{" "}
+                        {inputRow.credit ? formatMoneyInput(inputRow.credit) : "(kosong)"}
                       </p>
                     )}
                     {row.status !== "invalid" && row.master_issues?.length > 0 && (

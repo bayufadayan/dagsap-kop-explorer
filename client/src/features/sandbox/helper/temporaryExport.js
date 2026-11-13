@@ -1,3 +1,5 @@
+import { formatMoneyInput } from "../../explorer/helper/explorerFormat.js";
+
 export async function createTemporaryWorkbook(rows, columns) {
   const imported = await import("exceljs");
   const ExcelJS = imported.default || imported;
@@ -13,7 +15,11 @@ export async function createTemporaryWorkbook(rows, columns) {
       Object.fromEntries(
         columns.map(({ key }) => [
           key,
-          key === "issues" ? row.issues.join("; ") || "Valid" : (row[key] ?? ""),
+          key === "issues"
+            ? row.issues.join("; ") || "Valid"
+            : ["debit", "credit", "reported_balance"].includes(key) && row[key] != null
+              ? formatMoneyInput(row[key])
+              : (row[key] ?? ""),
         ]),
       ),
     );

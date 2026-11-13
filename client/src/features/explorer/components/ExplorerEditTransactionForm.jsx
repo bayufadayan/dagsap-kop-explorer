@@ -5,7 +5,12 @@ import { useState } from "react";
 
 import { getMasterData } from "../../masters/api/mastersApi";
 import { updateTransaction } from "../api/explorerApi";
-import { getApiErrorMessage } from "../helper/explorerFormat";
+import {
+  formatMoneyInput,
+  getApiErrorMessage,
+  getMoneyInputCaretPosition,
+  parseMoneyInput,
+} from "../helper/explorerFormat";
 import TransactionMasterSelect from "./TransactionMasterSelect";
 
 export default function ExplorerEditTransactionForm({ transaction, onCancel, onSaved }) {
@@ -63,6 +68,15 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
   function setField(field, value) {
     setForm((previous) => ({ ...previous, [field]: value }));
     setErrorMessage("");
+  }
+
+  function updateAmount(field, event) {
+    const input = event.target;
+    const raw = input.value;
+    const value = parseMoneyInput(raw);
+    const caret = getMoneyInputCaretPosition(raw, input.selectionStart, formatMoneyInput(value));
+    setField(field, value);
+    window.requestAnimationFrame(() => input.setSelectionRange(caret, caret));
   }
 
   const visibleAccounts = accounts.data?.rows || [];
@@ -215,9 +229,9 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             type="text"
             inputMode="decimal"
             required
-            value={form.debit}
-            onChange={(event) => setField("debit", event.target.value)}
-            placeholder="0.00"
+            value={formatMoneyInput(form.debit)}
+            onChange={(event) => updateAmount("debit", event)}
+            placeholder="0"
           />
         </label>
         <label>
@@ -226,9 +240,9 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             type="text"
             inputMode="decimal"
             required
-            value={form.credit}
-            onChange={(event) => setField("credit", event.target.value)}
-            placeholder="0.00"
+            value={formatMoneyInput(form.credit)}
+            onChange={(event) => updateAmount("credit", event)}
+            placeholder="0"
           />
         </label>
         <label className="explorer-edit-full">
@@ -245,8 +259,8 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
         </label>
       </div>
       <p className="explorer-edit-hint">
-        Gunakan titik untuk desimal (contoh: 12500.50), tanpa pemisah ribuan. PIC harus terdaftar
-        pada departemen terpilih.
+        Nominal memakai titik untuk ribuan dan koma untuk desimal (contoh: 12.500,50). PIC harus
+        terdaftar pada departemen terpilih.
       </p>
       {(accounts.isError || departments.isError) && (
         <div className="alert alert-warning small">

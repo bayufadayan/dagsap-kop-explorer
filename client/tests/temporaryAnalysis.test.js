@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { parseAmount } from "../src/features/imports/helper/excelInspector.js";
 import {
   buildTemporaryChart,
   buildTemporaryPivot,
@@ -119,5 +120,6 @@ test("Excel export keeps all filtered rows, selected columns, literal text and e
   const sheet = workbook.worksheets[0];
   assert.equal(sheet.columnCount, 2);
   assert.equal(sheet.getCell("A2").value, "=1+1");
-  assert.equal(sheet.getCell("B2").value, "9007199254740993.01");
+  assert.equal(sheet.getCell("B2").value, "9.007.199.254.740.993,01");
+  assert.equal(parseAmount(sheet.getCell("B2").value), "9007199254740993.01");
 });
