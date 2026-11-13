@@ -66,6 +66,7 @@ const FIELDS = [
 ];
 const WRITE_DECISIONS = new Set(["insert", "insert_as_new", "overwrite"]);
 const MASTER_FIELDS = {
+  asal_kop: "kop-origins",
   department_name: "departments",
   account_code: "accounts",
   account_name: "accounts",
@@ -456,7 +457,11 @@ export default function ExplorerManualEntry({
                                 valueField={field === "account_code" ? "code" : "name"}
                                 label={label}
                                 disabled={busy}
-                                canCreate={canManageMasters && user?.scopeType !== "report"}
+                                canCreate={
+                                  field !== "asal_kop" &&
+                                  canManageMasters &&
+                                  user?.scopeType !== "report"
+                                }
                                 departmentId={row.department_master_id}
                                 departmentName={row.department_name}
                                 invalid={Boolean(fieldError)}
@@ -468,22 +473,6 @@ export default function ExplorerManualEntry({
                                 }}
                                 onSelect={(item) => selectMaster(row.key, field, item)}
                               />
-                            ) : field === "asal_kop" && Array.isArray(user?.originScope) ? (
-                              <select
-                                id={`${fieldId}-input`}
-                                className="form-select form-select-sm"
-                                value={row.asal_kop}
-                                disabled={busy}
-                                aria-label={`Baris ${index + 1}: ${label}`}
-                                onChange={(event) => updateRow(row.key, field, event.target.value)}
-                              >
-                                <option value="">Pilih Asal KOP</option>
-                                {user.originScope.map((origin) => (
-                                  <option key={origin} value={origin}>
-                                    {origin}
-                                  </option>
-                                ))}
-                              </select>
                             ) : (
                               <input
                                 id={`${fieldId}-input`}

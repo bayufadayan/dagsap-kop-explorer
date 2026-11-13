@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "l
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuthStore } from "../../../stores/useAuthStore";
+import TransactionMasterSelect from "../../explorer/components/TransactionMasterSelect";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
 import { createMasterData, getMasterData } from "../../masters/api/mastersApi";
 import { prepareOfficialImport } from "../api/importsApi";
@@ -24,22 +25,6 @@ import ImportRowEditor from "./ImportRowEditor";
 import OfficialImportDraftResults from "./OfficialImportDraftResults";
 
 const EMPTY_BRANCHES = [];
-const KOP_NAMES = [
-  "GW",
-  "Sentul",
-  "RPA",
-  "Pabrik YK",
-  "Jateng-Bantul",
-  "Bandung",
-  "Banjarmasin",
-  "Jember",
-  "Lampung",
-  "Madiun",
-  "Semarang",
-  "Serang",
-  "Subang",
-  "Surabaya",
-];
 function normalizeName(value) {
   return String(value || "")
     .normalize("NFKC")
@@ -47,9 +32,9 @@ function normalizeName(value) {
     .replace(/\s+/g, " ")
     .toLocaleLowerCase("id-ID");
 }
-function suggestOrigin(filename) {
+function suggestOrigin(filename, names) {
   const words = ` ${filename.replace(/[^\p{L}\p{N}]+/gu, " ").toLocaleLowerCase("id-ID")} `;
-  const matches = KOP_NAMES.filter((name) =>
+  const matches = names.filter((name) =>
     words.includes(` ${name.replace(/[^\p{L}\p{N}]+/gu, " ").toLocaleLowerCase("id-ID")} `),
   );
   return matches.length === 1 ? matches[0] : "";
@@ -80,6 +65,14 @@ export default function ImportInspectorModal({ onClose }) {
   const [branchSaving, setBranchSaving] = useState(false);
   const [branchError, setBranchError] = useState("");
   const user = useAuthStore((state) => state.user);
+  const originsQuery = useQuery({
+    queryKey: ["import-kop-origins"],
+    queryFn: () => getMasterData("kop-origins", { limit: 100 }),
+  });
+  const suggestedOrigin = suggestOrigin(
+    file?.name || "",
+    (originsQuery.data?.rows || []).map((item) => item.name),
+  );
   const [previewPage, setPreviewPage] = useState(1);
   const [rowEdits, setRowEdits] = useState({});
   const [skippedRows, setSkippedRows] = useState([]);
@@ -459,55 +452,36 @@ export default function ImportInspectorModal({ onClose }) {
                 </span>
               </div>
               <div className="kop-import-controls">
-                <label>
-                  Asal KOP <span className="text-danger">*</span>
-                  {Array.isArray(user?.originScope) ? (
-                    <select
-                      className="form-select form-select-sm"
-                      value={asalKop}
-                      onChange={(event) => {
-                        setAsalKop(event.target.value);
+                <div className="kop-import-origin">
+                  <label htmlFor="import-origin">
+                    Asal KOP <span className="text-danger">*</span>
+                  </label>
+                  <TransactionMasterSelect
+                    id="import-origin"
+                    type="kop-origins"
+                    label="Asal KOP"
+                    value={asalKop}
+                    canCreate={false}
+                    popupLayer={2005}
+                    disabled={serverLoading}
+                    onSelect={(item) => {
+                      setAsalKop(item.name || "");
+                      setServerDraft(null);
+                    }}
+                  />
+                  {suggestedOrigin && !asalKop && (
+                    <button
+                      type="button"
+                      className="btn btn-link btn-sm p-0"
+                      onClick={() => {
+                        setAsalKop(suggestedOrigin);
                         setServerDraft(null);
                       }}
                     >
-                      <option value="">Pilih Asal KOP</option>
-                      {user.originScope.map((origin) => (
-                        <option key={origin} value={origin}>
-                          {origin}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      className="form-control form-control-sm"
-                      value={asalKop}
-                      maxLength={150}
-                      list="kop-origin-list"
-                      onChange={(event) => {
-                        setAsalKop(event.target.value);
-                        setServerDraft(null);
-                      }}
-                      placeholder="Pilih atau ketik asal KOP"
-                    />
+                      Gunakan saran: {suggestedOrigin}
+                    </button>
                   )}
-                  <datalist id="kop-origin-list">
-                    {KOP_NAMES.map((name) => (
-                      <option key={name} value={name} />
-                    ))}
-                  </datalist>
-                  {suggestOrigin(file.name) &&
-                    !asalKop &&
-                    (!Array.isArray(user?.originScope) ||
-                      user.originScope.includes(suggestOrigin(file.name))) && (
-                      <button
-                        type="button"
-                        className="btn btn-link btn-sm p-0"
-                        onClick={() => setAsalKop(suggestOrigin(file.name))}
-                      >
-                        Gunakan saran: {suggestOrigin(file.name)}
-                      </button>
-                    )}
-                </label>
+                </div>
                 <label>
                   Sheet
                   <select

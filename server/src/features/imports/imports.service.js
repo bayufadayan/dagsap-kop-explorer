@@ -11,6 +11,7 @@ import {
   originScopeWhere,
 } from '../../shared/originScope.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
+import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import {
   classifyImportRow,
   flagUnassignedOriginMatch,
@@ -57,6 +58,7 @@ function colorFromId(id) {
 }
 
 export async function prepareOfficialImport(actor, file, fields) {
+  fields = { ...fields, asal_kop: await resolveActiveOrigin(actor, fields.asal_kop) };
   assertOriginScope(actor, fields.asal_kop);
   if (
     !file ||

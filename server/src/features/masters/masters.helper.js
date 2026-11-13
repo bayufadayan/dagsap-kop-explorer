@@ -16,6 +16,7 @@ export const MASTER_TYPES = {
   accounts: { model: 'accounts', entityType: 'account' },
   'pic-mappings': { model: 'pic_mappings', entityType: 'pic_mapping' },
   'depo-cabang': { model: 'depo_cabang_masters', entityType: 'depo_cabang' },
+  'kop-origins': { model: 'kop_origin_masters', entityType: 'kop_origin' },
 };
 
 export function snapshotMaster(type, record) {

@@ -3,13 +3,12 @@ import "./ExplorerEditTransactionForm.css";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useAuthStore } from "../../../stores/useAuthStore";
 import { getMasterData } from "../../masters/api/mastersApi";
 import { updateTransaction } from "../api/explorerApi";
 import { getApiErrorMessage } from "../helper/explorerFormat";
+import TransactionMasterSelect from "./TransactionMasterSelect";
 
 export default function ExplorerEditTransactionForm({ transaction, onCancel, onSaved }) {
-  const user = useAuthStore((state) => state.user);
   const [form, setForm] = useState({
     transaction_date: transaction.transaction_date,
     period: transaction.period,
@@ -187,27 +186,19 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             onChange={(event) => setField("depo_cabang", event.target.value)}
           />
         </label>
-        <label>
-          Asal KOP
-          {Array.isArray(user?.originScope) ? (
-            <select
-              value={form.asal_kop}
-              onChange={(event) => setField("asal_kop", event.target.value)}
-            >
-              {user.originScope.map((origin) => (
-                <option key={origin} value={origin}>
-                  {origin}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              maxLength={150}
-              value={form.asal_kop}
-              onChange={(event) => setField("asal_kop", event.target.value)}
-            />
-          )}
-        </label>
+        <div>
+          <label htmlFor="edit-transaction-origin">Asal KOP</label>
+          <TransactionMasterSelect
+            id="edit-transaction-origin"
+            type="kop-origins"
+            label="Asal KOP"
+            value={form.asal_kop}
+            canCreate={false}
+            popupLayer={1055}
+            disabled={save.isPending}
+            onSelect={(item) => setField("asal_kop", item.name || "")}
+          />
+        </div>
         <label className="explorer-edit-full">
           Keterangan
           <textarea

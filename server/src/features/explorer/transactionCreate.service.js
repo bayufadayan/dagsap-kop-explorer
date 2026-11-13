@@ -5,7 +5,11 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
-import { assertOriginScope, originScopeWhere } from '../../shared/originScope.js';
+import {
+  assertOriginScope,
+  normalizeOrigin,
+  originScopeWhere,
+} from '../../shared/originScope.js';
 import {
   defaultRowDecision,
   validateRowDecision,
@@ -24,6 +28,7 @@ import {
   normalizeMasterName,
   snapshotMaster,
 } from '../masters/masters.helper.js';
+import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import { snapshotTransaction } from './transactionEdit.service.js';
 
 function checkReportScope(actor, report) {
@@ -81,6 +86,7 @@ async function prepareManualRows(
     branches: new Map(),
   };
   const accountNameConflicts = new Set();
+  const origins = new Map();
 
   for (const row of prepared) {
     row.master_issue = false;
@@ -88,6 +94,17 @@ async function prepareManualRows(
     row.master_issues = [];
     row.master_refs = { accounts: [], departments: [], pics: [], branches: [] };
     row.field_errors = {};
+    row.asal_kop = input.rows[row.row_number - 1].asal_kop || '';
+    try {
+      const key = normalizeOrigin(row.asal_kop);
+      if (!origins.has(key))
+        origins.set(key, resolveActiveOrigin(actor, row.asal_kop, transaction));
+      row.asal_kop = await origins.get(key);
+    } catch (error) {
+      if (error.code !== 'ORIGIN_MASTER_REQUIRED') throw error;
+      row.field_errors.asal_kop = error.message;
+      row.issues.push(error.message);
+    }
     if (row.record_type === 'opening_balance') {
       row.issues.push('Saldo awal ditambahkan melalui proses import Excel');
       continue;

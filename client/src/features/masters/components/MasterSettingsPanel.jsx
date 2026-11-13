@@ -100,7 +100,7 @@ export default function MasterSettingsPanel({ onClose }) {
           <div>
             <span className="master-panel-eyebrow">Settings / Referensi Data</span>
             <h2 id="master-panel-title">Master Data</h2>
-            <p>Kelola akun, departemen, PIC, dan Depo/Cabang untuk import Excel.</p>
+            <p>Kelola akun, departemen, PIC, Depo/Cabang, dan Asal KOP.</p>
           </div>
           <button
             type="button"
@@ -145,6 +145,13 @@ export default function MasterSettingsPanel({ onClose }) {
                 onClick={() => switchType("depo-cabang")}
               >
                 <Building2 size={17} /> Depo/Cabang
+              </button>
+              <button
+                type="button"
+                className={type === "kop-origins" ? "active" : ""}
+                onClick={() => switchType("kop-origins")}
+              >
+                <Building2 size={17} /> Asal KOP
               </button>
             </nav>
             <div className="master-panel-body">
@@ -195,6 +202,7 @@ export default function MasterSettingsPanel({ onClose }) {
                     <button
                       type="button"
                       className="btn btn-kop btn-sm master-add"
+                      disabled={type === "kop-origins" && user?.originScope !== null}
                       onClick={() => openEditor(null)}
                     >
                       <Plus size={17} /> Tambah

@@ -9,6 +9,10 @@ import {
 import { createTransactionsSchema } from '../src/features/explorer/transactionCreate.validation.js';
 
 function fixture(t, branches = []) {
+  t.mock.method(db.kop_origin_masters, 'findOne', async () => ({
+    name: 'Pusat',
+    is_active: true,
+  }));
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   const revisions = [];
   const actor = {
@@ -77,6 +81,18 @@ test('validation proposes a new branch without writing it', async (t) => {
   assert.equal(branches.length, 0);
   assert.equal(review.master_proposals.branches[0].key, 'cabang baru');
   assert.deepEqual(review.rows[0].master_refs.branches, ['cabang baru']);
+});
+
+test('manual entry preserves internal spaces in the origin access identity', async (t) => {
+  const { actor, input } = fixture(t);
+  input.rows[0].asal_kop = 'Unit  A';
+  actor.originScope = ['Unit  A'];
+  t.mock.method(db.kop_origin_masters, 'findOne', async ({ where }) => {
+    assert.equal(where.normalized_name, 'unit  a');
+    return { name: 'Unit  A', is_active: true };
+  });
+  const review = await validateManualTransactions(actor, input);
+  assert.notEqual(review.rows[0].status, 'invalid');
 });
 
 test('branch creation requires approval and master permission', async (t) => {

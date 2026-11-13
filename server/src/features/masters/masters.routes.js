@@ -22,7 +22,9 @@ mastersRoutes.use(authenticate);
 
 const revisionsQuerySchema = z
   .object({
-    entity_type: z.enum(['account', 'department', 'pic_mapping', 'depo_cabang']).optional(),
+    entity_type: z
+      .enum(['account', 'department', 'pic_mapping', 'depo_cabang', 'kop_origin'])
+      .optional(),
     entity_id: z.string().uuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -56,7 +58,7 @@ mastersRoutes.get(
     if (
       req.actor.accessType === 'share' &&
       !req.actor.permissions.some((code) =>
-        ['transactions.edit', 'imports.create'].includes(code)
+        ['transactions.create', 'transactions.edit', 'imports.create'].includes(code)
       )
     ) {
       return next(

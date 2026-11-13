@@ -12,6 +12,7 @@ import {
   normalizeMasterName,
   snapshotMaster,
 } from '../masters/masters.helper.js';
+import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import {
   defaultRowDecision,
   masterApprovalKey,
@@ -305,6 +306,7 @@ export async function commitOfficialImport(actor, id, input) {
       });
       if (!batch || !canMutateBatch(actor, batch))
         throw new AppError('Import tidak ditemukan', 404, 'IMPORT_NOT_FOUND');
+      await resolveActiveOrigin(actor, batch.asal_kop, transaction);
       if (batch.status !== 'review')
         throw new AppError('Import sudah diproses / dibatalkan', 409, 'IMPORT_NOT_DRAFT');
       if (batch.review_version !== input.review_version)

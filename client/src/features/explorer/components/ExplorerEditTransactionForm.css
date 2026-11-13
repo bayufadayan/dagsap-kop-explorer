@@ -17,6 +17,12 @@
   grid-template-columns: 1fr 1fr;
   gap: 13px;
 }
+.explorer-edit-grid > div {
+  min-width: 0;
+}
+.explorer-edit-grid .transaction-master-input input {
+  min-height: 44px;
+}
 
 .explorer-edit-grid label {
   display: flex;

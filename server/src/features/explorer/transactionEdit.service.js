@@ -5,6 +5,7 @@ import { AppError } from '../../shared/AppError.js';
 import { assertOriginScope, canAccessOrigin } from '../../shared/originScope.js';
 import { transactionFingerprint } from '../imports/imports.fingerprint.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
+import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import { getTransaction } from './explorer.service.js';
 
 const FIELDS = [
@@ -109,6 +110,9 @@ export async function editTransaction(actor, id, input) {
       ...input.changes,
     };
     assertOriginScope(actor, updated.asal_kop);
+    if (updated.asal_kop !== record.asal_kop) {
+      updated.asal_kop = await resolveActiveOrigin(actor, updated.asal_kop, transaction);
+    }
     if (
       (updated.debit === '0.00' && updated.credit === '0.00') ||
       (updated.debit !== '0.00' && updated.credit !== '0.00')

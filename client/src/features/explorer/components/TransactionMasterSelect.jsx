@@ -21,6 +21,7 @@ export default function TransactionMasterSelect({
   invalid,
   describedBy,
   onSelect,
+  popupLayer = 1045,
 }) {
   const listId = useId();
   const controlRef = useRef(null);
@@ -41,6 +42,7 @@ export default function TransactionMasterSelect({
       const above = bounds.top - 12;
       const upward = below < 240 && above > below;
       Object.assign(popup.style, {
+        zIndex: String(popupLayer),
         left: `${bounds.left}px`,
         width: `${bounds.width}px`,
         top: upward ? "auto" : `${bounds.bottom + 6}px`,
@@ -64,7 +66,7 @@ export default function TransactionMasterSelect({
       window.removeEventListener("scroll", handleScroll, true);
       document.removeEventListener("pointerdown", handleOutside);
     };
-  }, [open]);
+  }, [open, popupLayer]);
   useEffect(() => {
     if (open && active >= 0) {
       document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
@@ -282,7 +284,13 @@ export default function TransactionMasterSelect({
                 {results.data?.pagination?.total_pages > 1 && (
                   <p>Menampilkan 20 pilihan. Ketik lebih lengkap untuk mempersempit pencarian.</p>
                 )}
-                {!canCreate && <p>Penambahan master memerlukan izin Kelola master.</p>}
+                {!canCreate && (
+                  <p>
+                    {type === "kop-origins"
+                      ? "Tambah Asal KOP melalui Master Data."
+                      : "Penambahan master memerlukan izin Kelola master."}
+                  </p>
+                )}
               </>
             )}
           </div>,
