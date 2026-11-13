@@ -71,13 +71,13 @@ export default function ExplorerTable({
             <button
               type="button"
               className="btn btn-sm btn-kop"
-              aria-expanded={showManualEntry}
+              aria-haspopup="dialog"
               onClick={() => {
                 setNotice("");
-                setShowManualEntry((open) => !open);
+                setShowManualEntry(true);
               }}
             >
-              <Plus size={15} /> {showManualEntry ? "Tutup" : "Tambah transaksi"}
+              <Plus size={15} /> Tambah transaksi
             </button>
           )}
           <span className="explorer-data-status">Sumber: database</span>
