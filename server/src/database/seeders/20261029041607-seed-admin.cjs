@@ -20,8 +20,8 @@ async function up(queryInterface) {
       throw new Error('Seeder admin hanya untuk database yang belum memiliki user.');
     }
     const password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
-    if (!password || password.length < 14) {
-      throw new Error('Isi ADMIN_BOOTSTRAP_PASSWORD minimal 14 karakter di server/.env.');
+    if (!password || password.length < 8) {
+      throw new Error('Isi ADMIN_BOOTSTRAP_PASSWORD minimal 8 karakter di server/.env.');
     }
     if (username.length > 80 || displayName.length > 150) {
       throw new Error(

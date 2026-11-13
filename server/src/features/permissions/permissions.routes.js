@@ -141,10 +141,10 @@ const accountSchema = z
       .optional(),
   })
   .strict();
-const createAccountSchema = accountSchema.extend({
+export const createAccountSchema = accountSchema.extend({
   password: z
     .string()
-    .min(14, 'Kata sandi minimal 14 karakter')
+    .min(8, 'Kata sandi minimal 8 karakter')
     .refine(
       (password) => Buffer.byteLength(password, 'utf8') <= 72,
       'Kata sandi maksimal 72 byte'

@@ -8,9 +8,9 @@ import { PERMISSIONS } from '../shared/permissions.js';
 const username = process.env.ADMIN_BOOTSTRAP_USERNAME?.trim();
 const displayName = process.env.ADMIN_BOOTSTRAP_DISPLAY_NAME?.trim() || 'Administrator';
 const password = process.env.ADMIN_BOOTSTRAP_PASSWORD;
-if (!username || !password || password.length < 14) {
+if (!username || !password || password.length < 8) {
   console.error(
-    'Set ADMIN_BOOTSTRAP_USERNAME dan ADMIN_BOOTSTRAP_PASSWORD (minimal 14 karakter) di environment.'
+    'Set ADMIN_BOOTSTRAP_USERNAME dan ADMIN_BOOTSTRAP_PASSWORD (minimal 8 karakter) di environment.'
   );
   process.exit(1);
 }

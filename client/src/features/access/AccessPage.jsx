@@ -119,8 +119,8 @@ export default function AccessPage({ onBack, onDirtyChange }) {
       setError("Isi nama, username, dan kata sandi untuk akun baru.");
       return;
     }
-    if (!form.id && (password.length < 14 || new TextEncoder().encode(password).length > 72)) {
-      setError("Kata sandi minimal 14 karakter dan maksimal 72 byte.");
+    if (!form.id && (password.length < 8 || new TextEncoder().encode(password).length > 72)) {
+      setError("Kata sandi minimal 8 karakter dan maksimal 72 byte.");
       return;
     }
     if (Array.isArray(form.origin_scope) && !form.origin_scope.length) {
@@ -365,7 +365,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                       }}
                       required
                     />
-                    <small>Minimal 14 karakter, maksimal 72 byte.</small>
+                    <small>Minimal 8 karakter, maksimal 72 byte.</small>
                   </label>
                 )}
               </div>

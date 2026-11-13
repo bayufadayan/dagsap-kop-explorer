@@ -34,7 +34,7 @@ npm run db:verify -w server
 npm run db:seed:admin
 ```
 
-`db:create` memerlukan akun MySQL yang berhak membuat database. Jika database sudah dibuat manual, lewati perintah tersebut. Seed permission tetap menggunakan `db:seed`. Admin dapat dibuat lewat seeder CLI `db:seed:admin` atau bootstrap lama; tidak perlu menjalankan keduanya. Isi `ADMIN_BOOTSTRAP_PASSWORD` minimal 14 karakter di `server/.env` sebelum membuat admin.
+`db:create` memerlukan akun MySQL yang berhak membuat database. Jika database sudah dibuat manual, lewati perintah tersebut. Seed permission tetap menggunakan `db:seed`. Admin dapat dibuat lewat seeder CLI `db:seed:admin` atau bootstrap lama; tidak perlu menjalankan keduanya. Isi `ADMIN_BOOTSTRAP_PASSWORD` minimal 8 karakter di `server/.env` sebelum membuat admin.
 
 ## Perintah harian
 
@@ -52,7 +52,7 @@ Migration hasil generator `.js` menggunakan CommonJS. Ubah ekstensi menjadi `.cj
 
 ## Seeder admin
 
-Seeder `20261029041607-seed-admin.cjs` menggunakan username `admin` dan nama tampilan `Administrator` secara default. Keduanya dapat diubah melalui `ADMIN_BOOTSTRAP_USERNAME` dan `ADMIN_BOOTSTRAP_DISPLAY_NAME`. Password wajib berasal dari `ADMIN_BOOTSTRAP_PASSWORD`, minimal 14 karakter, dan disimpan sebagai hash bcrypt dengan cost 12.
+Seeder `20261029041607-seed-admin.cjs` menggunakan username `admin` dan nama tampilan `Administrator` secara default. Keduanya dapat diubah melalui `ADMIN_BOOTSTRAP_USERNAME` dan `ADMIN_BOOTSTRAP_DISPLAY_NAME`. Password wajib berasal dari `ADMIN_BOOTSTRAP_PASSWORD`, minimal 8 karakter, dan disimpan sebagai hash bcrypt dengan cost 12.
 
 ```powershell
 npm run db:seed
