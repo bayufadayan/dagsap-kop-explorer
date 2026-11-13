@@ -61,6 +61,7 @@ export default function ExplorerManualEntryReview({
     { type: "departments", title: "Departemen", records: masterProposals?.departments || [] },
     { type: "accounts", title: "Akun", records: masterProposals?.accounts || [] },
     { type: "pics", title: "PIC", records: masterProposals?.pics || [] },
+    { type: "branches", title: "Depo/Cabang", records: masterProposals?.branches || [] },
   ];
   const hasMasterProposals = masterGroups.some((group) => group.records.length > 0);
   const invalidCount = rows.filter(

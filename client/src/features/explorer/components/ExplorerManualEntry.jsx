@@ -13,6 +13,7 @@ import {
   parseMoneyInput,
 } from "../helper/explorerFormat";
 import ExplorerManualEntryReview from "./ExplorerManualEntryReview";
+import TransactionMasterSelect from "./TransactionMasterSelect";
 
 const MONTHS = [
   "Januari",
@@ -64,6 +65,13 @@ const FIELDS = [
   ["asal_kop", "Asal KOP", "text"],
 ];
 const WRITE_DECISIONS = new Set(["insert", "insert_as_new", "overwrite"]);
+const MASTER_FIELDS = {
+  department_name: "departments",
+  account_code: "accounts",
+  account_name: "accounts",
+  pic_name: "pic-mappings",
+  depo_cabang: "depo-cabang",
+};
 
 export default function ExplorerManualEntry({
   defaultYear,
@@ -137,10 +145,41 @@ export default function ExplorerManualEntry({
     window.requestAnimationFrame(() => input.setSelectionRange(caretPosition, caretPosition));
   }
 
-  function payloadRows() {
-    return rows.map((row) =>
-      Object.fromEntries(Object.entries(row).filter(([field]) => field !== "key")),
+  function selectMaster(key, field, item) {
+    setRows((current) =>
+      current.map((row) => {
+        if (row.key !== key) return row;
+        if (field === "department_name")
+          return {
+            ...row,
+            department_name: item.name || "",
+            department_master_id: item.id || "",
+            pic_name: "",
+          };
+        if (field === "account_code" || field === "account_name") {
+          if (item.id)
+            return {
+              ...row,
+              account_code: item.code,
+              account_name: item.name,
+              account_master_id: item.id,
+            };
+          const value = item[field === "account_code" ? "code" : "name"] || "";
+          return {
+            ...row,
+            ...(row.account_master_id || !value ? { account_code: "", account_name: "" } : {}),
+            [field]: value,
+            account_master_id: "",
+          };
+        }
+        return { ...row, [field]: item.name || "" };
+      }),
     );
+    resetReview();
+  }
+
+  function payloadRows() {
+    return rows.map((row) => Object.fromEntries(FIELDS.map(([field]) => [field, row[field]])));
   }
 
   function requestPayload() {
@@ -239,7 +278,12 @@ export default function ExplorerManualEntry({
   );
   const pendingRow = reviewedRows.find((row) => getDecision(row) === "pending");
   const selectedRows = reviewedRows.filter((row) => WRITE_DECISIONS.has(getDecision(row)));
-  const requiredMasterKeys = { accounts: new Set(), departments: new Set(), pics: new Set() };
+  const requiredMasterKeys = {
+    accounts: new Set(),
+    departments: new Set(),
+    pics: new Set(),
+    branches: new Set(),
+  };
   for (const row of selectedRows) {
     for (const [type, keys] of Object.entries(row.master_refs || {})) {
       for (const key of keys) requiredMasterKeys[type].add(key);
@@ -367,8 +411,9 @@ export default function ExplorerManualEntry({
           </div>
           <>
             <p id="explorer-manual-entry-hint" className="explorer-manual-entry-hint">
-              PIC dan Saldo Excel boleh kosong. Jika akun belum terdaftar, isi Nama akun. Nominal
-              diformat otomatis, misalnya 1.000.000 atau 1.000.000,50.
+              Cari dan pilih data master, atau pilih + Tambah untuk data baru. Akun baru memerlukan
+              kode dan nama. PIC dan Saldo Excel boleh kosong. Master baru dibuat saat transaksi
+              disimpan.
             </p>
             <div className="explorer-manual-entry-scroll">
               {rows.map((row, index) => {
@@ -392,13 +437,40 @@ export default function ExplorerManualEntry({
                             : "";
                         const fieldError = reviewRow?.field_errors?.[field] || localAmountError;
                         return (
-                          <label
+                          <div
                             className={`explorer-manual-field explorer-manual-field--${field}`}
                             key={field}
                           >
-                            <span>{label}</span>
-                            {field === "asal_kop" && Array.isArray(user?.originScope) ? (
+                            <label htmlFor={`${fieldId}-input`}>{label}</label>
+                            {MASTER_FIELDS[field] &&
+                            !(
+                              field === "account_name" &&
+                              row.account_code &&
+                              !row.account_master_id
+                            ) ? (
+                              <TransactionMasterSelect
+                                key={field === "pic_name" ? row.department_name : field}
+                                id={`${fieldId}-input`}
+                                type={MASTER_FIELDS[field]}
+                                value={row[field]}
+                                valueField={field === "account_code" ? "code" : "name"}
+                                label={label}
+                                disabled={busy}
+                                canCreate={canManageMasters && user?.scopeType !== "report"}
+                                departmentId={row.department_master_id}
+                                departmentName={row.department_name}
+                                invalid={Boolean(fieldError)}
+                                describedBy={fieldError ? fieldId : undefined}
+                                inputRef={(element) => {
+                                  const key = `${index + 1}:${field}`;
+                                  if (element) inputRefs.current[key] = element;
+                                  else delete inputRefs.current[key];
+                                }}
+                                onSelect={(item) => selectMaster(row.key, field, item)}
+                              />
+                            ) : field === "asal_kop" && Array.isArray(user?.originScope) ? (
                               <select
+                                id={`${fieldId}-input`}
                                 className="form-select form-select-sm"
                                 value={row.asal_kop}
                                 disabled={busy}
@@ -414,6 +486,7 @@ export default function ExplorerManualEntry({
                               </select>
                             ) : (
                               <input
+                                id={`${fieldId}-input`}
                                 ref={(element) => {
                                   const key = `${index + 1}:${field}`;
                                   if (element) inputRefs.current[key] = element;
@@ -469,7 +542,7 @@ export default function ExplorerManualEntry({
                                 {fieldError}
                               </span>
                             )}
-                          </label>
+                          </div>
                         );
                       })}
                     </div>

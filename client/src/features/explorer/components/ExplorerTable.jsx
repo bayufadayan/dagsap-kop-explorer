@@ -105,6 +105,7 @@ export default function ExplorerTable({
               ["akun", masters.accounts],
               ["departemen", masters.departments],
               ["PIC", masters.pics],
+              ["Depo/Cabang", masters.branches],
             ]
               .filter(([, count]) => count > 0)
               .map(([label, count]) => `${count} ${label}`)
