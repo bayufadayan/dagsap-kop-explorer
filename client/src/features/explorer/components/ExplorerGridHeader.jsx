@@ -90,7 +90,12 @@ export default function ExplorerGridHeader({
   return (
     <div className="explorer-grid-header">
       {sortable ? (
-        <button type="button" className="explorer-grid-sort" onClick={() => onSort(columnKey)}>
+        <button
+          type="button"
+          className="explorer-grid-sort"
+          aria-label={`Urutkan ${displayName}${sortBy === columnKey ? (sortOrder === "asc" ? ", naik" : ", turun") : ""}`}
+          onClick={() => onSort(columnKey)}
+        >
           <span>{displayName}</span>
           {sortBy === columnKey &&
             (sortOrder === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
@@ -144,11 +149,11 @@ export default function ExplorerGridHeader({
             <label>
               Kondisi
               <select value={operator} onChange={(event) => setOperator(event.target.value)}>
-                <option value="contains">Contains</option>
-                <option value="notContains">Not contains</option>
-                <option value="equals">Equals</option>
-                <option value="startsWith">Starts with</option>
-                <option value="endsWith">Ends with</option>
+                <option value="contains">Mengandung</option>
+                <option value="notContains">Tidak mengandung</option>
+                <option value="equals">Sama dengan</option>
+                <option value="startsWith">Diawali dengan</option>
+                <option value="endsWith">Diakhiri dengan</option>
               </select>
             </label>
             <label>

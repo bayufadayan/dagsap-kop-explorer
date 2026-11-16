@@ -7,14 +7,16 @@ import { EXPLORER_COLUMNS } from "../src/features/views/helper/viewsColumns.js";
 const file = async (path) => readFile(new URL(`../src/${path}`, import.meta.url), "utf8");
 
 test("Saved View columns have unique stable keys", () => {
-  assert.equal(EXPLORER_COLUMNS.length, 10);
-  assert.equal(new Set(EXPLORER_COLUMNS.map((column) => column.key)).size, 10);
+  assert.equal(new Set(EXPLORER_COLUMNS.map((column) => column.key)).size, EXPLORER_COLUMNS.length);
+  assert(EXPLORER_COLUMNS.some((column) => column.key === "asal_kop"));
+  assert(EXPLORER_COLUMNS.some((column) => column.key === "depo_cabang"));
   assert(EXPLORER_COLUMNS.some((column) => column.key === "reported_balance"));
 });
 
 test("Applying a Saved View restores search, filters, sort and columns", async () => {
   const home = await file("features/home/ExplorerHome.jsx");
-  assert.match(home, /setFilters\(\{ \.\.\.config\.filters \}\)/);
+  assert.match(home, /column_filters: savedColumnFilters, \.\.\.savedFilters/);
+  assert.match(home, /setFilters\(\{ asal_kop: "", depo_cabang: "", \.\.\.savedFilters \}\)/);
   assert.match(home, /setDraftSearch\(config\.filters\.q/);
   assert.match(home, /setSortBy\(config\.sort_by\)/);
   assert.match(home, /setSortOrder\(config\.sort_order\)/);

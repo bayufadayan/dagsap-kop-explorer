@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   collectExportRows,
+  EXPORT_MAX_ROWS,
   exportTransactionRow,
   moneyCell,
   safeExcelText,
@@ -28,12 +29,14 @@ const example = {
 
 test('export keeps stable ID, version, period and Excel saldo snapshot', () => {
   const cells = exportTransactionRow(example);
-  assert.equal(cells.length, 17);
+  assert.equal(cells.length, 19);
   assert.equal(cells[9], 24500000);
   assert.equal(cells[10], 'I');
-  assert.equal(cells[11], 'a');
-  assert.equal(cells[12], 2);
-  assert.equal(cells[14], 2026);
+  assert.equal(cells[11], '');
+  assert.equal(cells[12], '');
+  assert.equal(cells[13], 'a');
+  assert.equal(cells[14], 2);
+  assert.equal(cells[16], 2026);
 });
 
 test('export preserves DECIMAL that exceeds Excel precision as text', () => {
@@ -76,7 +79,7 @@ test('exports all pages and does not drop valid duplicate business content', asy
 test('large export is rejected instead of truncated', async () => {
   await assert.rejects(
     () =>
-      collectExportRows({}, {}, async () => ({ data: [], pagination: { total: 10001 } })),
+      collectExportRows({}, {}, async () => ({ data: [], pagination: { total: EXPORT_MAX_ROWS + 1 } })),
     (err) => err.status === 422
   );
 });

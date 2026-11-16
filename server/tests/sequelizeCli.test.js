@@ -50,7 +50,8 @@ test('timestamp mapping preserves legacy dependency order and uses explicit Comm
   assert.deepEqual(files, [...files].sort());
   assert.equal(new Set(files).size, 17);
   const actual = (await readdir(folder)).filter((name) => name.endsWith('.cjs')).sort();
-  assert.deepEqual(actual, files);
+  assert.deepEqual(actual.slice(0, files.length), files);
+  assert(actual.slice(files.length).every((name) => name > files.at(-1)));
   assert(files.every((name) => /^\d{14}-create-.+\.cjs$/.test(name)));
 });
 
@@ -69,7 +70,13 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
     async addIndex(name) {
       assert(tables.has(name));
     },
-    sequelize: { async query() {} },
+    async addColumn(name, column, definition) { tables.get(name)[column] = definition; },
+    async removeColumn(name, column) { delete tables.get(name)[column]; },
+    async removeIndex() {},
+    async showIndex() { return []; },
+    async describeTable(name) { return tables.get(name); },
+    async bulkInsert() {},
+    sequelize: { async query() { return [[], {}]; } },
     async dropTable(name) {
       for (const [other, columns] of tables) {
         if (other !== name)
@@ -101,9 +108,10 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
       params: [queryInterface, Sequelize],
     },
   });
-  assert.equal((await migrator.pending()).length, 17);
+  const migrationCount = (await readdir(folder)).filter((name) => /^\d{14}-.*\.cjs$/.test(name)).length;
+  assert.equal((await migrator.pending()).length, migrationCount);
   await migrator.up();
-  assert.equal(tables.size, 17);
+  assert.equal(tables.size, 19);
   const creationOrder = [...tables.keys()];
   assert.equal((await migrator.pending()).length, 0);
   await migrator.down();
