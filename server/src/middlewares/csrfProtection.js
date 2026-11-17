@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
+import { clientOrigins } from '../config/clientOrigins.js';
 import { env } from '../config/env.js';
 import { AppError } from '../shared/AppError.js';
 
@@ -29,7 +30,7 @@ export function issueCsrf(req, res) {
 }
 export function enforceCsrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.get('origin') !== env.CLIENT_ORIGIN)
+  if (!clientOrigins.includes(req.get('origin')))
     return next(new AppError('Origin tidak diizinkan', 403, 'INVALID_ORIGIN'));
   const cookie = req.cookies?.kop_csrf;
   const header = req.get('x-csrf-token');
