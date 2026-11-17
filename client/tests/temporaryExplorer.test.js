@@ -180,7 +180,7 @@ test("full-page year/month/type filters retain format validation and filter tota
   );
 });
 
-test("temporary table shows all filtered rows with a frozen header and floating tools", async () => {
+test("temporary table offers pagination and keeps its header inside the scroll area", async () => {
   const page = await readFile(
     new URL("../src/features/sandbox/components/TemporaryExplorerPage.jsx", import.meta.url),
     "utf8",
@@ -194,12 +194,13 @@ test("temporary table shows all filtered rows with a frozen header and floating 
     "utf8",
   );
   assert.match(page, /Math\.max\(data\.rows\.length, 1\)/);
-  assert.match(page, /kop-temporary-table-sticky-head/);
   assert.match(page, /primaryLabel="Saldo akhir"/);
   assert.match(page, /calculated_ending_balance/);
-  assert.doesNotMatch(page, /kop-temporary-pagination|Baris per halaman/);
-  assert.match(styles, /\.kop-temporary-table-sticky-head\s*\{[^}]*position:\s*sticky/s);
-  assert.doesNotMatch(styles, /max-height:\s*max\(380px/);
+  assert.match(page, /kop-temporary-pagination/);
+  assert.match(page, /Baris per halaman/);
+  assert.match(page, /<option value="all">Semua<\/option>/);
+  assert.match(styles, /\.kop-temporary-table-scroll\s*\{[^}]*overflow:\s*auto/s);
+  assert.match(styles, /\.kop-temporary-table-scroll th\s*\{[^}]*position:\s*sticky/s);
   assert.match(toolbarStyles, /\.floating-toolbar\s*\{[^}]*position:\s*fixed/s);
 });
 
