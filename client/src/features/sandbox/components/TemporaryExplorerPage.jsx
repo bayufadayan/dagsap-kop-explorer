@@ -19,7 +19,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 import ExplorerChart from "../../charts/components/ExplorerChart";
 import ExplorerSummary from "../../explorer/components/ExplorerSummary";
@@ -71,6 +71,7 @@ const months = [
 
 export default function TemporaryExplorerPage({
   data,
+  accountName,
   onBack,
   onChangeFile,
   onLogin,
@@ -101,9 +102,8 @@ export default function TemporaryExplorerPage({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [visibleColumns, setVisibleColumns] = useState(columnOptions.map((column) => column.key));
-  const tableScrollRef = useRef(null);
-  const stickyHeaderTableRef = useRef(null);
-  const [tableColumnWidths, setTableColumnWidths] = useState([]);
+  const [rowLimit, setRowLimit] = useState("50");
+  const [page, setPage] = useState(1);
   const hasFile = Boolean(data.fileName);
   const results = useMemo(
     () => exploreTemporaryRows(data.rows, filters, 1, Math.max(data.rows.length, 1)),
@@ -127,47 +127,13 @@ export default function TemporaryExplorerPage({
     () => columnOptions.filter((column) => visibleColumns.includes(column.key)),
     [visibleColumns],
   );
-  const measuredTableWidth = tableColumnWidths.reduce(
-    (width, columnWidth) => width + columnWidth,
-    0,
-  );
-  const tableWidth = Math.max(1250, measuredTableWidth);
-  const tableWidths = tableColumnWidths.map((width, index) =>
-    index === tableColumnWidths.length - 1 ? width + tableWidth - measuredTableWidth : width,
-  );
-  const hasStickyHeader = columns.length > 0 && tableColumnWidths.length === columns.length;
-
-  useEffect(() => {
-    function measureColumns() {
-      const headers = tableScrollRef.current?.querySelectorAll("thead th");
-      if (!headers?.length) {
-        setTableColumnWidths([]);
-        return;
-      }
-      setTableColumnWidths(
-        Array.from(headers, (header) => Math.ceil(header.getBoundingClientRect().width)),
-      );
-    }
-
-    measureColumns();
-    window.addEventListener("resize", measureColumns);
-    return () => window.removeEventListener("resize", measureColumns);
-  }, [columns, data.rows]);
-
-  useEffect(() => {
-    if (stickyHeaderTableRef.current) {
-      const scrollLeft = tableScrollRef.current?.scrollLeft || 0;
-      stickyHeaderTableRef.current.style.transform = `translateX(-${scrollLeft}px)`;
-    }
-  }, [tableColumnWidths]);
-
-  function syncStickyHeader(event) {
-    if (stickyHeaderTableRef.current) {
-      stickyHeaderTableRef.current.style.transform = `translateX(-${event.currentTarget.scrollLeft}px)`;
-    }
-  }
+  const limit = rowLimit === "all" ? Math.max(results.total, 1) : Number(rowLimit);
+  const totalPages = Math.max(1, Math.ceil(results.total / limit));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRows = results.filteredRows.slice((currentPage - 1) * limit, currentPage * limit);
 
   function changeFilter(key, value) {
+    setPage(1);
     setFilters((previous) => ({
       ...previous,
       [key]: value,
@@ -178,6 +144,7 @@ export default function TemporaryExplorerPage({
   }
 
   function resetFilters() {
+    setPage(1);
     setFilters({
       q: "",
       year: "",
@@ -196,6 +163,7 @@ export default function TemporaryExplorerPage({
   }
 
   function drillInto(selection) {
+    setPage(1);
     setFilters((previous) => ({ ...previous, ...selection }));
     setViewMode("table");
   }
@@ -339,6 +307,7 @@ export default function TemporaryExplorerPage({
       <FloatingToolbar
         tools={tools}
         accountLabel={onLogin ? "Login" : "Akun dan ruang kerja"}
+        accountName={accountName}
         onAccount={onLogin || (!onWorkspace ? onBack : undefined)}
         accountPanel={
           onWorkspace ? (
@@ -500,56 +469,28 @@ export default function TemporaryExplorerPage({
                       detail
                     </p>
                   </div>
-                </div>
-                {hasStickyHeader && (
-                  <div className="kop-temporary-table-sticky-head" aria-hidden="true">
-                    <table
-                      ref={stickyHeaderTableRef}
-                      className="table table-hover align-middle mb-0"
-                      style={{ width: tableWidth, minWidth: tableWidth }}
+                  <label className="kop-temporary-row-limit">
+                    Baris per halaman
+                    <select
+                      value={rowLimit}
+                      onChange={(event) => {
+                        setRowLimit(event.target.value);
+                        setPage(1);
+                      }}
                     >
-                      <colgroup>
-                        {tableWidths.map((width, index) => (
-                          <col key={columns[index].key} style={{ width }} />
-                        ))}
-                      </colgroup>
-                      <thead>
-                        <tr>
-                          {columns.map((column) => (
-                            <th
-                              key={column.key}
-                              scope="col"
-                              className={
-                                moneyColumns.includes(column.key) ? "kop-temporary-money" : ""
-                              }
-                            >
-                              {column.label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                    </table>
-                  </div>
-                )}
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                      <option value="250">250</option>
+                      <option value="all">Semua</option>
+                    </select>
+                  </label>
+                </div>
                 <div
-                  ref={tableScrollRef}
                   className="kop-temporary-table-scroll"
                   tabIndex={0}
-                  aria-label="Tabel Excel dapat digulir horizontal"
-                  onScroll={syncStickyHeader}
-                  data-sticky-head={hasStickyHeader}
+                  aria-label="Tabel Excel dapat digulir"
                 >
-                  <table
-                    className="table table-hover align-middle mb-0"
-                    style={tableWidth ? { width: tableWidth, minWidth: tableWidth } : undefined}
-                  >
-                    {tableWidths.length > 0 && (
-                      <colgroup>
-                        {tableWidths.map((width, index) => (
-                          <col key={columns[index].key} style={{ width }} />
-                        ))}
-                      </colgroup>
-                    )}
+                  <table className="table table-hover align-middle mb-0">
                     <thead>
                       <tr>
                         {columns.map((column) => (
@@ -566,7 +507,7 @@ export default function TemporaryExplorerPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {results.rows.map((row) => (
+                      {visibleRows.map((row) => (
                         <tr
                           key={row.row_number}
                           tabIndex={0}
@@ -612,7 +553,7 @@ export default function TemporaryExplorerPage({
                           ))}
                         </tr>
                       ))}
-                      {!results.rows.length && (
+                      {!visibleRows.length && (
                         <tr>
                           <td
                             colSpan={visibleColumns.length}
@@ -625,6 +566,29 @@ export default function TemporaryExplorerPage({
                     </tbody>
                   </table>
                 </div>
+                {rowLimit !== "all" && totalPages > 1 && (
+                  <div className="kop-temporary-pagination" aria-label="Halaman tabel">
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={currentPage === 1}
+                      onClick={() => setPage(currentPage - 1)}
+                    >
+                      Sebelumnya
+                    </button>
+                    <span>
+                      Halaman {currentPage} dari {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={currentPage === totalPages}
+                      onClick={() => setPage(currentPage + 1)}
+                    >
+                      Berikutnya
+                    </button>
+                  </div>
+                )}
               </section>
             )}
             <div className="kop-temporary-bottom-note">

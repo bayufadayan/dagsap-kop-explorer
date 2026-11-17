@@ -32,6 +32,7 @@ import {
 } from "../explorer/api/explorerApi";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
+import ExplorerManualEntry from "../explorer/components/ExplorerManualEntry";
 import ExplorerSummary from "../explorer/components/ExplorerSummary";
 import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
@@ -87,6 +88,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [detailId, setDetailId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showManualEntry, setShowManualEntry] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [showRollback, setShowRollback] = useState(false);
   const [showViews, setShowViews] = useState(false);
@@ -162,6 +164,11 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }),
     enabled: canView,
     placeholderData: (previous) => previous,
+  });
+  const activeTransactionsQuery = useQuery({
+    queryKey: ["transactions", "empty-state"],
+    queryFn: () => getTransactions({ page: 1, limit: 1 }),
+    enabled: canView,
   });
 
   async function handleLogout() {
@@ -331,6 +338,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     return (
       <TemporaryExplorerPage
         data={temporaryData}
+        accountName={user?.actorLabel}
         onBack={() => setTemporaryData(null)}
         onChangeFile={() => {
           setTemporaryData(null);
@@ -342,8 +350,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const empty =
     canView &&
     reportsQuery.isSuccess &&
-    !reportsQuery.data?.length &&
-    !user?.permissions?.includes("transactions.create");
+    activeTransactionsQuery.isSuccess &&
+    activeTransactionsQuery.data?.pagination?.total === 0;
   const filterControls = {
     filters,
     draftSearch,
@@ -440,6 +448,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       <FloatingToolbar
         tools={tools}
         accountLabel="Akun"
+        accountName={user?.actorLabel}
         accountPanel={
           <div className="floating-menu">
             <strong>{user?.actorLabel || "Pengelola"}</strong>
@@ -478,6 +487,11 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         {empty ? (
           <ExplorerEmptyState
             onImport={() => setShowImport(true)}
+            onCreate={
+              user?.permissions?.includes("transactions.create")
+                ? () => setShowManualEntry(true)
+                : undefined
+            }
             disabled={!user?.permissions?.includes("imports.create")}
             source={
               user?.permissions?.includes("imports.create")
@@ -697,6 +711,19 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)} />
       )}
       {showSettings && <MasterSettingsPanel onClose={() => setShowSettings(false)} />}
+      {showManualEntry && (
+        <ExplorerManualEntry
+          defaultYear={Number(filters.year) || new Date().getFullYear()}
+          defaultMonth={Number(filters.month) || new Date().getMonth() + 1}
+          onSave={handleCreateTransactions}
+          onValidate={handleValidateManualTransactions}
+          canManageMasters={Boolean(user?.permissions?.includes("masters.manage"))}
+          canOverwrite={Boolean(user?.permissions?.includes("transactions.overwrite"))}
+          onManageMasters={() => setShowSettings(true)}
+          onCancel={() => setShowManualEntry(false)}
+          onSaved={() => setShowManualEntry(false)}
+        />
+      )}
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)} />}
       {showSandbox && (
         <TemporaryExplorerModal

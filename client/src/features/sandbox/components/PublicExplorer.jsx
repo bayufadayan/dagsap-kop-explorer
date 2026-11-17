@@ -24,6 +24,7 @@ export default function PublicExplorer({
       <TemporaryExplorerPage
         key={data ? `${data.fileName}:${data.sheetName}` : "empty"}
         data={data || emptyData}
+        accountName={user?.actorLabel}
         onBack={() => onDataChange(null)}
         onChangeFile={() => setShowFilePicker(true)}
         onLogin={user ? undefined : () => setShowLogin(true)}

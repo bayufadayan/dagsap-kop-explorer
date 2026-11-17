@@ -1,6 +1,6 @@
 import "./LoginModal.css";
 
-import { LockKeyhole, X } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import api, { prepareCsrf } from "../../api/client";
@@ -11,6 +11,7 @@ export default function LoginModal({ onClose, onSuccess }) {
   const mountedRef = useRef(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const setUser = useAuthStore((state) => state.setUser);
@@ -83,15 +84,25 @@ export default function LoginModal({ onClose, onSuccess }) {
             autoFocus
           />
           <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            className="form-control"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
+          <div className="login-password-field">
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              className="form-control"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-controls="login-password"
+              aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
           {error && (
             <div className="alert alert-danger small" role="alert">
               {error}

@@ -153,6 +153,32 @@
   font-weight: 400;
   color: #53665d;
 }
+.access-password-field {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+.access-password-input {
+  position: relative;
+}
+.access-password-input input {
+  padding-right: 52px;
+}
+.access-password-input button {
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kop-radius-control);
+  color: var(--kop-ink-soft);
+  background: transparent;
+  transform: translateY(-50%);
+}
 .access-permissions {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

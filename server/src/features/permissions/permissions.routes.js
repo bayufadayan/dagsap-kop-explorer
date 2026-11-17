@@ -141,14 +141,16 @@ const accountSchema = z
       .optional(),
   })
   .strict();
-export const createAccountSchema = accountSchema.extend({
-  password: z
-    .string()
-    .min(8, 'Kata sandi minimal 8 karakter')
-    .refine(
-      (password) => Buffer.byteLength(password, 'utf8') <= 72,
-      'Kata sandi maksimal 72 byte'
-    ),
+const passwordSchema = z
+  .string()
+  .min(8, 'Kata sandi minimal 8 karakter')
+  .refine(
+    (password) => Buffer.byteLength(password, 'utf8') <= 72,
+    'Kata sandi maksimal 72 byte'
+  );
+export const createAccountSchema = accountSchema.extend({ password: passwordSchema });
+export const updateAccountSchema = accountSchema.extend({
+  password: passwordSchema.optional(),
 });
 
 async function replaceAccountPermissions(
@@ -210,9 +212,9 @@ async function replaceAccountPermissions(
 }
 
 async function saveAccount(req, res, isNew) {
-  const body = (isNew ? createAccountSchema : accountSchema).parse(req.body);
+  const body = (isNew ? createAccountSchema : updateAccountSchema).parse(req.body);
   const id = isNew ? randomUUID() : z.string().uuid().parse(req.params.id);
-  const passwordHash = isNew ? await bcrypt.hash(body.password, 12) : null;
+  const passwordHash = body.password ? await bcrypt.hash(body.password, 12) : null;
   try {
     await sequelize.transaction(async (transaction) => {
       const now = new Date();
@@ -280,16 +282,22 @@ async function saveAccount(req, res, isNew) {
             username: body.username,
             display_name: body.display_name,
             ...(requestedScope !== undefined ? { origin_scope: requestedScope } : {}),
+            ...(passwordHash ? { password_hash: passwordHash } : {}),
             updated_at: now,
           },
           { transaction }
+        );
+      if (!isNew && passwordHash)
+        await db.access_sessions.update(
+          { revoked_at: now },
+          { where: { user_id: id, revoked_at: null }, transaction }
         );
       const after = {
         username: body.username,
         display_name: body.display_name,
         origin_scope: requestedScope === undefined ? target.origin_scope : requestedScope,
       };
-      if (isNew || JSON.stringify(before) !== JSON.stringify(after)) {
+      if (isNew || passwordHash || JSON.stringify(before) !== JSON.stringify(after)) {
         await db.access_audit_logs.create(
           {
             id: randomUUID(),
@@ -299,7 +307,8 @@ async function saveAccount(req, res, isNew) {
             access_session_id: req.actor.accessSessionId,
             actor_label_snapshot: req.actor.actorLabel,
             before_data: before,
-            after_data: after,
+            after_data:
+              !isNew && passwordHash ? { ...after, password_changed: true } : after,
             request_id: res.locals.requestId,
             created_at: now,
           },
