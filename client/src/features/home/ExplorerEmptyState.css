@@ -30,6 +30,9 @@
   gap: 10px;
   min-height: 50px;
 }
+.explorer-empty-state button + button {
+  margin-left: 10px;
+}
 .explorer-empty-state .btn-kop:focus-visible {
   background: var(--kop-green);
   color: white;
