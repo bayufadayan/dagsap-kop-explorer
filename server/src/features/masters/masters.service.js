@@ -103,11 +103,11 @@ export async function listMasters(type, actor, query) {
   if (type === 'pic-mappings' && query.department_id)
     where.department_id = query.department_id;
   if (query.q) {
-    const like = `%${query.q}%`;
+    const like = `%${type === 'kop-origins' ? normalizeOrigin(query.q) : query.q}%`;
     where[Op.or] =
       type === 'accounts'
         ? [{ code: { [Op.like]: like } }, { name: { [Op.like]: like } }]
-        : [{ name: { [Op.like]: like } }];
+        : [{ [type === 'kop-origins' ? 'normalized_name' : 'name']: { [Op.like]: like } }];
   }
 
   // A link restricted to one report must not expose unrelated global master entries.
