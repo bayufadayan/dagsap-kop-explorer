@@ -267,7 +267,7 @@ export function inspectRows(worksheet, headerRow, mapping, year, month, adjustme
   const validPeriod =
     Number(year) >= 2000 && Number(year) <= 2100 && Number(month) >= 1 && Number(month) <= 12;
   const start = validPeriod
-    ? new Date(Date.UTC(Number(year), Number(month) - 2, 28)).toISOString().slice(0, 10)
+    ? new Date(Date.UTC(Number(year), Number(month) - 2, 27)).toISOString().slice(0, 10)
     : null;
   const end = validPeriod
     ? new Date(Date.UTC(Number(year), Number(month), 0)).toISOString().slice(0, 10)
