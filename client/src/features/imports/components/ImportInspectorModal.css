@@ -279,6 +279,17 @@
   font-weight: 700;
 }
 
+.kop-import-origin {
+  min-width: 0;
+}
+.kop-import-origin > .transaction-master-select {
+  margin-top: 6px;
+}
+.kop-import-origin .transaction-master-input input {
+  margin-top: 0;
+  width: 100%;
+}
+
 .kop-import-controls select,
 .kop-import-controls input,
 .kop-import-mapping select {

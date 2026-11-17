@@ -18,6 +18,7 @@ export const masterTypeSchema = z.enum([
   'accounts',
   'pic-mappings',
   'depo-cabang',
+  'kop-origins',
 ]);
 export const masterIdSchema = z.string().uuid();
 export const masterQuerySchema = z
@@ -31,6 +32,17 @@ export const masterQuerySchema = z
   .strict();
 
 const schemas = {
+  'kop-origins': {
+    create: z.object({ name }).strict(),
+    update: z
+      .object({
+        expected_version: z.number().int().positive(),
+        name: name.optional(),
+        is_active: z.boolean().optional(),
+        reason,
+      })
+      .strict(),
+  },
   'depo-cabang': {
     create: z.object({ name, aliases: z.array(name).max(50).default([]) }).strict(),
     update: z

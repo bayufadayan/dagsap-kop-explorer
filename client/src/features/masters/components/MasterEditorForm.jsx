@@ -100,10 +100,13 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
                 ? "Nama Departemen"
                 : type === "depo-cabang"
                   ? "Nama Depo/Cabang"
-                  : "Nama PIC"}
+                  : type === "kop-origins"
+                    ? "Nama Asal KOP"
+                    : "Nama PIC"}
           </label>
           <input
             id="master-name"
+            disabled={editing && type === "kop-origins"}
             className="form-control form-control-sm"
             maxLength={type === "accounts" ? 180 : 150}
             value={name}
@@ -111,6 +114,11 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
             placeholder="Masukkan nama"
             required
           />
+          {editing && type === "kop-origins" && (
+            <p className="small text-secondary mt-2">
+              Nama digunakan oleh transaksi dan hak akses. Kelola status aktif/nonaktif di sini.
+            </p>
+          )}
         </div>
         {type === "depo-cabang" && (
           <div>

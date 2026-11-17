@@ -14,11 +14,11 @@ const fakeTypes = new Proxy(
   }
 );
 
-test('17 migrations, unique table names, ordered FK targets, reversible functions', async () => {
+test('create migrations have unique tables, ordered FK targets, and reversible functions', async () => {
   const migrations = (await readdir(folder))
     .filter((name) => /^\d{14}-create-.*\.cjs$/.test(name))
     .sort();
-  assert.equal(migrations.length, 17);
+  assert.equal(migrations.length, 18);
   const created = new Set();
   for (const name of migrations) {
     const { default: migration } = await import(
@@ -44,7 +44,7 @@ test('17 migrations, unique table names, ordered FK targets, reversible function
         }
       },
       addIndex: async () => {},
-      sequelize: { query: async () => {} },
+      sequelize: { query: async () => [[], {}] },
       dropTable: async (table) => assert.equal(table, createdTable),
     };
     await migration.up(qi, fakeTypes);
@@ -67,7 +67,7 @@ test('FK and opening balance uniqueness appear in migration SQL', async () => {
     createTable: async (table, attrs) => {
       columns = attrs;
     },
-    sequelize: { query: async (statement) => sql.push(statement) },
+    sequelize: { query: async (statement) => { sql.push(statement); return [[], {}]; } },
     addIndex: async (table, keys, options) => {
       if (options.unique) sql.push(`unique ${keys.join(',')}`);
     },
@@ -97,7 +97,7 @@ test('migration CHECK constraints do not reference foreign-key columns', async (
           .filter(([, field]) => field.references && (field.onDelete || field.onUpdate))
           .map(([key]) => key);
       },
-      sequelize: { query: async (statement) => sql.push(statement) },
+      sequelize: { query: async (statement) => { sql.push(statement); return [[], {}]; } },
       addIndex: async () => {},
     };
     await migration.up(qi, fakeTypes);

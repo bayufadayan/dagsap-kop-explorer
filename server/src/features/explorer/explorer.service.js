@@ -190,9 +190,9 @@ function filterConditions(filters) {
         const operator = typeof filter === 'string' ? 'contains' : filter.operator;
         let term = (typeof filter === 'string' ? filter : filter.value).trim();
         if (['debit', 'credit', 'reported_balance'].includes(key)) {
-          if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(term)) term = term.replace(/\./g, '');
+          if (/^-?\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(term)) term = term.replace(/\./g, '');
           term = term.replace(',', '.');
-          if (operator === 'equals' && /^\d+(\.\d{1,2})?$/.test(term)) {
+          if (operator === 'equals' && /^-?\d+(\.\d{1,2})?$/.test(term)) {
             const [whole, decimals = ''] = term.split('.');
             term = `${whole}.${decimals.padEnd(2, '0')}`;
           }

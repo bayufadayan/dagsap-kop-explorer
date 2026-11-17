@@ -35,6 +35,20 @@ export function formatMoneyInput(value) {
   return `${negative ? "-" : ""}${groupedInteger}${hasDecimal ? `,${fraction}` : ""}`;
 }
 
+export function formatMoneyFilterInput(value) {
+  const source = String(value ?? "").replace(/[^\d,.-]/g, "");
+  const negative = source.startsWith("-");
+  const parts = source.replace(/-/g, "").split(",");
+  const integer = parts[0].replace(/\D/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const fraction = parts.length > 1 ? `,${parts.slice(1).join("").replace(/\D/g, "")}` : "";
+  return `${negative ? "-" : ""}${integer}${fraction}`;
+}
+
+export function normalizeMoneyFilterInput(value) {
+  if (!/^-?\d{1,3}(?:\.\d{3})*(?:,\d*)?$/.test(value)) return value;
+  return value.replace(/\./g, "").replace(",", ".");
+}
+
 export function getMoneyInputCaretPosition(value, selectionStart, formattedValue) {
   if (selectionStart === null || selectionStart === undefined) return formattedValue.length;
   const text = String(value);

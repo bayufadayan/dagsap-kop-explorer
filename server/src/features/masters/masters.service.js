@@ -4,6 +4,7 @@ import { Op, UniqueConstraintError } from 'sequelize';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
+import { normalizeOrigin } from '../../shared/originScope.js';
 import {
   cleanMasterName,
   MASTER_TYPES,
@@ -19,8 +20,12 @@ function modelFor(type) {
 function shapeData(type, input) {
   const result = {};
   if (input.name !== undefined) {
-    result.name = cleanMasterName(input.name);
-    if (type !== 'accounts') result.normalized_name = normalizeMasterName(result.name);
+    result.name = type === 'kop-origins' ? input.name.trim() : cleanMasterName(input.name);
+    if (type !== 'accounts')
+      result.normalized_name =
+        type === 'kop-origins'
+          ? normalizeOrigin(result.name)
+          : normalizeMasterName(result.name);
   }
   if (type === 'accounts' && input.code !== undefined)
     result.code = normalizeAccountCode(input.code);
@@ -92,6 +97,9 @@ export async function listMasters(type, actor, query) {
   }
   const where = {};
   if (query.include_inactive !== 'true') where.is_active = true;
+  if (type === 'kop-origins' && actor.originScope !== null) {
+    where.normalized_name = { [Op.in]: (actor.originScope || []).map(normalizeOrigin) };
+  }
   if (type === 'pic-mappings' && query.department_id)
     where.department_id = query.department_id;
   if (query.q) {
@@ -106,12 +114,26 @@ export async function listMasters(type, actor, query) {
   if (actor.scopeType === 'report') {
     const source = await db.transactions.findAll({
       where: { report_id: actor.scopeReportId, deleted_at: null },
-      attributes: ['account_id', 'department_id', 'pic_name', 'depo_cabang'],
+      attributes: ['account_id', 'department_id', 'pic_name', 'depo_cabang', 'asal_kop'],
     });
     if (type === 'accounts')
       where.id = {
         [Op.in]: [...new Set(source.map((row) => row.account_id).filter(Boolean))],
       };
+    if (type === 'kop-origins') {
+      const allowed = source
+        .map((row) => row.asal_kop)
+        .filter(Boolean)
+        .map(normalizeOrigin);
+      where.normalized_name = {
+        [Op.in]:
+          actor.originScope === null
+            ? allowed
+            : allowed.filter((name) =>
+                (actor.originScope || []).map(normalizeOrigin).includes(name)
+              ),
+      };
+    }
     if (type === 'departments')
       where.id = {
         [Op.in]: [...new Set(source.map((row) => row.department_id).filter(Boolean))],
@@ -172,6 +194,12 @@ export async function listMasters(type, actor, query) {
 }
 
 export async function createMaster(type, actor, input) {
+  if (type === 'kop-origins' && actor.originScope !== null)
+    throw new AppError(
+      'Pembuatan Asal KOP memerlukan cakupan Semua Asal KOP',
+      403,
+      'ORIGIN_SCOPE_MASTER_RESTRICTED'
+    );
   if (actor.scopeType === 'report')
     throw new AppError(
       'Pengelolaan master memerlukan akses seluruh laporan',
@@ -232,6 +260,17 @@ export async function updateMaster(type, id, actor, input) {
           'MASTER_VERSION_CONFLICT'
         );
       const before = snapshotMaster(type, record);
+      if (
+        type === 'kop-origins' &&
+        input.name !== undefined &&
+        input.name.trim() !== record.name
+      ) {
+        throw new AppError(
+          'Nama Asal KOP digunakan oleh transaksi dan hak akses. Pada tahap ini, kelola status aktif/nonaktif.',
+          422,
+          'ORIGIN_NAME_IMMUTABLE'
+        );
+      }
       const payload = shapeData(type, input);
       const afterValues = { ...before, ...payload };
       if (type === 'pic-mappings' && (afterValues.is_active || payload.department_id)) {

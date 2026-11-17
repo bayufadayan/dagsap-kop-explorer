@@ -5,7 +5,11 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
-import { assertOriginScope, originScopeWhere } from '../../shared/originScope.js';
+import {
+  assertOriginScope,
+  normalizeOrigin,
+  originScopeWhere,
+} from '../../shared/originScope.js';
 import {
   defaultRowDecision,
   validateRowDecision,
@@ -24,6 +28,7 @@ import {
   normalizeMasterName,
   snapshotMaster,
 } from '../masters/masters.helper.js';
+import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import { snapshotTransaction } from './transactionEdit.service.js';
 
 function checkReportScope(actor, report) {
@@ -44,7 +49,7 @@ async function prepareManualRows(
   transaction,
   lockTransactions = false
 ) {
-  const [accounts, departments, picMappings] = await Promise.all([
+  const [accounts, departments, picMappings, branches] = await Promise.all([
     db.accounts.findAll({
       attributes: ['id', 'code', 'name', 'is_active'],
       transaction,
@@ -57,6 +62,7 @@ async function prepareManualRows(
       attributes: ['department_id', 'normalized_name', 'is_active'],
       transaction,
     }),
+    db.depo_cabang_masters.findAll({ transaction }),
   ]);
   const accountsByCode = new Map(
     accounts.map((item) => [normalizeAccountCode(item.code), item])
@@ -77,15 +83,28 @@ async function prepareManualRows(
     accounts: new Map(),
     departments: new Map(),
     pics: new Map(),
+    branches: new Map(),
   };
   const accountNameConflicts = new Set();
+  const origins = new Map();
 
   for (const row of prepared) {
     row.master_issue = false;
     row.inactive_master = false;
     row.master_issues = [];
-    row.master_refs = { accounts: [], departments: [], pics: [] };
+    row.master_refs = { accounts: [], departments: [], pics: [], branches: [] };
     row.field_errors = {};
+    row.asal_kop = input.rows[row.row_number - 1].asal_kop || '';
+    try {
+      const key = normalizeOrigin(row.asal_kop);
+      if (!origins.has(key))
+        origins.set(key, resolveActiveOrigin(actor, row.asal_kop, transaction));
+      row.asal_kop = await origins.get(key);
+    } catch (error) {
+      if (error.code !== 'ORIGIN_MASTER_REQUIRED') throw error;
+      row.field_errors.asal_kop = error.message;
+      row.issues.push(error.message);
+    }
     if (row.record_type === 'opening_balance') {
       row.issues.push('Saldo awal ditambahkan melalui proses import Excel');
       continue;
@@ -266,6 +285,34 @@ async function prepareManualRows(
       row.master_refs.pics.push(proposalKey);
       row.master_issue = true;
       row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+    }
+
+    if (row.depo_cabang) {
+      const branchKey = normalizeMasterName(row.depo_cabang);
+      const direct = branches.find((item) => normalizeMasterName(item.name) === branchKey);
+      const matches = direct
+        ? [direct]
+        : branches.filter((item) =>
+            (item.aliases || []).some((alias) => normalizeMasterName(alias) === branchKey)
+          );
+      if (matches.length > 1) {
+        row.field_errors.depo_cabang =
+          'Nama lain cocok dengan beberapa Depo/Cabang. Pilih nama utama.';
+        row.issues.push(row.field_errors.depo_cabang);
+      } else if (matches.length && !matches[0].is_active) {
+        row.field_errors.depo_cabang = 'Depo/Cabang ini nonaktif.';
+        row.issues.push(row.field_errors.depo_cabang);
+        row.inactive_master = true;
+      } else if (!matches.length) {
+        masterProposals.branches.set(branchKey, {
+          key: branchKey,
+          name: cleanMasterName(row.depo_cabang),
+          row_number: row.row_number,
+        });
+        row.master_refs.branches.push(branchKey);
+        row.master_issue = true;
+        row.master_issues.push(`Depo/Cabang ${row.depo_cabang} belum terdaftar`);
+      } else row.depo_cabang = matches[0].name;
     }
 
     if (!row.issues.length) {
@@ -510,6 +557,7 @@ async function logManualMasterCreation(actor, type, record, now, transaction) {
     accounts: ['account', 'accounts'],
     departments: ['department', 'departments'],
     pics: ['pic_mapping', 'pic-mappings'],
+    branches: ['depo_cabang', 'depo-cabang'],
   };
   const [entityType, snapshotType] = entityTypes[type];
   const after = snapshotMaster(snapshotType, record);
@@ -536,7 +584,7 @@ async function logManualMasterCreation(actor, type, record, now, transaction) {
 }
 
 function getRequiredManualMasters(actor, input, proposals, reviewRows, decisions) {
-  const types = ['accounts', 'departments', 'pics'];
+  const types = ['accounts', 'departments', 'pics', 'branches'];
   const approved = {};
   const proposalMaps = {};
   const required = Object.fromEntries(types.map((type) => [type, new Set()]));
@@ -600,6 +648,23 @@ function getRequiredManualMasters(actor, input, proposals, reviewRows, decisions
 
 async function createRequiredManualMasters(actor, required, proposals, now, transaction) {
   try {
+    for (const item of proposals.branches) {
+      if (!required.branches.has(item.key)) continue;
+      const record = await db.depo_cabang_masters.create(
+        {
+          id: randomUUID(),
+          name: cleanMasterName(item.name),
+          normalized_name: item.key,
+          aliases: [],
+          is_active: true,
+          version: 1,
+          created_at: now,
+          updated_at: now,
+        },
+        { transaction }
+      );
+      await logManualMasterCreation(actor, 'branches', record, now, transaction);
+    }
     for (const item of proposals.departments) {
       if (!required.departments.has(item.key)) continue;
       const record = await db.departments.create(
@@ -825,6 +890,7 @@ export async function createTransactions(actor, input) {
         accounts: requiredMasters.accounts.size,
         departments: requiredMasters.departments.size,
         pics: requiredMasters.pics.size,
+        branches: requiredMasters.branches.size,
       },
       report: { year: input.report_year, month: input.report_month },
     };

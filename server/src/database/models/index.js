@@ -7,6 +7,7 @@ import defineDepartments from './departments.model.js';
 import defineDepoCabangMasters from './depo_cabang_masters.model.js';
 import defineImportBatches from './import_batches.model.js';
 import defineImportRows from './import_rows.model.js';
+import defineKopOriginMasters from './kop_origin_masters.model.js';
 import defineMasterRevisions from './master_revisions.model.js';
 import definePermissions from './permissions.model.js';
 import definePicMappings from './pic_mappings.model.js';
@@ -23,6 +24,7 @@ export function initModels(sequelize) {
   const db = {
     reports: defineReports(sequelize, DataTypes),
     departments: defineDepartments(sequelize, DataTypes),
+    kop_origin_masters: defineKopOriginMasters(sequelize, DataTypes),
     depo_cabang_masters: defineDepoCabangMasters(sequelize, DataTypes),
     accounts: defineAccounts(sequelize, DataTypes),
     users: defineUsers(sequelize, DataTypes),

@@ -72,6 +72,7 @@ test('manual Excel rows use the official parser and retain their source marker',
     report_year: '2026',
     report_month: '4',
     sheet_name: 'KOP',
+    asal_kop: 'Depo A',
     header_row: '4',
     column_mapping: JSON.stringify({
       transaction_date: 'A',

@@ -31,7 +31,6 @@ export default function AccessPage({ onBack, onDirtyChange }) {
   const [accounts, setAccounts] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [origins, setOrigins] = useState([]);
-  const [newOrigin, setNewOrigin] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -120,8 +119,8 @@ export default function AccessPage({ onBack, onDirtyChange }) {
       setError("Isi nama, username, dan kata sandi untuk akun baru.");
       return;
     }
-    if (!form.id && (password.length < 14 || new TextEncoder().encode(password).length > 72)) {
-      setError("Kata sandi minimal 14 karakter dan maksimal 72 byte.");
+    if (!form.id && (password.length < 8 || new TextEncoder().encode(password).length > 72)) {
+      setError("Kata sandi minimal 8 karakter dan maksimal 72 byte.");
       return;
     }
     if (Array.isArray(form.origin_scope) && !form.origin_scope.length) {
@@ -211,7 +210,6 @@ export default function AccessPage({ onBack, onDirtyChange }) {
               disabled={loading || busy || Boolean(loadError)}
               onClick={() => {
                 setNotice("");
-                setNewOrigin("");
                 setForm({
                   display_name: "",
                   username: "",
@@ -288,7 +286,6 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                               disabled={busy}
                               onClick={() => {
                                 setNotice("");
-                                setNewOrigin("");
                                 setForm({
                                   ...account,
                                   permissions: [...account.permissions],
@@ -368,7 +365,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                       }}
                       required
                     />
-                    <small>Minimal 14 karakter, maksimal 72 byte.</small>
+                    <small>Minimal 8 karakter, maksimal 72 byte.</small>
                   </label>
                 )}
               </div>
@@ -391,14 +388,26 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                   />
                   <span>Semua Asal KOP</span>
                 </label>
-                {[...new Set([...origins, ...(form.origin_scope || [])])].map((origin) => (
+                {[
+                  ...new Map(
+                    [...origins, ...(form.origin_scope || [])].map((name) => [
+                      name.trim().toLocaleLowerCase("id-ID"),
+                      name,
+                    ]),
+                  ).values(),
+                ].map((origin) => (
                   <label key={origin}>
                     <input
                       type="checkbox"
                       disabled={
                         busy ||
                         form.origin_scope === null ||
-                        (user?.originScope !== null && !user?.originScope?.includes(origin))
+                        (user?.originScope !== null &&
+                          !user?.originScope?.some(
+                            (name) =>
+                              name.trim().toLocaleLowerCase("id-ID") ===
+                              origin.trim().toLocaleLowerCase("id-ID"),
+                          ))
                       }
                       checked={form.origin_scope === null || form.origin_scope.includes(origin)}
                       onChange={(event) =>
@@ -413,38 +422,10 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                   </label>
                 ))}
               </div>
-              {form.origin_scope !== null && user?.originScope === null && (
-                <div className="access-fields">
-                  <label>
-                    Asal KOP lain
-                    <input
-                      className="form-control"
-                      value={newOrigin}
-                      maxLength={150}
-                      disabled={busy}
-                      onChange={(event) => setNewOrigin(event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-outline-success"
-                    disabled={busy || !newOrigin.trim()}
-                    onClick={() => {
-                      const value = newOrigin.trim().replace(/\s+/g, " ");
-                      const existing = [...origins, ...form.origin_scope].find(
-                        (name) =>
-                          name.toLocaleLowerCase("id-ID") === value.toLocaleLowerCase("id-ID"),
-                      );
-                      const name = existing || value;
-                      if (!form.origin_scope.includes(name))
-                        updateForm({ origin_scope: [...form.origin_scope, name] });
-                      setNewOrigin("");
-                    }}
-                  >
-                    Tambahkan pilihan
-                  </button>
-                </div>
-              )}
+              <p className="text-secondary small">
+                Pilihan baru ditambahkan melalui Master Data → Asal KOP. Cakupan yang sudah
+                tersimpan tetap ditampilkan.
+              </p>
             </fieldset>
             <fieldset>
               <legend>Hak akses</legend>

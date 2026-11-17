@@ -3,13 +3,17 @@ import "./ExplorerEditTransactionForm.css";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useAuthStore } from "../../../stores/useAuthStore";
 import { getMasterData } from "../../masters/api/mastersApi";
 import { updateTransaction } from "../api/explorerApi";
-import { getApiErrorMessage } from "../helper/explorerFormat";
+import {
+  formatMoneyInput,
+  getApiErrorMessage,
+  getMoneyInputCaretPosition,
+  parseMoneyInput,
+} from "../helper/explorerFormat";
+import TransactionMasterSelect from "./TransactionMasterSelect";
 
 export default function ExplorerEditTransactionForm({ transaction, onCancel, onSaved }) {
-  const user = useAuthStore((state) => state.user);
   const [form, setForm] = useState({
     transaction_date: transaction.transaction_date,
     period: transaction.period,
@@ -64,6 +68,15 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
   function setField(field, value) {
     setForm((previous) => ({ ...previous, [field]: value }));
     setErrorMessage("");
+  }
+
+  function updateAmount(field, event) {
+    const input = event.target;
+    const raw = input.value;
+    const value = parseMoneyInput(raw);
+    const caret = getMoneyInputCaretPosition(raw, input.selectionStart, formatMoneyInput(value));
+    setField(field, value);
+    window.requestAnimationFrame(() => input.setSelectionRange(caret, caret));
   }
 
   const visibleAccounts = accounts.data?.rows || [];
@@ -187,27 +200,19 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             onChange={(event) => setField("depo_cabang", event.target.value)}
           />
         </label>
-        <label>
-          Asal KOP
-          {Array.isArray(user?.originScope) ? (
-            <select
-              value={form.asal_kop}
-              onChange={(event) => setField("asal_kop", event.target.value)}
-            >
-              {user.originScope.map((origin) => (
-                <option key={origin} value={origin}>
-                  {origin}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              maxLength={150}
-              value={form.asal_kop}
-              onChange={(event) => setField("asal_kop", event.target.value)}
-            />
-          )}
-        </label>
+        <div>
+          <label htmlFor="edit-transaction-origin">Asal KOP</label>
+          <TransactionMasterSelect
+            id="edit-transaction-origin"
+            type="kop-origins"
+            label="Asal KOP"
+            value={form.asal_kop}
+            canCreate={false}
+            popupLayer={1055}
+            disabled={save.isPending}
+            onSelect={(item) => setField("asal_kop", item.name || "")}
+          />
+        </div>
         <label className="explorer-edit-full">
           Keterangan
           <textarea
@@ -224,9 +229,9 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             type="text"
             inputMode="decimal"
             required
-            value={form.debit}
-            onChange={(event) => setField("debit", event.target.value)}
-            placeholder="0.00"
+            value={formatMoneyInput(form.debit)}
+            onChange={(event) => updateAmount("debit", event)}
+            placeholder="0"
           />
         </label>
         <label>
@@ -235,9 +240,9 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             type="text"
             inputMode="decimal"
             required
-            value={form.credit}
-            onChange={(event) => setField("credit", event.target.value)}
-            placeholder="0.00"
+            value={formatMoneyInput(form.credit)}
+            onChange={(event) => updateAmount("credit", event)}
+            placeholder="0"
           />
         </label>
         <label className="explorer-edit-full">
@@ -254,8 +259,8 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
         </label>
       </div>
       <p className="explorer-edit-hint">
-        Gunakan titik untuk desimal (contoh: 12500.50), tanpa pemisah ribuan. PIC harus terdaftar
-        pada departemen terpilih.
+        Nominal memakai titik untuk ribuan dan koma untuk desimal (contoh: 12.500,50). PIC harus
+        terdaftar pada departemen terpilih.
       </p>
       {(accounts.isError || departments.isError) && (
         <div className="alert alert-warning small">

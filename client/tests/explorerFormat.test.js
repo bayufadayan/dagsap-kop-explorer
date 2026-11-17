@@ -2,10 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  formatMoneyFilterInput,
   formatMoneyInput,
   getMoneyInputCaretPosition,
+  normalizeMoneyFilterInput,
   parseMoneyInput,
 } from "../src/features/explorer/helper/explorerFormat.js";
+
+test("filter nominal retains leading zeros and supports grouped decimals and negatives", () => {
+  assert.equal(formatMoneyFilterInput("001"), "001");
+  assert.equal(normalizeMoneyFilterInput("001"), "001");
+  assert.equal(formatMoneyFilterInput("1000000,50"), "1.000.000,50");
+  assert.equal(normalizeMoneyFilterInput("1.000.000,50"), "1000000.50");
+  assert.equal(normalizeMoneyFilterInput("-10.000,25"), "-10000.25");
+  assert.equal(normalizeMoneyFilterInput("10000.50"), "10000.50");
+});
 
 test("nominal manual dikelompokkan otomatis dengan format Indonesia", () => {
   assert.equal(formatMoneyInput("10000"), "10.000");

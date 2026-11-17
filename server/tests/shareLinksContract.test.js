@@ -98,14 +98,14 @@ test('Share transactions revision endpoint cannot bypass Saved View constraints'
   const code = await load('features/explorer/transactionEdit.service.js');
   assert.match(
     code,
-    /if \(actor\.accessType === "share"\) await getTransaction\(actor, id\)/
+    /await getTransaction\(actor, id\)/
   );
 });
 
 test('Read-only share cannot retrieve global master lists', async () => {
   const code = await load('features/masters/masters.routes.js');
   assert.match(code, /req\.actor\.accessType === "share"/);
-  assert.match(code, /\["transactions\.edit", "imports\.create"\]/);
+  assert.match(code, /\["transactions\.create", "transactions\.edit", "imports\.create"\]/);
   assert.match(code, /Daftar master lengkap tidak tersedia untuk tautan baca/);
 });
 

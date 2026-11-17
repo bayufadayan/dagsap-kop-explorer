@@ -12,11 +12,8 @@ import {
 } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
-import {
-  canAccessOrigin,
-  normalizeOrigin,
-  originScopeWhere,
-} from '../../shared/originScope.js';
+import { canAccessOrigin, normalizeOrigin } from '../../shared/originScope.js';
+import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 
 export const permissionRoutes = Router();
 // Keep the management guard scoped to its own URLs. Other /api/v1 routes
@@ -63,16 +60,14 @@ permissionRoutes.get('/users', async (req, res) => {
   );
 });
 permissionRoutes.get('/users/origins/available', async (req, res) => {
-  const rows = await db.transactions.findAll({
-    where: originScopeWhere(req.actor),
-    attributes: ['asal_kop'],
-    group: ['asal_kop'],
+  const rows = await db.kop_origin_masters.findAll({
+    where: { is_active: true },
+    attributes: ['name'],
     raw: true,
   });
   const names = [
     ...new Set([
-      ...rows.map((row) => row.asal_kop).filter(Boolean),
-      ...(req.actor.originScope || []),
+      ...rows.map((row) => row.name).filter((name) => canAccessOrigin(req.actor, name)),
     ]),
   ];
   return success(
@@ -146,10 +141,10 @@ const accountSchema = z
       .optional(),
   })
   .strict();
-const createAccountSchema = accountSchema.extend({
+export const createAccountSchema = accountSchema.extend({
   password: z
     .string()
-    .min(14, 'Kata sandi minimal 14 karakter')
+    .min(8, 'Kata sandi minimal 8 karakter')
     .refine(
       (password) => Buffer.byteLength(password, 'utf8') <= 72,
       'Kata sandi maksimal 72 byte'
@@ -222,7 +217,7 @@ async function saveAccount(req, res, isNew) {
     await sequelize.transaction(async (transaction) => {
       const now = new Date();
       let target;
-      const requestedScope =
+      let requestedScope =
         body.origin_scope === undefined
           ? isNew
             ? null
@@ -230,6 +225,10 @@ async function saveAccount(req, res, isNew) {
           : checkedScope(body.origin_scope);
       if (requestedScope !== undefined) assertManageScope(req.actor, requestedScope);
       if (isNew) {
+        if (Array.isArray(requestedScope))
+          requestedScope = await Promise.all(
+            requestedScope.map((name) => resolveActiveOrigin(req.actor, name, transaction))
+          );
         target = await db.users.create(
           {
             id,
@@ -250,6 +249,16 @@ async function saveAccount(req, res, isNew) {
         });
         if (!target) throw new AppError('Akun tidak ditemukan', 404, 'USER_NOT_FOUND');
         assertManageScope(req.actor, target.origin_scope);
+        if (Array.isArray(requestedScope))
+          requestedScope = await Promise.all(
+            requestedScope.map((name) =>
+              (target.origin_scope || []).some(
+                (current) => normalizeOrigin(current) === normalizeOrigin(name)
+              )
+                ? name
+                : resolveActiveOrigin(req.actor, name, transaction)
+            )
+          );
       }
       const before = isNew
         ? null

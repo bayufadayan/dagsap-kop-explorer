@@ -145,12 +145,19 @@ test('admin seeder supports environment username and display name overrides', as
 
 test('admin seeder rejects missing or short passwords before writes', async (t) => {
   environment(t);
-  for (const password of ['', 'short']) {
+  for (const password of ['', 'short', '1234567']) {
     process.env.ADMIN_BOOTSTRAP_PASSWORD = password;
     const db = database();
-    await assert.rejects(() => seeder.up(db), /minimal 14 karakter/);
+    await assert.rejects(() => seeder.up(db), /minimal 8 karakter/);
     assert.deepEqual(db.state, { users: [], assignments: [], audits: [] });
   }
+});
+
+test('admin seeder accepts an eight-character password', async (t) => {
+  environment(t, { ADMIN_BOOTSTRAP_PASSWORD: '12345678' });
+  const db = database();
+  assert.deepEqual(await seeder.up(db), { created: true });
+  assert.equal(await bcrypt.compare('12345678', db.state.users[0].password_hash), true);
 });
 
 test('admin seeder refuses additional bootstrap users and incomplete permission catalogs', async (t) => {

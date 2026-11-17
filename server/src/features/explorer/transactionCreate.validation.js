@@ -35,6 +35,7 @@ export const createTransactionsSchema = baseSchema
         accounts: z.array(z.string().trim().min(1).max(40)).max(200),
         departments: z.array(z.string().trim().min(1).max(150)).max(200),
         pics: z.array(z.string().trim().min(1).max(400)).max(200),
+        branches: z.array(z.string().trim().min(1).max(150)).max(200).default([]),
       })
       .strict(),
     decisions: z

@@ -2,6 +2,12 @@ import { ArrowDown, ArrowUp, Filter, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import {
+  formatMoneyFilterInput,
+  getMoneyInputCaretPosition,
+  normalizeMoneyFilterInput,
+} from "../helper/explorerFormat";
+
 export default function ExplorerGridHeader({
   displayName,
   columnKey,
@@ -19,6 +25,7 @@ export default function ExplorerGridHeader({
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
   const inputRef = useRef(null);
+  const isMoney = ["debit", "credit", "reported_balance"].includes(columnKey);
   const current =
     typeof filterValue === "string"
       ? { operator: "contains", value: filterValue }
@@ -64,13 +71,18 @@ export default function ExplorerGridHeader({
       top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 310)),
     });
     setOperator(current.operator);
-    setDraft(current.value);
+    const initialValue = current.value;
+    setDraft(
+      isMoney && /^-?\d+(?:\.\d{1,2})?$/.test(initialValue)
+        ? formatMoneyFilterInput(initialValue.replace(".", ","))
+        : initialValue,
+    );
     setOpen(true);
   }
 
   function apply(event) {
     event.preventDefault();
-    const value = draft.trim();
+    const value = isMoney ? normalizeMoneyFilterInput(draft.trim()) : draft.trim();
     onFilter(columnKey, value ? { operator, value } : "");
     setOpen(false);
   }
@@ -78,7 +90,12 @@ export default function ExplorerGridHeader({
   return (
     <div className="explorer-grid-header">
       {sortable ? (
-        <button type="button" className="explorer-grid-sort" onClick={() => onSort(columnKey)}>
+        <button
+          type="button"
+          className="explorer-grid-sort"
+          aria-label={`Urutkan ${displayName}${sortBy === columnKey ? (sortOrder === "asc" ? ", naik" : ", turun") : ""}`}
+          onClick={() => onSort(columnKey)}
+        >
           <span>{displayName}</span>
           {sortBy === columnKey &&
             (sortOrder === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
@@ -132,11 +149,11 @@ export default function ExplorerGridHeader({
             <label>
               Kondisi
               <select value={operator} onChange={(event) => setOperator(event.target.value)}>
-                <option value="contains">Contains</option>
-                <option value="notContains">Not contains</option>
-                <option value="equals">Equals</option>
-                <option value="startsWith">Starts with</option>
-                <option value="endsWith">Ends with</option>
+                <option value="contains">Mengandung</option>
+                <option value="notContains">Tidak mengandung</option>
+                <option value="equals">Sama dengan</option>
+                <option value="startsWith">Diawali dengan</option>
+                <option value="endsWith">Diakhiri dengan</option>
               </select>
             </label>
             <label>
@@ -144,7 +161,19 @@ export default function ExplorerGridHeader({
               <input
                 ref={inputRef}
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                inputMode={isMoney ? "decimal" : undefined}
+                onChange={(event) => {
+                  if (!isMoney) {
+                    setDraft(event.target.value);
+                    return;
+                  }
+                  const input = event.target;
+                  const raw = input.value;
+                  const formatted = formatMoneyFilterInput(raw);
+                  const caret = getMoneyInputCaretPosition(raw, input.selectionStart, formatted);
+                  setDraft(formatted);
+                  window.requestAnimationFrame(() => input.setSelectionRange(caret, caret));
+                }}
                 maxLength={
                   ["transaction_date", "period", "debit", "credit", "reported_balance"].includes(
                     columnKey,

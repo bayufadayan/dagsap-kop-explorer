@@ -20,13 +20,13 @@ test("mode switch stays visible and uses the same viewMode state for saved views
 
 test("filter count and table detail action have keyboard-readable labels", async () => {
   const filters = await source("features/explorer/components/ExplorerFilters.jsx");
-  const table = await source("features/explorer/components/ExplorerTable.jsx");
+  const table = await source("features/explorer/components/ExplorerTransactionGrid.jsx");
+  const header = await source("features/explorer/components/ExplorerGridHeader.jsx");
   assert.match(filters, /activeFilterCount/);
   assert.match(filters, /filter aktif/);
   assert.match(table, /className="explorer-row-detail"/);
   assert.match(table, /aria-label=\{`Lihat detail/);
-  assert.match(table, /event\.stopPropagation\(\)/);
-  assert.match(table, /aria-sort=/);
+  assert.match(header, /aria-label=\{`Urutkan/);
 });
 
 test("responsive command bar, visible amounts and reduced motion have style guards", async () => {

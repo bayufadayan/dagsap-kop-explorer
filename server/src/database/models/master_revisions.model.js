@@ -5,7 +5,13 @@ export default function defineMasterRevisions(sequelize, DataTypes) {
     {
       id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
       entity_type: {
-        type: DataTypes.ENUM('account', 'department', 'pic_mapping', 'depo_cabang'),
+        type: DataTypes.ENUM(
+          'account',
+          'department',
+          'pic_mapping',
+          'depo_cabang',
+          'kop_origin'
+        ),
         allowNull: false,
       },
       entity_id: { type: DataTypes.CHAR(36), allowNull: false },
