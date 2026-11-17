@@ -4,5 +4,5 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   // server: { port: 5173, proxy: { "/api": "http://localhost:3000" } },
-  server: { port: 5173, proxy: { "/api": "http://kop-api.spid-dagsap.com" } },
+  server: { port: 5173, proxy: { "/api": "https://kop-api.spid-dagsap.com" } },
 });
