@@ -60,7 +60,7 @@ async function up(queryInterface, DataTypes) {
     updated_at: { type: DataTypes.DATE(3), allowNull: false },
   });
   await queryInterface.sequelize.query(
-    "ALTER TABLE `transactions` ADD COLUMN `active_opening_report_id` CHAR(36) GENERATED ALWAYS AS (CASE WHEN `record_type` = 'opening_balance' AND `deleted_at` IS NULL THEN `report_id` ELSE NULL END) STORED"
+    "ALTER TABLE `transactions` ADD COLUMN `active_opening_report_id` CHAR(36) GENERATED ALWAYS AS (CASE WHEN `record_type` = 'opening_balance' AND `deleted_at` IS NULL THEN RTRIM(`report_id`) ELSE NULL END) STORED"
   );
   await queryInterface.addIndex('transactions', ['active_opening_report_id'], {
     name: 'uq_tx_active_opening_report',

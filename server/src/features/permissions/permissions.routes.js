@@ -148,7 +148,10 @@ const passwordSchema = z
     (password) => Buffer.byteLength(password, 'utf8') <= 72,
     'Kata sandi maksimal 72 byte'
   );
-export const createAccountSchema = accountSchema.extend({ password: passwordSchema });
+export const createAccountSchema = accountSchema.extend({
+  password: passwordSchema,
+  is_active: z.boolean().optional(),
+});
 export const updateAccountSchema = accountSchema.extend({
   password: passwordSchema.optional(),
 });
@@ -238,7 +241,7 @@ async function saveAccount(req, res, isNew) {
             display_name: body.display_name,
             origin_scope: requestedScope,
             password_hash: passwordHash,
-            is_active: true,
+            is_active: body.is_active ?? true,
             created_at: now,
             updated_at: now,
           },
@@ -296,6 +299,7 @@ async function saveAccount(req, res, isNew) {
         username: body.username,
         display_name: body.display_name,
         origin_scope: requestedScope === undefined ? target.origin_scope : requestedScope,
+        ...(isNew ? { is_active: body.is_active ?? true } : {}),
       };
       if (isNew || passwordHash || JSON.stringify(before) !== JSON.stringify(after)) {
         await db.access_audit_logs.create(

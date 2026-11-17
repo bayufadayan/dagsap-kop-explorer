@@ -42,6 +42,32 @@
   gap: 8px;
   white-space: nowrap;
 }
+.access-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.access-import-label {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  min-height: 44px;
+}
+.access-import-label input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.access-import-label:has(input:disabled) {
+  opacity: 0.5;
+}
+.access-import-label:has(input:focus-visible) {
+  outline: 3px solid #14794b;
+  outline-offset: 3px;
+}
 .access-eyebrow {
   display: inline-flex;
   align-items: center;

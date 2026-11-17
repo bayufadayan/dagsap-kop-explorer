@@ -6,6 +6,55 @@ import bcrypt from 'bcryptjs';
 import { db, sequelize } from '../src/config/database.js';
 import { permissionRoutes } from '../src/features/permissions/permissions.routes.js';
 
+test('creating an inactive imported account keeps it inactive and records no password in audit', async (t) => {
+  const transaction = { LOCK: { UPDATE: 'UPDATE' } };
+  let created;
+  let audit;
+  t.mock.method(sequelize, 'transaction', async (callback) => callback(transaction));
+  t.mock.method(db.users, 'create', async (values) => {
+    created = values;
+    return values;
+  });
+  t.mock.method(db.user_permissions, 'findAll', async () => []);
+  t.mock.method(db.permissions, 'findAll', async () => []);
+  t.mock.method(db.access_audit_logs, 'create', async (values) => {
+    audit = values;
+  });
+  const handler = permissionRoutes.stack.find(
+    (layer) => layer.route?.path === '/users' && layer.route.methods.post
+  ).route.stack[0].handle;
+  const request = {
+    body: {
+      username: 'new',
+      display_name: 'New',
+      permissions: [],
+      password: 'password123',
+      is_active: false,
+    },
+    actor: {
+      userId: '22222222-2222-4222-8222-222222222222',
+      originScope: null,
+      actorLabel: 'Admin',
+      accessSessionId: 'session',
+    },
+  };
+  const response = {
+    locals: { requestId: 'request' },
+    status() {
+      return this;
+    },
+    json(body) {
+      return body;
+    },
+  };
+  await handler(request, response);
+  assert.equal(created.is_active, false);
+  assert.equal(audit.after_data.is_active, false);
+  assert.equal(await bcrypt.compare('password123', created.password_hash), true);
+  assert.ok(!JSON.stringify(audit).includes('password123'));
+  assert.ok(!JSON.stringify(audit).includes(created.password_hash));
+});
+
 test('updating a password hashes it, revokes sessions and records an audit without secrets', async (t) => {
   const id = '11111111-1111-4111-8111-111111111111';
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
