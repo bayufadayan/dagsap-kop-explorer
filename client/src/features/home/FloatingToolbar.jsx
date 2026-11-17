@@ -3,7 +3,13 @@ import "./FloatingToolbar.css";
 import { PanelLeftClose, PanelLeftOpen, UserRound, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-export default function FloatingToolbar({ tools, accountLabel = "Akun", onAccount, accountPanel }) {
+export default function FloatingToolbar({
+  tools,
+  accountLabel = "Akun",
+  accountName,
+  onAccount,
+  accountPanel,
+}) {
   const prefix = useId();
   const [collapsed, setCollapsed] = useState(false);
   const [openTarget, setOpenTarget] = useState(null);
@@ -21,7 +27,10 @@ export default function FloatingToolbar({ tools, accountLabel = "Akun", onAccoun
 
   return (
     <>
-      <nav className="floating-toolbar" aria-label="Alat eksplorasi">
+      <nav
+        className={`floating-toolbar${accountName ? " floating-toolbar-with-name" : ""}`}
+        aria-label="Alat eksplorasi"
+      >
         <button
           type="button"
           className="floating-tool"
@@ -83,6 +92,11 @@ export default function FloatingToolbar({ tools, accountLabel = "Akun", onAccoun
             {tool.panel}
           </section>
         ))}
+      {accountName && (
+        <span className="floating-account-name" title={accountName}>
+          {accountName}
+        </span>
+      )}
       <button
         type="button"
         className="floating-account floating-tool"

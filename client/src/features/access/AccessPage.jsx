@@ -1,6 +1,6 @@
 import "./AccessPage.css";
 
-import { ArrowLeft, Plus, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Plus, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import api from "../../api/client";
@@ -38,6 +38,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
   const setUser = useAuthStore((state) => state.setUser);
   const [form, setForm] = useState(null);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -105,6 +106,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
     if (dirty && !window.confirm("Perubahan belum disimpan. Kembali ke daftar akun?")) return;
     setForm(null);
     setPassword("");
+    setShowPassword(false);
     setDirty(false);
     onDirtyChange(false);
     setError("");
@@ -120,7 +122,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
       return;
     }
     if (!form.id && (password.length < 8 || new TextEncoder().encode(password).length > 72)) {
-      setError("Kata sandi minimal 8 karakter dan maksimal 72 byte.");
+      setError("Kata sandi minimal 8 karakter.");
       return;
     }
     if (Array.isArray(form.origin_scope) && !form.origin_scope.length) {
@@ -140,6 +142,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
       else await api.post("/users", { ...payload, password });
       setForm(null);
       setPassword("");
+      setShowPassword(false);
       setDirty(false);
       onDirtyChange(false);
       setNotice(form.id ? "Akun dan izin diperbarui." : "Akun berhasil dibuat.");
@@ -350,23 +353,35 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                   />
                 </label>
                 {!form.id && (
-                  <label>
-                    Kata sandi
-                    <input
-                      className="form-control"
-                      type="password"
-                      value={password}
-                      autoComplete="new-password"
-                      disabled={busy}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        setDirty(true);
-                        onDirtyChange(true);
-                      }}
-                      required
-                    />
-                    <small>Minimal 8 karakter, maksimal 72 byte.</small>
-                  </label>
+                  <div className="access-password-field">
+                    <label htmlFor="access-password">Kata sandi</label>
+                    <div className="access-password-input">
+                      <input
+                        id="access-password"
+                        className="form-control"
+                        type={showPassword ? "text" : "password"}
+                        value={password}
+                        autoComplete="new-password"
+                        disabled={busy}
+                        onChange={(event) => {
+                          setPassword(event.target.value);
+                          setDirty(true);
+                          onDirtyChange(true);
+                        }}
+                        required
+                      />
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-controls="access-password"
+                        aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                        onClick={() => setShowPassword((visible) => !visible)}
+                      >
+                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                      </button>
+                    </div>
+                    <small>Minimal 8 karakter.</small>
+                  </div>
                 )}
               </div>
             </section>

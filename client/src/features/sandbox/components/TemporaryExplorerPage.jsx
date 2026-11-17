@@ -71,6 +71,7 @@ const months = [
 
 export default function TemporaryExplorerPage({
   data,
+  accountName,
   onBack,
   onChangeFile,
   onLogin,
@@ -339,6 +340,7 @@ export default function TemporaryExplorerPage({
       <FloatingToolbar
         tools={tools}
         accountLabel={onLogin ? "Login" : "Akun dan ruang kerja"}
+        accountName={accountName}
         onAccount={onLogin || (!onWorkspace ? onBack : undefined)}
         accountPanel={
           onWorkspace ? (

@@ -25,6 +25,13 @@
 .transaction-master-clear {
   right: 44px;
 }
+.transaction-master-select .transaction-master-input.suggestion-only input,
+.transaction-master-select .transaction-master-input.suggestion-only.has-value input {
+  padding-right: 44px;
+}
+.transaction-master-input.suggestion-only .transaction-master-clear {
+  right: 0;
+}
 .transaction-master-toggle {
   right: 0;
 }

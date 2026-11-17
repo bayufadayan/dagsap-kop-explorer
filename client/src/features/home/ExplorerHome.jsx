@@ -338,6 +338,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     return (
       <TemporaryExplorerPage
         data={temporaryData}
+        accountName={user?.actorLabel}
         onBack={() => setTemporaryData(null)}
         onChangeFile={() => {
           setTemporaryData(null);
@@ -447,6 +448,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       <FloatingToolbar
         tools={tools}
         accountLabel="Akun"
+        accountName={user?.actorLabel}
         accountPanel={
           <div className="floating-menu">
             <strong>{user?.actorLabel || "Pengelola"}</strong>

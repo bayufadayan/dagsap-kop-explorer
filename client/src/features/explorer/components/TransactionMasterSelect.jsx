@@ -22,6 +22,7 @@ export default function TransactionMasterSelect({
   describedBy,
   onSelect,
   popupLayer = 1045,
+  suggestionOnly = false,
 }) {
   const listId = useId();
   const controlRef = useRef(null);
@@ -32,8 +33,9 @@ export default function TransactionMasterSelect({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(-1);
   const [newValue, setNewValue] = useState("");
+  const menuOpen = open && (!suggestionOnly || Boolean(search.trim()));
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!menuOpen) return;
     function positionMenu() {
       const bounds = controlRef.current?.getBoundingClientRect();
       const popup = popupRef.current;
@@ -66,7 +68,7 @@ export default function TransactionMasterSelect({
       window.removeEventListener("scroll", handleScroll, true);
       document.removeEventListener("pointerdown", handleOutside);
     };
-  }, [open, popupLayer]);
+  }, [menuOpen, popupLayer]);
   useEffect(() => {
     if (open && active >= 0) {
       document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
@@ -85,9 +87,13 @@ export default function TransactionMasterSelect({
         limit: 20,
         ...(needsDepartment ? { department_id: departmentId } : {}),
       }),
-    enabled: open && (!needsDepartment || Boolean(departmentId)),
+    enabled:
+      open && (!suggestionOnly || Boolean(query)) && (!needsDepartment || Boolean(departmentId)),
   });
-  const rows = needsDepartment && !departmentId ? [] : results.data?.rows || [];
+  const rows =
+    (suggestionOnly && !search.trim()) || (needsDepartment && !departmentId)
+      ? []
+      : results.data?.rows || [];
   const loading =
     (!needsDepartment || departmentId) &&
     (results.isPending || results.isFetching || query !== search.trim().slice(0, 100));
@@ -125,16 +131,20 @@ export default function TransactionMasterSelect({
           setOpen(false);
       }}
     >
-      <div ref={controlRef} className={`transaction-master-input${value ? " has-value" : ""}`}>
+      <div
+        ref={controlRef}
+        className={`transaction-master-input${value ? " has-value" : ""}${suggestionOnly ? " suggestion-only" : ""}`}
+      >
         <input
           id={id}
+          className={suggestionOnly ? "form-control form-control-sm" : undefined}
           ref={(element) => {
             searchRef.current = element;
             inputRef?.(element);
           }}
           role="combobox"
           autoComplete="off"
-          aria-expanded={open}
+          aria-expanded={menuOpen}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
@@ -161,6 +171,7 @@ export default function TransactionMasterSelect({
             }
           }}
           onChange={(event) => {
+            if (suggestionOnly && value) onSelect({ [valueField]: "" });
             setSearch(event.target.value);
             setOpen(true);
             setActive(-1);
@@ -209,28 +220,30 @@ export default function TransactionMasterSelect({
             ×
           </button>
         )}
-        <button
-          type="button"
-          className="transaction-master-toggle"
-          disabled={disabled || (needsDepartment && !departmentName)}
-          aria-label={`${open ? "Tutup" : "Buka"} pilihan ${label}`}
-          aria-expanded={open}
-          aria-controls={listId}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            searchRef.current?.focus();
-            setSearch("");
-            setActive(-1);
-            setOpen(!open);
-          }}
-        >
-          <ChevronDown size={17} aria-hidden="true" />
-        </button>
+        {!suggestionOnly && (
+          <button
+            type="button"
+            className="transaction-master-toggle"
+            disabled={disabled || (needsDepartment && !departmentName)}
+            aria-label={`${open ? "Tutup" : "Buka"} pilihan ${label}`}
+            aria-expanded={open}
+            aria-controls={listId}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              searchRef.current?.focus();
+              setSearch("");
+              setActive(-1);
+              setOpen(!open);
+            }}
+          >
+            <ChevronDown size={17} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {newValue && value === newValue && (
         <small>Master baru, dibuat saat transaksi disimpan.</small>
       )}
-      {open &&
+      {menuOpen &&
         createPortal(
           <div ref={popupRef} className="transaction-master-menu">
             {loading ? (

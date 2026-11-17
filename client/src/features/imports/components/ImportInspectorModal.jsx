@@ -462,6 +462,7 @@ export default function ImportInspectorModal({ onClose }) {
                     label="Asal KOP"
                     value={asalKop}
                     canCreate={false}
+                    suggestionOnly
                     popupLayer={2005}
                     disabled={serverLoading}
                     onSelect={(item) => {

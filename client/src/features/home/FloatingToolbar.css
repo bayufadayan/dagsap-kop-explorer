@@ -62,6 +62,24 @@
   box-shadow: 0 6px 20px rgba(19, 34, 25, 0.08);
 }
 
+.floating-toolbar-with-name {
+  max-width: calc(100% - 320px);
+}
+.floating-account-name {
+  position: fixed;
+  top: 36px;
+  right: 82px;
+  z-index: 40;
+  height: 44px;
+  line-height: 44px;
+  max-width: 200px;
+  overflow: hidden;
+  color: var(--kop-ink);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .floating-tools-panel {
   position: fixed;
   inset: auto;
@@ -288,6 +306,14 @@
   .floating-account {
     top: 22px;
     right: 16px;
+  }
+  .floating-toolbar-with-name {
+    max-width: calc(100% - 210px);
+  }
+  .floating-account-name {
+    top: 22px;
+    right: 70px;
+    max-width: 120px;
   }
   .floating-tools-panel {
     top: 88px;
