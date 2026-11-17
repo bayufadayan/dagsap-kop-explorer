@@ -90,6 +90,21 @@ test('master list only exposes origins within the actor scope', async (t) => {
   );
 });
 
+test('origin search normalizes case without widening the actor scope', async (t) => {
+  t.mock.method(db.kop_origin_masters, 'findAndCountAll', async ({ where }) => {
+    assert.deepEqual(where.normalized_name[Op.in], ['sentul']);
+    assert.equal(where[Op.or][0].normalized_name[Op.like], '%sentul%');
+    return { rows: [], count: 0 };
+  });
+  for (const q of ['SENTUL', 'Sentul', 'sentul']) {
+    await listMasters(
+      'kop-origins',
+      { ...actor, originScope: ['Sentul'] },
+      { include_inactive: 'false', q, limit: 20, page: 1 }
+    );
+  }
+});
+
 test('scoped managers cannot create global origin identities', async () => {
   await assert.rejects(
     createMaster('kop-origins', { ...actor, originScope: ['Sentul'] }, { name: 'Baru' }),
