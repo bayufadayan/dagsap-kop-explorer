@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import api from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
 import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
+import { exportAccounts, readAccounts } from "./accountTransfer";
 
 const PERMISSION_LABELS = Object.fromEntries([
   ["explorer.view", "Lihat transaksi"],
@@ -192,6 +193,44 @@ export default function AccessPage({ onBack, onDirtyChange }) {
     }
   }
 
+  async function handleAccountImport(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+    setBusy(true);
+    setLoadError("");
+    setNotice("");
+    let created = 0;
+    const failed = [];
+    try {
+      const parsed = await readAccounts(
+        file,
+        accounts.map((account) => account.username),
+      );
+      let skipped = parsed.skipped;
+      for (const account of parsed.accounts) {
+        try {
+          await api.post("/users", account);
+          created++;
+        } catch (err) {
+          if (err.response?.data?.error?.code === "USERNAME_TAKEN") skipped++;
+          else
+            failed.push(`${account.username}: ${getApiErrorMessage(err, "Gagal membuat akun.")}`);
+        }
+      }
+      setNotice(
+        `${created} akun dibuat, ${skipped} akun dilewati${failed.length ? `, ${failed.length} gagal` : ""}.`,
+      );
+      if (failed.length) setLoadError(failed.join("; "));
+      await loadAccounts();
+      if (failed.length) setLoadError(failed.join("; "));
+    } catch (err) {
+      setLoadError(err.message || "Gagal membaca file akun.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="access-page">
       <div className="access-page-content">
@@ -213,22 +252,43 @@ export default function AccessPage({ onBack, onDirtyChange }) {
             </p>
           </div>
           {!form && (
-            <button
-              type="button"
-              className="btn btn-success"
-              disabled={loading || busy || Boolean(loadError)}
-              onClick={() => {
-                setNotice("");
-                setForm({
-                  display_name: "",
-                  username: "",
-                  permissions: [],
-                  origin_scope: user?.originScope === null ? null : [],
-                });
-              }}
-            >
-              <Plus size={17} /> Tambah akun
-            </button>
+            <div className="access-heading-actions">
+              <button
+                type="button"
+                className="btn btn-outline-success"
+                disabled={loading || busy || Boolean(loadError)}
+                onClick={() =>
+                  exportAccounts(accounts).catch(() => setLoadError("Gagal mengekspor akun."))
+                }
+              >
+                Export akun
+              </button>
+              <label className="btn btn-outline-success access-import-label">
+                Import akun
+                <input
+                  type="file"
+                  accept=".xlsx"
+                  disabled={loading || busy || Boolean(loadError)}
+                  onChange={handleAccountImport}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-success"
+                disabled={loading || busy || Boolean(loadError)}
+                onClick={() => {
+                  setNotice("");
+                  setForm({
+                    display_name: "",
+                    username: "",
+                    permissions: [],
+                    origin_scope: user?.originScope === null ? null : [],
+                  });
+                }}
+              >
+                <Plus size={17} /> Tambah akun
+              </button>
+            </div>
           )}
         </div>
         {loadError && (

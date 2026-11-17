@@ -7,7 +7,7 @@ async function up(queryInterface) {
   const columns = await queryInterface.describeTable('transactions');
   if (!columns.active_opening_file_key)
     await queryInterface.sequelize.query(
-      "ALTER TABLE `transactions` ADD COLUMN `active_opening_file_key` CHAR(64) GENERATED ALWAYS AS (CASE WHEN `record_type` = 'opening_balance' AND `deleted_at` IS NULL THEN SHA2(CASE WHEN `origin_import_batch_id` IS NOT NULL THEN CONCAT('batch:', `origin_import_batch_id`) ELSE CONCAT('legacy:', `report_id`, ':', COALESCE(`asal_kop`, '')) END, 256) ELSE NULL END) VIRTUAL"
+      "ALTER TABLE `transactions` ADD COLUMN `active_opening_file_key` CHAR(64) GENERATED ALWAYS AS (CASE WHEN `record_type` = 'opening_balance' AND `deleted_at` IS NULL THEN SHA2(CASE WHEN `origin_import_batch_id` IS NOT NULL THEN CONCAT('batch:', RTRIM(`origin_import_batch_id`)) ELSE CONCAT('legacy:', RTRIM(`report_id`), ':', COALESCE(`asal_kop`, '')) END, 256) ELSE NULL END) VIRTUAL"
     );
 
   const updatedIndexes = await queryInterface.showIndex('transactions');
