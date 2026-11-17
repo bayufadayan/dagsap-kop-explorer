@@ -11,7 +11,6 @@ const parsed = z
     DATABASE_NAME: z.string().min(1),
     DATABASE_USER: z.string().min(1),
     DATABASE_PASSWORD: z.string(),
-    CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
     SESSION_COOKIE_SECURE: z.enum(['true', 'false']).default('false'),
     SESSION_ACCESS_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
     SESSION_REFRESH_DAYS: z.coerce.number().int().min(1).max(30).default(7),
@@ -24,11 +23,8 @@ if (!parsed.success) {
   );
 }
 export const env = parsed.data;
-if (
-  env.NODE_ENV === 'production' &&
-  (env.SESSION_COOKIE_SECURE !== 'true' || !env.CLIENT_ORIGIN.startsWith('https:'))
-) {
+if (env.NODE_ENV === 'production' && env.SESSION_COOKIE_SECURE !== 'true') {
   throw new Error(
-    'Production mewajibkan SESSION_COOKIE_SECURE=true dan CLIENT_ORIGIN HTTPS'
+    'Production mewajibkan SESSION_COOKIE_SECURE=true'
   );
 }

@@ -47,7 +47,7 @@ test('share links are revoked or rotated along with outstanding sessions', async
 
 test('server requires CSRF origin and double-submit token on writes', async () => {
   const source = await load('middlewares/csrfProtection.js');
-  assert.match(source, /req\.get\("origin"\) !== env\.CLIENT_ORIGIN/);
+  assert.match(source, /clientOrigins\.includes\(req\.get\("origin"\)\)/);
   assert.match(source, /req\.cookies\?\.kop_csrf/);
   assert.match(source, /req\.get\("x-csrf-token"\)/);
   assert.match(source, /timingSafeEqual/);
@@ -66,7 +66,8 @@ test('production forbids insecure session cookies or HTTP frontend origins', asy
   const session = await load('features/access/session.service.js');
   assert.match(env, /env\.NODE_ENV === "production"/);
   assert.match(env, /env\.SESSION_COOKIE_SECURE !== "true"/);
-  assert.match(env, /env\.CLIENT_ORIGIN\.startsWith\("https:"\)/);
+  const origins = await load('config/clientOrigins.js');
+  assert.match(origins, /parsed\.protocol !== "https:"/);
   assert.match(session, /httpOnly: true/);
   assert.match(session, /hashToken\(access\)/);
   assert.match(session, /hashToken\(refresh\)/);
