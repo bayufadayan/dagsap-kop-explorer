@@ -92,21 +92,23 @@ export default function FloatingToolbar({
             {tool.panel}
           </section>
         ))}
-      {accountName && (
-        <span className="floating-account-name" title={accountName}>
-          {accountName}
-        </span>
-      )}
-      <button
-        type="button"
-        className="floating-account floating-tool"
-        title={accountLabel}
-        aria-label={accountLabel}
-        onClick={onAccount}
-        popoverTarget={accountPanel ? `${prefix}-account` : undefined}
-      >
-        <UserRound size={19} />
-      </button>
+      <div className={`floating-account-wrap${accountName ? " has-name" : ""}`}>
+        {accountName && (
+          <span className="floating-account-name" title={accountName}>
+            {accountName}
+          </span>
+        )}
+        <button
+          type="button"
+          className="floating-account floating-tool"
+          title={accountLabel}
+          aria-label={accountLabel}
+          onClick={onAccount}
+          popoverTarget={accountPanel ? `${prefix}-account` : undefined}
+        >
+          <UserRound size={19} />
+        </button>
+      </div>
       {accountPanel && (
         <section
           id={`${prefix}-account`}

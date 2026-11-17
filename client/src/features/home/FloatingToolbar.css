@@ -53,23 +53,39 @@
   font-size: 10px;
 }
 
-.floating-account {
+.floating-account-wrap {
   position: fixed;
   top: 36px;
   right: 28px;
   z-index: 40;
+  display: flex;
+  align-items: center;
+}
+.floating-account-wrap.has-name {
+  padding-left: 14px;
+  border: 1px solid var(--kop-line);
+  border-radius: 22px;
+  background: var(--kop-paper);
+}
+.floating-account {
   border-radius: 50%;
+}
+.floating-account-wrap:not(.has-name) .floating-account {
   box-shadow: 0 6px 20px rgba(19, 34, 25, 0.08);
+}
+.floating-account-wrap.has-name .floating-account {
+  border: 0;
+  background: transparent;
+}
+.floating-account-wrap.has-name .floating-account:hover,
+.floating-account-wrap.has-name .floating-account:popover-open {
+  background: var(--kop-green-soft);
 }
 
 .floating-toolbar-with-name {
   max-width: calc(100% - 320px);
 }
 .floating-account-name {
-  position: fixed;
-  top: 36px;
-  right: 82px;
-  z-index: 40;
   height: 44px;
   line-height: 44px;
   max-width: 200px;
@@ -303,16 +319,14 @@
     padding: 6px;
     border-radius: 20px;
   }
-  .floating-account {
+  .floating-account-wrap {
     top: 22px;
     right: 16px;
   }
   .floating-toolbar-with-name {
-    max-width: calc(100% - 210px);
+    max-width: calc(100% - 220px);
   }
   .floating-account-name {
-    top: 22px;
-    right: 70px;
     max-width: 120px;
   }
   .floating-tools-panel {
