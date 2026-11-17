@@ -36,6 +36,7 @@ export default function AccessPage({ onBack, onDirtyChange }) {
   const [loadError, setLoadError] = useState("");
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
+  const clear = useAuthStore((state) => state.clear);
   const [form, setForm] = useState(null);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -121,8 +122,8 @@ export default function AccessPage({ onBack, onDirtyChange }) {
       setError("Isi nama, username, dan kata sandi untuk akun baru.");
       return;
     }
-    if (!form.id && (password.length < 8 || new TextEncoder().encode(password).length > 72)) {
-      setError("Kata sandi minimal 8 karakter.");
+    if (password && (password.length < 8 || new TextEncoder().encode(password).length > 72)) {
+      setError("Kata sandi minimal 8 karakter dan maksimal 72 byte.");
       return;
     }
     if (Array.isArray(form.origin_scope) && !form.origin_scope.length) {
@@ -138,13 +139,18 @@ export default function AccessPage({ onBack, onDirtyChange }) {
         permissions: form.permissions,
         origin_scope: form.origin_scope,
       };
-      if (form.id) await api.put(`/users/${form.id}`, payload);
+      if (form.id)
+        await api.put(`/users/${form.id}`, { ...payload, ...(password ? { password } : {}) });
       else await api.post("/users", { ...payload, password });
       setForm(null);
       setPassword("");
       setShowPassword(false);
       setDirty(false);
       onDirtyChange(false);
+      if (form.id === user?.userId && password) {
+        clear();
+        return;
+      }
       setNotice(form.id ? "Akun dan izin diperbarui." : "Akun berhasil dibuat.");
       await reloadAccounts();
       if (form.id === user?.userId) {
@@ -352,37 +358,41 @@ export default function AccessPage({ onBack, onDirtyChange }) {
                     required
                   />
                 </label>
-                {!form.id && (
-                  <div className="access-password-field">
-                    <label htmlFor="access-password">Kata sandi</label>
-                    <div className="access-password-input">
-                      <input
-                        id="access-password"
-                        className="form-control"
-                        type={showPassword ? "text" : "password"}
-                        value={password}
-                        autoComplete="new-password"
-                        disabled={busy}
-                        onChange={(event) => {
-                          setPassword(event.target.value);
-                          setDirty(true);
-                          onDirtyChange(true);
-                        }}
-                        required
-                      />
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-controls="access-password"
-                        aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                        onClick={() => setShowPassword((visible) => !visible)}
-                      >
-                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                      </button>
-                    </div>
-                    <small>Minimal 8 karakter.</small>
+                <div className="access-password-field">
+                  <label htmlFor="access-password">
+                    {form.id ? "Kata sandi baru" : "Kata sandi"}
+                  </label>
+                  <div className="access-password-input">
+                    <input
+                      id="access-password"
+                      className="form-control"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      autoComplete="new-password"
+                      disabled={busy}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setDirty(true);
+                        onDirtyChange(true);
+                      }}
+                      required={!form.id}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-controls="access-password"
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
                   </div>
-                )}
+                  <small>
+                    {form.id
+                      ? "Kosongkan jika tidak ingin mengganti kata sandi. Semua sesi akun akan keluar jika kata sandi diganti."
+                      : "Minimal 8 karakter, maksimal 72 byte."}
+                  </small>
+                </div>
               </div>
             </section>
             <fieldset>
