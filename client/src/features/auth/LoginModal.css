@@ -66,6 +66,30 @@
   font-size: 16px;
 }
 
+.login-password-field {
+  position: relative;
+}
+
+.login-password-field input {
+  padding-right: 52px;
+}
+
+.login-password-field button {
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kop-radius-control);
+  color: var(--kop-ink-soft);
+  background: transparent;
+  transform: translateY(-50%);
+}
+
 .login-modal form > button {
   margin-top: 12px;
 }
