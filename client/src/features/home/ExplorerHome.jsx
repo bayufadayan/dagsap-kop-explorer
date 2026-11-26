@@ -30,13 +30,20 @@ import {
   getTransactions,
   validateManualTransactions,
 } from "../explorer/api/explorerApi";
+import ActiveFilters from "../explorer/components/ActiveFilters";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
 import ExplorerManualEntry from "../explorer/components/ExplorerManualEntry";
 import ExplorerSummary from "../explorer/components/ExplorerSummary";
 import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
-import { getApiErrorMessage } from "../explorer/helper/explorerFormat";
+import { formatMonth, getApiErrorMessage } from "../explorer/helper/explorerFormat";
+import {
+  clearFilterGroup,
+  DATA_FILTERS,
+  PERIOD_FILTERS,
+  validDateRange,
+} from "../explorer/helper/filterState";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
 import { downloadTemplateExcel } from "../export/helper/downloadTemplateExcel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
@@ -74,6 +81,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     q: "",
   });
   const [draftSearch, setDraftSearch] = useState("");
+  const [dateDraft, setDateDraft] = useState({ date_from: "", date_to: "" });
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [page, setPage] = useState(1);
   const [columnFilters, setColumnFilters] = useState({});
@@ -109,10 +117,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   );
   if (Object.keys(columnFilters).length)
     filterParams.column_filters = JSON.stringify(columnFilters);
-  const optionsParams = {
-    ...(filters.year && { year: filters.year }),
-    ...(filters.month && { month: filters.month }),
-  };
+  const optionsParams = {};
   const shareContextQuery = useQuery({
     queryKey: ["share-context", user?.accessSessionId],
     queryFn: getShareContext,
@@ -198,21 +203,19 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function changeFilter(name, value) {
-    setFilters((previous) => {
-      const next = { ...previous, [name]: value };
-      if (name === "year" || name === "month") {
-        next.period = "";
-        next.department_id = "";
-        next.account_id = "";
-        next.asal_kop = "";
-        next.depo_cabang = "";
-      }
-      if (name === "year") next.month = "";
-      if (name === "date_from" && next.date_to && value > next.date_to) next.date_to = "";
-      return next;
-    });
+    setFilters((previous) => ({ ...previous, [name]: value }));
     setPage(1);
     setActiveViewName("");
+  }
+
+  function changeDate(name, value) {
+    const next = { ...dateDraft, [name]: value };
+    setDateDraft(next);
+    if (validDateRange(next)) {
+      setFilters((previous) => ({ ...previous, ...next }));
+      setPage(1);
+      setActiveViewName("");
+    }
   }
 
   function handleSearch(event) {
@@ -220,22 +223,17 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     changeFilter("q", draftSearch.trim());
   }
 
-  function resetFilters() {
-    setColumnFilters({});
-    setFilters({
-      year: "",
-      month: "",
-      period: "",
-      department_id: "",
-      account_id: "",
-      asal_kop: "",
-      depo_cabang: "",
-      date_from: "",
-      date_to: "",
-      record_type: "",
-      q: "",
-    });
-    setDraftSearch("");
+  function resetFilters(group = "all") {
+    if (group !== "period") setColumnFilters({});
+    const keys =
+      group === "period"
+        ? PERIOD_FILTERS
+        : group === "filters"
+          ? DATA_FILTERS
+          : [...PERIOD_FILTERS, ...DATA_FILTERS, "q"];
+    setFilters((previous) => clearFilterGroup(previous, keys));
+    if (group !== "filters") setDateDraft({ date_from: "", date_to: "" });
+    if (group === "all") setDraftSearch("");
     setPage(1);
     setActiveViewName("");
   }
@@ -268,6 +266,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     const { column_filters: savedColumnFilters, ...savedFilters } = config.filters;
     setColumnFilters(savedColumnFilters || {});
     setFilters({ asal_kop: "", depo_cabang: "", ...savedFilters });
+    setDateDraft({ date_from: savedFilters.date_from || "", date_to: savedFilters.date_to || "" });
     setDraftSearch(config.filters.q || "");
     setSortBy(config.sort_by);
     setSortOrder(config.sort_order);
@@ -284,20 +283,20 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function drillIntoChart(selection) {
-    setFilters((previous) => {
-      const next = { ...previous, ...selection };
-      if (selection.date_from) {
-        next.date_from =
-          previous.date_from && previous.date_from > selection.date_from
-            ? previous.date_from
-            : selection.date_from;
-        next.date_to =
-          previous.date_to && previous.date_to < selection.date_to
-            ? previous.date_to
-            : selection.date_to;
-      }
-      return next;
-    });
+    const next = { ...filters, ...selection };
+    if (selection.date_from) {
+      next.date_from =
+        filters.date_from && filters.date_from > selection.date_from
+          ? filters.date_from
+          : selection.date_from;
+      next.date_to =
+        filters.date_to && filters.date_to < selection.date_to
+          ? filters.date_to
+          : selection.date_to;
+    }
+    if (selection.date_from)
+      setDateDraft({ date_from: next.date_from || "", date_to: next.date_to || "" });
+    setFilters(next);
     setPage(1);
     setViewMode("table");
     setActiveViewName("");
@@ -358,6 +357,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     onDraftSearch: setDraftSearch,
     onSearch: handleSearch,
     onChange: changeFilter,
+    dateDraft,
+    onDateChange: changeDate,
     onReset: resetFilters,
     reports: reportsQuery.data || [],
     options: optionsQuery.data || { periods: [], departments: [], accounts: [] },
@@ -368,6 +369,62 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     },
     loading: transactionsQuery.isFetching,
   };
+  const options = optionsQuery.data || {};
+  const filterLabels = {
+    year: "Tahun laporan",
+    month: "Bulan laporan",
+    period: "Periode",
+    department_id: "Divisi",
+    account_id: "Akun",
+    asal_kop: "Asal KOP",
+    depo_cabang: "Departemen",
+    date_from: "Tanggal dari",
+    date_to: "Tanggal sampai",
+    record_type: "Jenis record",
+    q: "Pencarian",
+  };
+  const filterItems = Object.entries(filters)
+    .filter(([, value]) => value !== "" && value != null)
+    .map(([key, value]) => {
+      let text = value;
+      if (key === "month") text = formatMonth(Number(value));
+      if (key === "department_id")
+        text = options.departments?.find((item) => item.id === value)?.name || value;
+      if (key === "account_id") {
+        const account = options.accounts?.find((item) => item.id === value);
+        text = account ? `${account.code}: ${account.name}` : value;
+      }
+      if (value === "__belum_diisi__") text = "Belum diisi";
+      if (key === "record_type") text = value === "transaction" ? "Transaksi" : "Saldo Awal";
+      return { key, label: `${filterLabels[key] || key}: ${text}` };
+    });
+  for (const [key, filter] of Object.entries(columnFilters)) {
+    const label = EXPLORER_COLUMNS.find((column) => column.key === key)?.label || key;
+    filterItems.push({
+      key: `column:${key}`,
+      label: `Kolom ${label}: ${typeof filter === "string" ? filter : filter.value}`,
+    });
+  }
+  function removeActiveFilter(key) {
+    if (key.startsWith("column:")) {
+      setColumnFilters((previous) => {
+        const next = { ...previous };
+        delete next[key.slice(7)];
+        return next;
+      });
+      setPage(1);
+      setActiveViewName("");
+      return;
+    }
+    if (key === "q") setDraftSearch("");
+    if (key === "date_from" || key === "date_to") {
+      setDateDraft({
+        date_from: key === "date_from" ? "" : filters.date_from,
+        date_to: key === "date_to" ? "" : filters.date_to,
+      });
+    }
+    changeFilter(key, "");
+  }
   const tools = [
     { key: "data", label: "Data dan ruang kerja", icon: Plus, target: "workspace-data-tools" },
     {
@@ -376,6 +433,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       icon: CalendarDays,
       wide: true,
       disabled: !canView || empty,
+      active: PERIOD_FILTERS.some((key) => Boolean(filters[key])),
+      count: PERIOD_FILTERS.filter((key) => Boolean(filters[key])).length,
       panel: <ExplorerFilters {...filterControls} section="period" />,
     },
     {
@@ -384,8 +443,11 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       icon: SlidersHorizontal,
       wide: true,
       disabled: !canView || empty,
-      active: Object.values(filters).some((value) => value !== ""),
-      count: Object.values(filters).filter((value) => value !== "").length,
+      active:
+        DATA_FILTERS.some((key) => Boolean(filters[key])) || Object.keys(columnFilters).length > 0,
+      count:
+        DATA_FILTERS.filter((key) => Boolean(filters[key])).length +
+        Object.keys(columnFilters).length,
       panel: <ExplorerFilters {...filterControls} section="filters" />,
     },
     {
@@ -504,7 +566,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
             <div className="workspace-context">
               <div>
                 <h1 className="workspace-title">
-                  Data Explorer{canShowSummary ? ` (KOP ${filters.asal_kop} · ${selectedPeriod})` : ""}
+                  Data Explorer
+                  {canShowSummary ? ` (KOP ${filters.asal_kop} · ${selectedPeriod})` : ""}
                 </h1>
                 <p>{reportsQuery.data?.length || 0} laporan · Kas Operasional Pusat</p>
                 {canShowSummary && sourceFiles.length === 1 && (
@@ -513,7 +576,11 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                 {canShowSummary && sourceFiles.length > 1 && (
                   <details className="workspace-source-files">
                     <summary>{sourceFiles.length} file Excel</summary>
-                    <ul>{sourceFiles.map((file) => <li key={file.id}>{file.filename}</li>)}</ul>
+                    <ul>
+                      {sourceFiles.map((file) => (
+                        <li key={file.id}>{file.filename}</li>
+                      ))}
+                    </ul>
                   </details>
                 )}
                 {activeViewName && (
@@ -600,6 +667,21 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                   </div>
                 </FloatingToolPanel>
                 <ExplorerFilters {...filterControls} section="search" />
+                <ActiveFilters
+                  items={filterItems}
+                  onRemove={removeActiveFilter}
+                  onReset={() => resetFilters("all")}
+                />
+                {!transactionsQuery.isFetching &&
+                  !transactionsQuery.isError &&
+                  transactionsQuery.data?.pagination?.total === 0 &&
+                  (filters.year || filters.month) &&
+                  (filters.date_from || filters.date_to) && (
+                    <p className="filter-period-hint" role="status">
+                      Tidak ada transaksi yang cocok dengan periode laporan, tanggal transaksi, dan
+                      filter lain yang dipilih.
+                    </p>
+                  )}
                 {canShowSummary ? (
                   <ExplorerSummary
                     summary={summaryQuery.data}

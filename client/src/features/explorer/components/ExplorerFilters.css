@@ -15,6 +15,11 @@
 .explorer-filter-fields {
   margin-top: 16px;
 }
+.filter-period-hint {
+  margin: 12px 0;
+  color: #40584a;
+  font-size: 13px;
+}
 
 .explorer-filter-btn[aria-expanded="true"] .explorer-filter-chevron {
   transform: rotate(180deg);

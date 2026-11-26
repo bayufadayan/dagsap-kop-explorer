@@ -16,7 +16,7 @@ export default function FloatingToolbar({
 
   useEffect(() => {
     function handleToggle(event) {
-      if (!event.target.hasAttribute("popover")) return;
+      if (!event.target.classList.contains("floating-tools-panel")) return;
       setOpenTarget((current) =>
         event.newState === "open" ? event.target.id : current === event.target.id ? null : current,
       );

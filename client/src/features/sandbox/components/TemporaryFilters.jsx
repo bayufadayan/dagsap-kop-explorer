@@ -1,8 +1,17 @@
 import "./TemporaryFilters.css";
 
+import DateRangeFields from "../../explorer/components/DateRangeFields";
 import FilterSearchSelect from "../../explorer/components/FilterSearchSelect";
 
-export default function TemporaryFilters({ rows, filters, onChange, onReset, section }) {
+export default function TemporaryFilters({
+  rows,
+  filters,
+  onChange,
+  onReset,
+  section,
+  dateDraft,
+  onDateChange,
+}) {
   const choices = (key) =>
     [...new Set(rows.map((row) => row[key]).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b, "id"),
@@ -119,30 +128,10 @@ export default function TemporaryFilters({ rows, filters, onChange, onReset, sec
             onChange={(value) => onChange(field.key, value)}
           />
         ))}
-        {section === "period" && (
-          <>
-            <label>
-              Tanggal dari
-              <input
-                type="date"
-                value={filters.date_from || ""}
-                onChange={(event) => onChange("date_from", event.target.value)}
-              />
-            </label>
-            <label>
-              Tanggal sampai
-              <input
-                type="date"
-                min={filters.date_from || undefined}
-                value={filters.date_to || ""}
-                onChange={(event) => onChange("date_to", event.target.value)}
-              />
-            </label>
-          </>
-        )}
+        {section === "period" && <DateRangeFields dates={dateDraft} onChange={onDateChange} />}
       </div>
-      <button type="button" className="btn btn-outline-secondary" onClick={onReset}>
-        Reset semua filter
+      <button type="button" className="btn btn-outline-secondary" onClick={() => onReset(section)}>
+        {section === "period" ? "Reset periode" : "Reset filter data"}
       </button>
     </div>
   );
