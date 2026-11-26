@@ -1,0 +1,63 @@
+.origin-tabs {
+  min-width: 0;
+  margin-bottom: 18px;
+}
+
+.origin-tabs-heading {
+  margin-bottom: 6px;
+  color: #30483a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.origin-tabs-list {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  border-bottom: 1px solid #a8b9ac;
+  scrollbar-width: thin;
+}
+
+.origin-tabs-item {
+  flex: none;
+  min-height: 44px;
+  max-width: min(320px, 80vw);
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #344d3c;
+  font-size: 14px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.origin-tabs-item:hover {
+  background: #e5f1e8;
+  color: #145b32;
+}
+
+.origin-tabs-item.is-active {
+  border-bottom-color: #087a3d;
+  background: #e7f4ea;
+  color: #075b2e;
+  font-weight: 750;
+}
+
+.origin-tabs-message {
+  margin: 6px 0 0;
+  color: #40584a;
+  font-size: 13px;
+}
+
+.origin-tabs-message button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #075b2e;
+  font-weight: 700;
+  text-decoration: underline;
+}

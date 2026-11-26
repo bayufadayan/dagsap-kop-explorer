@@ -61,6 +61,7 @@ import ExplorerCommandBar from "./ExplorerCommandBar";
 import ExplorerEmptyState from "./ExplorerEmptyState";
 import FloatingToolbar from "./FloatingToolbar";
 import FloatingToolPanel from "./FloatingToolPanel";
+import OriginTabs from "./OriginTabs";
 
 export default function ExplorerHome({ onTemporary, onAccess }) {
   const user = useAuthStore((state) => state.user);
@@ -666,6 +667,17 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                     </nav>
                   </div>
                 </FloatingToolPanel>
+                <OriginTabs
+                  origins={options.asal_kop || []}
+                  hasUnknown={options.has_unknown_asal_kop}
+                  value={filters.asal_kop || ""}
+                  loading={optionsQuery.isPending}
+                  error={optionsQuery.isError}
+                  onRetry={() => optionsQuery.refetch()}
+                  onChange={(value) => {
+                    if (value !== (filters.asal_kop || "")) changeFilter("asal_kop", value);
+                  }}
+                />
                 <ExplorerFilters {...filterControls} section="search" />
                 <ActiveFilters
                   items={filterItems}
