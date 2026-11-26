@@ -11,6 +11,6 @@ export default function defineDepartments(sequelize, DataTypes) {
       created_at: { type: DataTypes.DATE(3), allowNull: false },
       updated_at: { type: DataTypes.DATE(3), allowNull: false },
     },
-    { tableName: 'departments', timestamps: false, underscored: true }
+    { tableName: 'divisions', timestamps: false, underscored: true }
   );
 }

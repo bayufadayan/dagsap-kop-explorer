@@ -88,7 +88,7 @@ export default function ExplorerPivotDetails({
                   <th>Tanggal</th>
                   <th>Keterangan / Keperluan</th>
                   <th>PIC</th>
-                  <th>Departemen</th>
+                  <th>Divisi</th>
                   <th>Akun</th>
                   <th>Referensi</th>
                   <th>Debet</th>

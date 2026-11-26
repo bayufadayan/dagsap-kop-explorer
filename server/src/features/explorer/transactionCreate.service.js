@@ -222,8 +222,8 @@ async function prepareManualRows(
     }
 
     if (!departmentKey) {
-      row.issues.push('Departemen wajib diisi');
-      row.field_errors.department_name = 'Departemen wajib diisi.';
+      row.issues.push('Divisi wajib diisi');
+      row.field_errors.department_name = 'Divisi wajib diisi.';
       row.master_issue = true;
     } else if (!department) {
       row.master_issue = true;
@@ -236,10 +236,10 @@ async function prepareManualRows(
         }
       );
       row.master_refs.departments.push(departmentKey);
-      row.master_issues.push(`Departemen ${row.department_name} belum terdaftar`);
+      row.master_issues.push(`Divisi ${row.department_name} belum terdaftar`);
     } else if (!department.is_active) {
-      row.issues.push(`Departemen ${row.department_name} nonaktif`);
-      row.field_errors.department_name = 'Departemen ini nonaktif.';
+      row.issues.push(`Divisi ${row.department_name} nonaktif`);
+      row.field_errors.department_name = 'Divisi ini nonaktif.';
       row.master_issue = true;
       row.inactive_master = true;
     } else {
@@ -263,10 +263,10 @@ async function prepareManualRows(
           }
         );
         row.master_refs.pics.push(proposalKey);
-        row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+        row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada divisi ini`);
       } else if (!pic.is_active) {
-        row.issues.push(`PIC ${row.pic_name} nonaktif pada departemen ini`);
-        row.field_errors.pic_name = 'PIC ini nonaktif pada departemen tersebut.';
+        row.issues.push(`PIC ${row.pic_name} nonaktif pada divisi ini`);
+        row.field_errors.pic_name = 'PIC ini nonaktif pada divisi tersebut.';
         row.master_issue = true;
         row.inactive_master = true;
       }
@@ -284,7 +284,7 @@ async function prepareManualRows(
       );
       row.master_refs.pics.push(proposalKey);
       row.master_issue = true;
-      row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+      row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada divisi ini`);
     }
 
     if (row.depo_cabang) {
@@ -297,10 +297,10 @@ async function prepareManualRows(
           );
       if (matches.length > 1) {
         row.field_errors.depo_cabang =
-          'Nama lain cocok dengan beberapa Depo/Cabang. Pilih nama utama.';
+          'Nama lain cocok dengan beberapa Departemen. Pilih nama utama.';
         row.issues.push(row.field_errors.depo_cabang);
       } else if (matches.length && !matches[0].is_active) {
-        row.field_errors.depo_cabang = 'Depo/Cabang ini nonaktif.';
+        row.field_errors.depo_cabang = 'Departemen ini nonaktif.';
         row.issues.push(row.field_errors.depo_cabang);
         row.inactive_master = true;
       } else if (!matches.length) {
@@ -311,7 +311,7 @@ async function prepareManualRows(
         });
         row.master_refs.branches.push(branchKey);
         row.master_issue = true;
-        row.master_issues.push(`Depo/Cabang ${row.depo_cabang} belum terdaftar`);
+        row.master_issues.push(`Departemen ${row.depo_cabang} belum terdaftar`);
       } else row.depo_cabang = matches[0].name;
     }
 
@@ -709,7 +709,7 @@ async function createRequiredManualMasters(actor, required, proposals, now, tran
         const department = departmentsByName.get(normalizeMasterName(item.department_name));
         if (!department?.is_active)
           throw new AppError(
-            `Departemen untuk PIC ${item.name} belum aktif atau belum disetujui`,
+            `Divisi untuk PIC ${item.name} belum aktif atau belum disetujui`,
             422,
             'MANUAL_PIC_DEPARTMENT_REQUIRED'
           );

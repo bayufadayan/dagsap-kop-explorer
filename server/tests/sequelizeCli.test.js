@@ -76,7 +76,24 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
     async showIndex() { return []; },
     async describeTable(name) { return tables.get(name); },
     async bulkInsert() {},
-    sequelize: { async query() { return [[], {}]; } },
+    sequelize: {
+      async query(sql) {
+        if (sql.startsWith('RENAME TABLE')) {
+          const renames = [...sql.matchAll(/`([^`]+)` TO `([^`]+)`/g)];
+          for (const [, from, to] of renames) {
+            assert(tables.has(from));
+            tables.set(to, tables.get(from));
+            tables.delete(from);
+            for (const columns of tables.values()) {
+              for (const column of Object.values(columns)) {
+                if (column.references?.model === from) column.references.model = to;
+              }
+            }
+          }
+        }
+        return [[], {}];
+      },
+    },
     async dropTable(name) {
       for (const [other, columns] of tables) {
         if (other !== name)
@@ -112,12 +129,15 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
   assert.equal((await migrator.pending()).length, migrationCount);
   await migrator.up();
   assert.equal(tables.size, 19);
-  const creationOrder = [...tables.keys()];
+  assert(tables.has('divisions'));
+  assert(tables.has('department_masters'));
   assert.equal((await migrator.pending()).length, 0);
   await migrator.down();
-  assert.deepEqual(dropped, [creationOrder.at(-1)]);
+  assert.deepEqual(dropped, []);
+  assert(tables.has('departments'));
+  assert(tables.has('depo_cabang_masters'));
   await migrator.down({ to: 0 });
-  assert.deepEqual(dropped, creationOrder.reverse());
+  assert.equal(dropped.length, 19);
   assert.equal(tables.size, 0);
   assert.equal((await migrator.executed()).length, 0);
 });

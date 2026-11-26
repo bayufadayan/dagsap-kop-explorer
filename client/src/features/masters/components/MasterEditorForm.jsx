@@ -97,9 +97,9 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
             {type === "accounts"
               ? "Nama Akun"
               : type === "departments"
-                ? "Nama Departemen"
+                ? "Nama Divisi"
                 : type === "depo-cabang"
-                  ? "Nama Depo/Cabang"
+                  ? "Nama Departemen"
                   : type === "kop-origins"
                     ? "Nama Asal KOP"
                     : "Nama PIC"}
@@ -137,7 +137,7 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
         {type === "pic-mappings" && (
           <div>
             <label className="form-label" htmlFor="master-department">
-              Departemen PIC
+              Divisi PIC
             </label>
             <select
               id="master-department"
@@ -146,7 +146,7 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
               onChange={(event) => setDepartmentId(event.target.value)}
               required
             >
-              <option value="">Pilih departemen</option>
+              <option value="">Pilih divisi</option>
               {departments.map((department) => (
                 <option key={department.id} value={department.id} disabled={!department.is_active}>
                   {department.name}

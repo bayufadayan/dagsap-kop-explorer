@@ -48,6 +48,17 @@ const headings = [
   "Saldo",
   "Periode",
 ];
+
+test("kolom Divisi dan Departemen dipetakan terpisah, termasuk header lama", () => {
+  assert.deepEqual(getMapping(worksheet("KOP", [["Divisi", "Departemen"]]), 1), {
+    department_name: "A",
+    depo_cabang: "B",
+  });
+  assert.deepEqual(getMapping(worksheet("KOP", [["Departement", "Depo/Cabang"]]), 1), {
+    department_name: "A",
+    depo_cabang: "B",
+  });
+});
 const sheet = worksheet("KOP", [
   ["KOP PERIODE APRIL 2026"],
   [],

@@ -11,7 +11,7 @@ import {
 const FIELDS = [
   ["transaction_date", "Tanggal", "date"],
   ["pic_name", "PIC"],
-  ["department_name", "Departemen"],
+  ["department_name", "Divisi"],
   ["account_code", "Kode akun"],
   ["account_name", "Nama akun"],
   ["description", "Keterangan"],
@@ -20,7 +20,7 @@ const FIELDS = [
   ["credit", "Kredit", "decimal"],
   ["reported_balance", "Saldo Excel", "decimal"],
   ["period", "Periode"],
-  ["depo_cabang", "Depo/Cabang"],
+  ["depo_cabang", "Departemen"],
 ];
 
 function blankRow() {

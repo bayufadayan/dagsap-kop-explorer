@@ -9,8 +9,8 @@ export const IMPORT_FIELDS = [
   { key: "pic_name", label: "PIC", aliases: ["pic", "nama pic", "penanggung jawab"] },
   {
     key: "department_name",
-    label: "Departemen",
-    aliases: ["departement", "department", "departemen", "dept"],
+    label: "Divisi",
+    aliases: ["divisi", "division", "departement", "department", "dept"],
   },
   {
     key: "account_code",
@@ -45,8 +45,8 @@ export const IMPORT_FIELDS = [
   { key: "period", label: "Periode", required: true, aliases: ["periode", "period"] },
   {
     key: "depo_cabang",
-    label: "Depo/Cabang",
-    aliases: ["depo/cabang", "depo cabang", "depo", "cabang", "branch"],
+    label: "Departemen",
+    aliases: ["departemen", "depo/cabang", "depo cabang", "depo", "cabang", "branch"],
   },
 ];
 

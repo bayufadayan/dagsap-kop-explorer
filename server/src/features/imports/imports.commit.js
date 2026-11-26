@@ -155,7 +155,7 @@ function getMissing(rows, masters) {
       if (branch && !branch.is_active)
         inactive.set(
           `b:${key}`,
-          `Depo/Cabang ${row.depo_cabang} nonaktif; aktifkan lewat Settings.`
+          `Departemen ${row.depo_cabang} nonaktif; aktifkan lewat Settings.`
         );
       if (!branch && !branches.has(key))
         branches.set(key, {
@@ -208,7 +208,7 @@ function getMissing(rows, masters) {
     if (department && !department.is_active)
       inactive.set(
         `d:${departmentKey}`,
-        `Departemen ${row.department_name} nonaktif; aktifkan lewat Settings.`
+        `Divisi ${row.department_name} nonaktif; aktifkan lewat Settings.`
       );
     if (!department && departmentKey && !departments.has(departmentKey)) {
       departments.set(departmentKey, {
@@ -591,7 +591,7 @@ export async function commitOfficialImport(actor, id, input) {
         );
         if (!department?.is_active)
           throw new AppError(
-            `Departemen untuk PIC ${item.name} belum aktif`,
+            `Divisi untuk PIC ${item.name} belum aktif`,
             422,
             'IMPORT_PIC_DEPARTMENT_REQUIRED'
           );
@@ -673,7 +673,7 @@ export async function commitOfficialImport(actor, id, input) {
         );
         if (branchNames.some((name) => !activeNames.has(normalizeMasterName(name))))
           throw new AppError(
-            'Master Depo/Cabang berubah atau nonaktif. Validasi ulang file.',
+            'Master Departemen berubah atau nonaktif. Validasi ulang file.',
             409,
             'IMPORT_BRANCH_MASTER_CHANGED'
           );

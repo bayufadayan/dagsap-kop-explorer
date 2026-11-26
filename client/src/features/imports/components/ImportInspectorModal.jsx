@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "l
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuthStore } from "../../../stores/useAuthStore";
+import FilterSearchSelect from "../../explorer/components/FilterSearchSelect";
 import TransactionMasterSelect from "../../explorer/components/TransactionMasterSelect";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
 import { createMasterData, getMasterData } from "../../masters/api/mastersApi";
@@ -352,7 +353,7 @@ export default function ImportInspectorModal({ onClose }) {
       await branchesQuery.refetch();
       queryClient.invalidateQueries({ queryKey: ["master-data", "depo-cabang"] });
     } catch (err) {
-      setBranchError(err.response?.data?.error?.message || "Gagal menambah Depo/Cabang.");
+      setBranchError(err.response?.data?.error?.message || "Gagal menambah Departemen.");
     } finally {
       setBranchSaving(false);
     }
@@ -483,20 +484,12 @@ export default function ImportInspectorModal({ onClose }) {
                     </button>
                   )}
                 </div>
-                <label>
-                  Sheet
-                  <select
-                    className="form-select form-select-sm"
-                    value={sheetName}
-                    onChange={(event) => selectSheet(event.target.value)}
-                  >
-                    {workbook.worksheets.map((item) => (
-                      <option key={item.name} value={item.name}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <FilterSearchSelect
+                  label="Sheet"
+                  value={sheetName}
+                  options={workbook.worksheets.map((item) => [item.name, item.name])}
+                  onChange={selectSheet}
+                />
                 <label>
                   Baris header
                   <input
@@ -525,72 +518,56 @@ export default function ImportInspectorModal({ onClose }) {
                     }}
                   />
                 </label>
-                <label>
-                  Bulan laporan
-                  <select
-                    className="form-select form-select-sm"
-                    value={month}
-                    onChange={(event) => {
-                      setServerDraft(null);
-                      periodManuallySelected.current = true;
-                      setMonth(event.target.value ? Number(event.target.value) : "");
-                    }}
-                  >
-                    <option value="">Pilih bulan</option>
-                    {[
-                      "Januari",
-                      "Februari",
-                      "Maret",
-                      "April",
-                      "Mei",
-                      "Juni",
-                      "Juli",
-                      "Agustus",
-                      "September",
-                      "Oktober",
-                      "November",
-                      "Desember",
-                    ].map((name, i) => (
-                      <option value={i + 1} key={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <FilterSearchSelect
+                  label="Bulan laporan"
+                  value={month}
+                  empty="Pilih bulan"
+                  onChange={(value) => {
+                    setServerDraft(null);
+                    periodManuallySelected.current = true;
+                    setMonth(value ? Number(value) : "");
+                  }}
+                  options={[
+                    "Januari",
+                    "Februari",
+                    "Maret",
+                    "April",
+                    "Mei",
+                    "Juni",
+                    "Juli",
+                    "Agustus",
+                    "September",
+                    "Oktober",
+                    "November",
+                    "Desember",
+                  ].map((name, i) => [i + 1, name])}
+                />
               </div>
               <div className="kop-import-map-header">
                 <h3>Mapping Kolom</h3>
-                <span>Otomatis terisi dari header; Depo/Cabang boleh kosong</span>
+                <span>Otomatis terisi dari header; Departemen boleh kosong</span>
               </div>
               <div className="kop-import-mapping">
                 {IMPORT_FIELDS.map((field) => (
-                  <label key={field.key}>
-                    {field.label}
-                    {field.required && <span className="text-danger"> *</span>}
-                    <select
-                      className="form-select form-select-sm"
-                      value={mapping[field.key] || ""}
-                      onChange={(event) => {
-                        setServerDraft(null);
-                        const nextMapping = { ...mapping, [field.key]: event.target.value };
-                        setMapping(nextMapping);
-                        setBranchOverrides({});
-                        setPreviewPage(1);
-                        if (!periodManuallySelected.current) {
-                          const period = inferReportPeriod(sheet, headerRow, nextMapping);
-                          setYear(period?.year || "");
-                          setMonth(period?.month || "");
-                        }
-                      }}
-                    >
-                      <option value="">Tidak dipetakan</option>
-                      {columns.map((col) => (
-                        <option key={col.value} value={col.value}>
-                          {col.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <FilterSearchSelect
+                    key={field.key}
+                    label={`${field.label}${field.required ? " *" : ""}`}
+                    value={mapping[field.key] || ""}
+                    empty="Tidak dipetakan"
+                    options={columns.map((col) => [col.value, col.label])}
+                    onChange={(value) => {
+                      setServerDraft(null);
+                      const nextMapping = { ...mapping, [field.key]: value };
+                      setMapping(nextMapping);
+                      setBranchOverrides({});
+                      setPreviewPage(1);
+                      if (!periodManuallySelected.current) {
+                        const period = inferReportPeriod(sheet, headerRow, nextMapping);
+                        setYear(period?.year || "");
+                        setMonth(period?.month || "");
+                      }
+                    }}
+                  />
                 ))}
               </div>
               <div className="kop-import-map-header">
@@ -599,7 +576,7 @@ export default function ImportInspectorModal({ onClose }) {
               </div>
               {branchesQuery.isError && (
                 <div className="alert alert-danger" role="alert">
-                  Master Depo/Cabang gagal dimuat.{" "}
+                  Master Departemen gagal dimuat.{" "}
                   <button
                     type="button"
                     className="btn btn-sm btn-outline-danger"
@@ -612,13 +589,13 @@ export default function ImportInspectorModal({ onClose }) {
               {user?.permissions?.includes("masters.manage") && (
                 <form className="kop-import-controls" onSubmit={addBranch}>
                   <label>
-                    Tambah Depo/Cabang ke master
+                    Tambah Departemen ke master
                     <input
                       className="form-control form-control-sm"
                       maxLength={150}
                       value={newBranch}
                       onChange={(event) => setNewBranch(event.target.value)}
-                      placeholder="Nama Depo/Cabang"
+                      placeholder="Nama Departemen"
                     />
                   </label>
                   <button
@@ -636,21 +613,13 @@ export default function ImportInspectorModal({ onClose }) {
                 </div>
               )}
               <div className="kop-import-controls">
-                <label>
-                  Isi Depo/Cabang kosong
-                  <select
-                    className="form-select form-select-sm"
-                    value={bulkBranch}
-                    onChange={(event) => setBulkBranch(event.target.value)}
-                  >
-                    <option value="">Pilih Depo/Cabang</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.name}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <FilterSearchSelect
+                  label="Isi Departemen kosong"
+                  value={bulkBranch}
+                  empty="Pilih Departemen"
+                  options={branches.map((branch) => [branch.name, branch.name])}
+                  onChange={setBulkBranch}
+                />
                 <button
                   type="button"
                   className="btn btn-outline-success btn-sm"
@@ -675,13 +644,13 @@ export default function ImportInspectorModal({ onClose }) {
               </div>
               {result?.unresolved > 0 && (
                 <div className="alert alert-warning" role="alert">
-                  {result.unresolved} baris memiliki Depo/Cabang yang belum dikenal atau ambigu.
+                  {result.unresolved} baris memiliki Departemen yang belum dikenal atau ambigu.
                   Pilih nama master pada baris tersebut.
                 </div>
               )}
               {result?.rows.some((row) => !row.skipped && row.branch_new) && (
                 <p className="text-secondary small">
-                  Nama Depo/Cabang baru dari Excel akan diajukan untuk disetujui saat review impor.
+                  Nama Departemen baru dari Excel akan diajukan untuk disetujui saat review impor.
                 </p>
               )}
               {[
@@ -691,35 +660,27 @@ export default function ImportInspectorModal({ onClose }) {
                     .map((row) => row.source_depo_cabang),
                 ),
               ].map((name) => (
-                <label key={name} className="d-block mb-2">
-                  Samakan “{name}” untuk semua baris
-                  <select
-                    className="form-select form-select-sm"
-                    value=""
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (!value) return;
-                      setBranchOverrides((current) => {
-                        const next = { ...current };
-                        for (const row of result.rows)
-                          if (
-                            row.branch_unresolved &&
-                            normalizeName(row.source_depo_cabang) === normalizeName(name)
-                          )
-                            next[row.row_number] = value;
-                        return next;
-                      });
-                      setServerDraft(null);
-                    }}
-                  >
-                    <option value="">Pilih nama master</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.name}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <FilterSearchSelect
+                  key={name}
+                  label={`Samakan “${name}” untuk semua baris`}
+                  value=""
+                  empty="Pilih nama master"
+                  options={branches.map((branch) => [branch.name, branch.name])}
+                  onChange={(value) => {
+                    if (!value) return;
+                    setBranchOverrides((current) => {
+                      const next = { ...current };
+                      for (const row of result.rows)
+                        if (
+                          row.branch_unresolved &&
+                          normalizeName(row.source_depo_cabang) === normalizeName(name)
+                        )
+                          next[row.row_number] = value;
+                      return next;
+                    });
+                    setServerDraft(null);
+                  }}
+                />
               ))}
               {!asalKop.trim() && (
                 <p className="text-secondary small">
@@ -782,7 +743,7 @@ export default function ImportInspectorModal({ onClose }) {
                         <th>Kredit</th>
                         <th>Saldo</th>
                         <th>Periode</th>
-                        <th>Depo/Cabang</th>
+                        <th>Departemen</th>
                         <th>Validasi</th>
                         <th>Tindakan</th>
                       </tr>
@@ -804,35 +765,30 @@ export default function ImportInspectorModal({ onClose }) {
                           </td>
                           <td>{row.period || "-"}</td>
                           <td>
-                            <select
-                              className="form-select form-select-sm"
-                              aria-label={`Depo/Cabang baris ${row.row_number}`}
+                            <FilterSearchSelect
+                              showLabel={false}
+                              label={`Departemen baris ${row.row_number}`}
                               value={row.branch_unresolved ? "__unknown__" : row.depo_cabang || ""}
-                              onChange={(event) => {
+                              selectedLabel={
+                                row.branch_unresolved
+                                  ? `Belum dikenali: ${row.source_depo_cabang}`
+                                  : undefined
+                              }
+                              empty="Belum diisi"
+                              options={[
+                                ...(row.branch_new
+                                  ? [[row.depo_cabang, `${row.depo_cabang} (master baru)`]]
+                                  : []),
+                                ...branches.map((branch) => [branch.name, branch.name]),
+                              ]}
+                              onChange={(value) => {
                                 setBranchOverrides((previous) => ({
                                   ...previous,
-                                  [row.row_number]: event.target.value,
+                                  [row.row_number]: value,
                                 }));
                                 setServerDraft(null);
                               }}
-                            >
-                              <option value="">Belum diisi</option>
-                              {row.branch_unresolved && (
-                                <option value="__unknown__" disabled>
-                                  Belum dikenali: {row.source_depo_cabang}
-                                </option>
-                              )}
-                              {row.branch_new && (
-                                <option value={row.depo_cabang}>
-                                  {row.depo_cabang} (master baru)
-                                </option>
-                              )}
-                              {branches.map((branch) => (
-                                <option key={branch.id} value={branch.name}>
-                                  {branch.name}
-                                </option>
-                              ))}
-                            </select>
+                            />
                           </td>
                           <td>
                             {row.skipped ? (

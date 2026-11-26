@@ -77,7 +77,7 @@ export function validatePrepareFields(body) {
   try {
     depoOverrides = JSON.parse(parsed.depo_overrides);
   } catch {
-    throw new Error('Pilihan Depo/Cabang harus berupa JSON valid');
+    throw new Error('Pilihan Departemen harus berupa JSON valid');
   }
   depoOverrides = z
     .array(
@@ -91,7 +91,7 @@ export function validatePrepareFields(body) {
     .max(20001)
     .parse(depoOverrides);
   if (new Set(depoOverrides.map((row) => row.row_number)).size !== depoOverrides.length)
-    throw new Error('Pilihan Depo/Cabang duplikat');
+    throw new Error('Pilihan Departemen duplikat');
   let adjustments;
   try {
     adjustments = JSON.parse(parsed.row_adjustments);

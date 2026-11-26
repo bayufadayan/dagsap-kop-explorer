@@ -9,7 +9,7 @@ import { collectExportRows, exportTransactionRow, safeExcelText } from './export
 const headers = [
   'Tanggal',
   'PIC',
-  'Departement',
+  'Divisi',
   'No Akun',
   'Nama Akun',
   'Keterangan',
@@ -18,7 +18,7 @@ const headers = [
   'Kredit',
   'Saldo',
   'Periode',
-  'Depo/Cabang',
+  'Departemen',
   'Asal KOP',
   'Transaction ID',
   'Version',

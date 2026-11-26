@@ -43,7 +43,7 @@ export default function ExplorerChart({
   const dimensions = [
     { value: "month", label: "Bulan Transaksi" },
     { value: "period", label: "Periode" },
-    { value: "department", label: "Departemen" },
+    { value: "department", label: "Divisi" },
     { value: "account", label: "Akun" },
   ];
   const metrics = [

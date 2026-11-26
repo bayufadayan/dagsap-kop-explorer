@@ -103,9 +103,9 @@ export default function ExplorerTable({
             const masters = result.masters_created || {};
             const createdMasters = [
               ["akun", masters.accounts],
-              ["departemen", masters.departments],
+              ["divisi", masters.departments],
               ["PIC", masters.pics],
-              ["Depo/Cabang", masters.branches],
+              ["Departemen", masters.branches],
             ]
               .filter(([, count]) => count > 0)
               .map(([label, count]) => `${count} ${label}`)

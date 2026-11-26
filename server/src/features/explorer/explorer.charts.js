@@ -57,7 +57,7 @@ export async function getExplorerChart(actor, input) {
   });
   if (result.length > MAX_GROUPS) {
     throw new AppError(
-      'Terlalu banyak kelompok untuk grafik. Persempit filter tahun/bulan atau departemen.',
+      'Terlalu banyak kelompok untuk grafik. Persempit filter tahun/bulan atau divisi.',
       422,
       'CHART_TOO_MANY_GROUPS'
     );

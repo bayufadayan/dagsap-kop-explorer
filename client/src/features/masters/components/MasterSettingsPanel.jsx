@@ -100,7 +100,7 @@ export default function MasterSettingsPanel({ onClose }) {
           <div>
             <span className="master-panel-eyebrow">Settings / Referensi Data</span>
             <h2 id="master-panel-title">Master Data</h2>
-            <p>Kelola akun, departemen, PIC, Depo/Cabang, dan Asal KOP.</p>
+            <p>Kelola akun, divisi, PIC, Departemen, dan Asal KOP.</p>
           </div>
           <button
             type="button"
@@ -130,7 +130,7 @@ export default function MasterSettingsPanel({ onClose }) {
                 className={type === "departments" ? "active" : ""}
                 onClick={() => switchType("departments")}
               >
-                <Building2 size={17} /> Departemen
+                <Building2 size={17} /> Divisi
               </button>
               <button
                 type="button"
@@ -144,7 +144,7 @@ export default function MasterSettingsPanel({ onClose }) {
                 className={type === "depo-cabang" ? "active" : ""}
                 onClick={() => switchType("depo-cabang")}
               >
-                <Building2 size={17} /> Depo/Cabang
+                <Building2 size={17} /> Departemen
               </button>
               <button
                 type="button"
@@ -237,7 +237,7 @@ export default function MasterSettingsPanel({ onClose }) {
                               <tr>
                                 {type === "accounts" && <th scope="col">No. Akun</th>}
                                 <th scope="col">Nama</th>
-                                {type === "pic-mappings" && <th scope="col">Departemen</th>}
+                                {type === "pic-mappings" && <th scope="col">Divisi</th>}
                                 <th scope="col">Status</th>
                                 <th scope="col">Versi</th>
                                 <th scope="col" className="text-end">

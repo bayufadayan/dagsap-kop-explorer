@@ -13,6 +13,7 @@ import {
   parseMoneyInput,
 } from "../helper/explorerFormat";
 import ExplorerManualEntryReview from "./ExplorerManualEntryReview";
+import FilterSearchSelect from "./FilterSearchSelect";
 import TransactionMasterSelect from "./TransactionMasterSelect";
 
 const MONTHS = [
@@ -52,7 +53,7 @@ function blankRow() {
 const FIELDS = [
   ["transaction_date", "Tanggal", "date"],
   ["period", "Periode", "text"],
-  ["department_name", "Departemen", "text"],
+  ["department_name", "Divisi", "text"],
   ["account_code", "Kode akun", "text"],
   ["account_name", "Nama akun", "text"],
   ["pic_name", "PIC", "text"],
@@ -61,7 +62,7 @@ const FIELDS = [
   ["debit", "Debet", "money"],
   ["credit", "Kredit", "money"],
   ["reported_balance", "Saldo Excel", "money"],
-  ["depo_cabang", "Depo/Cabang", "text"],
+  ["depo_cabang", "Departemen", "text"],
   ["asal_kop", "Asal KOP", "text"],
 ];
 const WRITE_DECISIONS = new Set(["insert", "insert_as_new", "overwrite"]);
@@ -381,24 +382,16 @@ export default function ExplorerManualEntry({
                   }}
                 />
               </label>
-              <label>
-                Bulan laporan
-                <select
-                  required
-                  disabled={busy}
-                  value={month}
-                  onChange={(event) => {
-                    setMonth(Number(event.target.value));
-                    resetReview();
-                  }}
-                >
-                  {MONTHS.map((name, index) => (
-                    <option key={name} value={index + 1}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <FilterSearchSelect
+                label="Bulan laporan"
+                disabled={busy}
+                value={month}
+                options={MONTHS.map((name, index) => [index + 1, name])}
+                onChange={(value) => {
+                  setMonth(Number(value));
+                  resetReview();
+                }}
+              />
             </div>
             <button
               type="button"

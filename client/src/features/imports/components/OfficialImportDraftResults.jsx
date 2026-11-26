@@ -362,7 +362,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
                     <th>Sumber</th>
                     <th>Tanggal</th>
                     <th>Keterangan</th>
-                    <th>Depo/Cabang</th>
+                    <th>Departemen</th>
                     <th>Status</th>
                     <th>Validasi</th>
                   </tr>

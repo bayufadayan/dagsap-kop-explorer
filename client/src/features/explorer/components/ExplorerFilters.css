@@ -126,8 +126,8 @@
 }
 
 .explorer-filter-panel label > span {
-  color: var(--kop-muted);
-  font-size: 11px;
+  color: #233d30;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -136,12 +136,12 @@
   width: 100%;
   height: 44px;
   padding: 7px 10px;
-  border: 1px solid var(--kop-line);
+  border: 1px solid #738c7b;
   border-radius: var(--kop-radius-control);
   outline: 0;
-  background: #fbfcfa;
-  color: var(--kop-ink-soft);
-  font-size: 12px;
+  background: #fff;
+  color: #172d20;
+  font-size: 14px;
 }
 
 .explorer-filter-panel select:focus,

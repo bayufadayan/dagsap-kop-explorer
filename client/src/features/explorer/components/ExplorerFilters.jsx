@@ -4,6 +4,7 @@ import { ChevronDown, RotateCcw, Search, SlidersHorizontal } from "lucide-react"
 import { useId } from "react";
 
 import { formatMonth } from "../helper/explorerFormat";
+import FilterSearchSelect from "./FilterSearchSelect";
 
 export default function ExplorerFilters({
   filters,
@@ -53,9 +54,9 @@ export default function ExplorerFilters({
     },
     {
       key: "department_id",
-      label: "Departemen",
+      label: "Divisi",
       group: "filters",
-      empty: "Semua Departemen",
+      empty: "Semua Divisi",
       options: options.departments.map((department) => [department.id, department.name]),
     },
     {
@@ -77,9 +78,9 @@ export default function ExplorerFilters({
     },
     {
       key: "depo_cabang",
-      label: "Depo/Cabang",
+      label: "Departemen",
       group: "filters",
-      empty: "Semua Depo/Cabang",
+      empty: "Semua Departemen",
       options: [
         ...(options.depo_cabang || []).map((value) => [value, value]),
         ...(options.has_unknown_depo_cabang ? [["__belum_diisi__", "Belum diisi"]] : []),
@@ -158,31 +159,28 @@ export default function ExplorerFilters({
           <div className="explorer-filter-selects">
             {fields
               .filter((field) => section === "all" || field.group === section)
-              .map((field) => (
-                <label key={field.key}>
-                  <span>{field.label}</span>
-                  {field.type === "date" ? (
+              .map((field) =>
+                field.type === "date" ? (
+                  <label key={field.key}>
+                    <span>{field.label}</span>
                     <input
                       type="date"
                       value={filters[field.key]}
                       min={field.key === "date_to" ? filters.date_from || undefined : undefined}
                       onChange={(event) => onChange(field.key, event.target.value)}
                     />
-                  ) : (
-                    <select
-                      value={filters[field.key]}
-                      onChange={(event) => onChange(field.key, event.target.value)}
-                    >
-                      <option value="">{field.empty}</option>
-                      {field.options.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </label>
-              ))}
+                  </label>
+                ) : (
+                  <FilterSearchSelect
+                    key={field.key}
+                    label={field.label}
+                    value={filters[field.key]}
+                    empty={field.empty}
+                    options={field.options}
+                    onChange={(value) => onChange(field.key, value)}
+                  />
+                ),
+              )}
           </div>
           {section !== "all" && (
             <button type="button" className="btn btn-outline-secondary" onClick={onReset}>

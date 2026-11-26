@@ -129,7 +129,7 @@ export async function editTransaction(actor, id, input) {
     ]);
     if (!account?.is_active || !department?.is_active)
       throw new AppError(
-        'Akun atau departemen tidak tersedia/aktif',
+        'Akun atau divisi tidak tersedia/aktif',
         422,
         'TRANSACTION_MASTER_INACTIVE'
       );
@@ -144,7 +144,7 @@ export async function editTransaction(actor, id, input) {
       });
       if (!pic)
         throw new AppError(
-          'PIC belum terdaftar pada departemen terpilih',
+          'PIC belum terdaftar pada divisi terpilih',
           422,
           'TRANSACTION_PIC_MISSING'
         );

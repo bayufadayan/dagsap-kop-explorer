@@ -113,7 +113,7 @@ export async function prepareOfficialImport(actor, file, fields) {
   for (const item of fields.depo_overrides) {
     if (!rowNumbers.has(item.row_number))
       throw new AppError(
-        'Baris pilihan Depo/Cabang tidak ditemukan',
+        'Baris pilihan Departemen tidak ditemukan',
         422,
         'INVALID_DEPO_ROW'
       );
@@ -133,9 +133,9 @@ export async function prepareOfficialImport(actor, file, fields) {
       continue;
     }
     const matches = branchNames.get(normalizeMasterName(value));
-    if (!matches) row.issues.push(`Depo/Cabang ${value} belum terdaftar`);
+    if (!matches) row.issues.push(`Departemen ${value} belum terdaftar`);
     else if (matches.size !== 1)
-      row.issues.push(`Depo/Cabang ${value} ambigu; pilih dari master`);
+      row.issues.push(`Departemen ${value} ambigu; pilih dari master`);
     else row.depo_cabang = [...matches][0];
   }
   const report = await db.reports.findOne({
@@ -223,15 +223,15 @@ export async function prepareOfficialImport(actor, file, fields) {
         errors.push(`Akun ${row.account_code || '(kosong)'} belum terdaftar`);
       else if (!account.is_active) errors.push(`Akun ${row.account_code} nonaktif`);
       if (!row.department_name || !department)
-        errors.push(`Departemen ${row.department_name || '(kosong)'} belum terdaftar`);
+        errors.push(`Divisi ${row.department_name || '(kosong)'} belum terdaftar`);
       else if (!department.is_active)
-        errors.push(`Departemen ${row.department_name} nonaktif`);
+        errors.push(`Divisi ${row.department_name} nonaktif`);
       if (
         department?.is_active &&
         row.pic_name &&
         !picNames.has(`${department.id}:${normalizeMasterName(row.pic_name)}`)
       )
-        errors.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+        errors.push(`PIC ${row.pic_name} belum terdaftar pada divisi ini`);
       if (
         account &&
         row.account_name &&

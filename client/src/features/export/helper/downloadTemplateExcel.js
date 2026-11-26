@@ -15,7 +15,7 @@ export async function downloadTemplateExcel() {
       "Isi debet, kredit, dan saldo sebagai angka; jangan mengisi debet dan kredit sekaligus.",
     ],
     [
-      "Depo/Cabang",
+      "Departemen",
       "Isi lokasi tiap baris bila tersedia; nilai kosong dapat dilengkapi saat import.",
     ],
     ["Asal KOP", "Pilih asal KOP saat proses import."],

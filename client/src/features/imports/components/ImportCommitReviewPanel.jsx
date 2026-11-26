@@ -80,7 +80,13 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
     async function initialize() {
       try {
         const result = await getOfficialImportReview(batchId);
-        if (active) setReview(result);
+        if (active) {
+          setReview(result);
+          setApproved((previous) => ({
+            ...previous,
+            departments: result.missing.departments.map((item) => item.key),
+          }));
+        }
       } catch (err) {
         if (active) setError(err.response?.data?.error?.message || "Gagal memuat review resmi");
       }
@@ -232,10 +238,10 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
 
   const missing = review.missing;
   const masterProposals = [
-    { type: "departments", title: "Departemen baru", records: missing.departments },
+    { type: "departments", title: "Divisi baru", records: missing.departments },
     { type: "accounts", title: "Akun baru", records: missing.accounts },
     { type: "pics", title: "PIC mapping baru", records: missing.pics },
-    { type: "branches", title: "Depo/Cabang baru", records: missing.branches || [] },
+    { type: "branches", title: "Departemen baru", records: missing.branches || [] },
   ];
   const statusFilters = [
     ["all", "Semua", counts.rows ?? review.total_rows],
@@ -423,7 +429,7 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
             <tr>
               <th>Baris</th>
               <th>Keterangan</th>
-              <th>Depo/Cabang</th>
+              <th>Departemen</th>
               <th>Hasil awal</th>
               <th>Keputusan</th>
             </tr>

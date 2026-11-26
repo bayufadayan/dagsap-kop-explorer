@@ -42,7 +42,7 @@ async function checkDepartment(type, departmentId, transaction) {
   const department = await db.departments.findByPk(departmentId, { transaction });
   if (!department || !department.is_active) {
     throw new AppError(
-      'Departemen tidak ditemukan atau sedang nonaktif',
+      'Divisi tidak ditemukan atau sedang nonaktif',
       422,
       'INACTIVE_DEPARTMENT'
     );

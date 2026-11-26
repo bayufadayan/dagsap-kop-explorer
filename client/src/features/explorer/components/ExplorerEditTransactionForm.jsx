@@ -1,9 +1,8 @@
 import "./ExplorerEditTransactionForm.css";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { getMasterData } from "../../masters/api/mastersApi";
 import { updateTransaction } from "../api/explorerApi";
 import {
   formatMoneyInput,
@@ -28,19 +27,9 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
     credit: String(transaction.credit),
     reason: "",
   });
-  const [accountSearch, setAccountSearch] = useState("");
-  const [departmentSearch, setDepartmentSearch] = useState("");
   const [selectedAccount, setSelectedAccount] = useState(transaction.account);
   const [selectedDepartment, setSelectedDepartment] = useState(transaction.department);
   const [errorMessage, setErrorMessage] = useState("");
-  const accounts = useQuery({
-    queryKey: ["transaction-edit-accounts", accountSearch],
-    queryFn: () => getMasterData("accounts", { q: accountSearch, limit: 100 }),
-  });
-  const departments = useQuery({
-    queryKey: ["transaction-edit-departments", departmentSearch],
-    queryFn: () => getMasterData("departments", { q: departmentSearch, limit: 100 }),
-  });
   const save = useMutation({
     mutationFn: () =>
       updateTransaction(transaction.id, {
@@ -79,9 +68,6 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
     window.requestAnimationFrame(() => input.setSelectionRange(caret, caret));
   }
 
-  const visibleAccounts = accounts.data?.rows || [];
-  const visibleDepartments = departments.data?.rows || [];
-
   return (
     <form
       className="explorer-edit-form"
@@ -113,68 +99,35 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             onChange={(event) => setField("period", event.target.value)}
           />
         </label>
-        <label>
-          Departemen
-          <input
-            aria-label="Cari departemen"
-            placeholder="Cari departemen..."
-            value={departmentSearch}
-            onChange={(event) => setDepartmentSearch(event.target.value)}
-          />
-          <select
-            required
-            value={form.department_id}
-            onChange={(event) => {
-              setField("department_id", event.target.value);
-              setSelectedDepartment(
-                visibleDepartments.find((item) => item.id === event.target.value) ||
-                  selectedDepartment,
-              );
+        <div>
+          <label htmlFor="edit-transaction-division">Divisi</label>
+          <TransactionMasterSelect
+            id="edit-transaction-division"
+            type="departments"
+            label="Divisi"
+            value={selectedDepartment?.name || ""}
+            disabled={save.isPending}
+            onSelect={(item) => {
+              setSelectedDepartment(item);
+              setField("department_id", item.id || "");
             }}
-          >
-            <option value="">Pilih departemen</option>
-            {selectedDepartment &&
-              !visibleDepartments.some((item) => item.id === selectedDepartment.id) && (
-                <option value={selectedDepartment.id}>{selectedDepartment.name}</option>
-              )}
-            {visibleDepartments.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Akun
-          <input
-            aria-label="Cari akun"
-            placeholder="Cari kode/nama akun..."
-            value={accountSearch}
-            onChange={(event) => setAccountSearch(event.target.value)}
           />
-          <select
-            required
-            value={form.account_id}
-            onChange={(event) => {
-              setField("account_id", event.target.value);
-              setSelectedAccount(
-                visibleAccounts.find((item) => item.id === event.target.value) || selectedAccount,
-              );
+        </div>
+        <div>
+          <label htmlFor="edit-transaction-account">Akun</label>
+          <TransactionMasterSelect
+            id="edit-transaction-account"
+            type="accounts"
+            label="Akun"
+            valueField="code"
+            value={selectedAccount?.code || ""}
+            disabled={save.isPending}
+            onSelect={(item) => {
+              setSelectedAccount(item);
+              setField("account_id", item.id || "");
             }}
-          >
-            <option value="">Pilih akun</option>
-            {selectedAccount && !visibleAccounts.some((item) => item.id === selectedAccount.id) && (
-              <option value={selectedAccount.id}>
-                {selectedAccount.code}: {selectedAccount.name}
-              </option>
-            )}
-            {visibleAccounts.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code}: {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </div>
         <label>
           PIC
           <input
@@ -192,14 +145,19 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             onChange={(event) => setField("reference_no", event.target.value)}
           />
         </label>
-        <label>
-          Depo/Cabang
-          <input
-            maxLength={150}
+        <div>
+          <label htmlFor="edit-transaction-department">Departemen</label>
+          <TransactionMasterSelect
+            id="edit-transaction-department"
+            type="depo-cabang"
+            label="Departemen"
             value={form.depo_cabang}
-            onChange={(event) => setField("depo_cabang", event.target.value)}
+            canCreate={false}
+            popupLayer={1055}
+            disabled={save.isPending}
+            onSelect={(item) => setField("depo_cabang", item.name || "")}
           />
-        </label>
+        </div>
         <div>
           <label htmlFor="edit-transaction-origin">Asal KOP</label>
           <TransactionMasterSelect
@@ -260,13 +218,8 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
       </div>
       <p className="explorer-edit-hint">
         Nominal memakai titik untuk ribuan dan koma untuk desimal (contoh: 12.500,50). PIC harus
-        terdaftar pada departemen terpilih.
+        terdaftar pada divisi terpilih.
       </p>
-      {(accounts.isError || departments.isError) && (
-        <div className="alert alert-warning small">
-          Gagal memuat master. Coba tutup dan buka ulang formulir.
-        </div>
-      )}
       {errorMessage && (
         <div className="alert alert-danger small" role="alert">
           {errorMessage}
@@ -286,7 +239,7 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
         <button
           type="submit"
           className="btn btn-sm btn-kop"
-          disabled={save.isPending || accounts.isPending || departments.isPending}
+          disabled={save.isPending || !form.account_id || !form.department_id}
         >
           {save.isPending ? "Menyimpan..." : "Simpan Perubahan"}
         </button>

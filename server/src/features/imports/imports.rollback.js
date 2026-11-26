@@ -105,7 +105,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
         transaction,
       }))
     ) {
-      return { state: 'blocked', reason: 'Departemen memiliki transaksi atau PIC aktif' };
+      return { state: 'blocked', reason: 'Divisi memiliki transaksi atau PIC aktif' };
     }
   } else if (revision.entity_type === 'depo_cabang') {
     if (
@@ -114,7 +114,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
         transaction,
       })
     )
-      return { state: 'blocked', reason: 'Depo/Cabang digunakan transaksi aktif' };
+      return { state: 'blocked', reason: 'Departemen digunakan transaksi aktif' };
   } else if (
     await db.transactions.count({
       where: {
@@ -138,7 +138,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
     if (collision)
       return {
         state: 'blocked',
-        reason: 'Nama lama departemen kini digunakan master lain',
+        reason: 'Nama lama divisi kini digunakan master lain',
       };
   }
   return {
