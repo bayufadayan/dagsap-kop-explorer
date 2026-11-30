@@ -4,6 +4,16 @@ import test from 'node:test';
 import { db, sequelize } from '../src/config/database.js';
 import { findTransactions } from '../src/features/explorer/explorer.repository.js';
 
+test('stored sequence orders same-day records independently of UUID and clock', async () => {
+  const { compareTransactionOrder } = await import('../src/features/explorer/transactionOrder.js');
+  const shared = { transaction_date: '2026-04-03', created_at: new Date('2026-04-30') };
+  const rows = [
+    { ...shared, id: 'a', ledger_sequence: '12' },
+    { ...shared, id: 'z', ledger_sequence: '11' },
+  ];
+  assert.deepEqual(rows.sort(compareTransactionOrder).map((row) => row.id), ['z', 'a']);
+});
+
 test('date sorting uses original Excel rows before UUID and does so before pagination', async (t) => {
   let options;
   t.mock.method(db.transactions, 'findAndCountAll', async (input) => {
@@ -22,9 +32,7 @@ test('date sorting uses original Excel rows before UUID and does so before pagin
     },
     db.transactions
   );
-  assert.match(sql, /ORDER BY[\s\S]*row_number[\s\S]*LIMIT 20, 20/);
-  assert.match(sql, /original_row[\s\S]*import_batch_id[\s\S]*origin_import_batch_id/);
-  assert.match(sql, /'insert', 'insert_as_new'/);
+  assert.match(sql, /ORDER BY[\s\S]*ledger_sequence[\s\S]*LIMIT 20, 20/);
 });
 
 test('the balance comparator preserves Excel ties and reverses precisely for descending dates', async () => {

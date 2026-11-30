@@ -1,6 +1,7 @@
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { ChevronRight } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
 import { formatDate, formatMoney, formatRunningBalance } from "../helper/explorerFormat";
@@ -35,7 +36,20 @@ export default function ExplorerTransactionGrid({
   columnStateRef,
   columnFilters,
   onColumnFilter,
+  highlightId,
 }) {
+  const gridRef = useRef(null);
+  useEffect(() => {
+    if (!highlightId) return;
+    const frame = requestAnimationFrame(() => {
+      const node = gridRef.current?.api.getRowNode(highlightId);
+      if (node) {
+        gridRef.current.api.ensureIndexVisible(node.rowIndex, "middle");
+        document.querySelector(`.explorer-grid .ag-row[row-id="${CSS.escape(highlightId)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [highlightId]);
   const moneyColumns = ["debit", "credit", "running_balance", "reported_balance"];
   const columns = [
     {
@@ -122,20 +136,29 @@ export default function ExplorerTransactionGrid({
   return (
     <div className="explorer-grid">
       <AgGridReact
+        ref={gridRef}
         theme={theme}
         rowData={rows}
         columnDefs={columns}
         defaultColDef={{ sortable: false, resizable: true }}
         getRowId={({ data }) => data.id}
-        getRowClass={({ data }) =>
-          data.record_type === "opening_balance" ? "explorer-grid-opening" : ""
-        }
+        rowClassRules={{
+          "explorer-grid-opening": ({ data }) => data.record_type === "opening_balance",
+          "explorer-grid-new": ({ data }) => data.id === highlightId,
+        }}
         domLayout="autoHeight"
         overlayNoRowsTemplate="<span>Tidak ada transaksi yang cocok dengan filter.</span>"
         maintainColumnOrder
         onGridReady={(event) => {
           if (columnStateRef.current)
             event.api.applyColumnState({ state: columnStateRef.current, applyOrder: true });
+          if (highlightId) requestAnimationFrame(() => {
+            const node = event.api.getRowNode(highlightId);
+            if (node) {
+              event.api.ensureIndexVisible(node.rowIndex, "middle");
+              document.querySelector(`.explorer-grid .ag-row[row-id="${CSS.escape(highlightId)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+          });
         }}
         onColumnMoved={(event) => {
           if (event.finished && event.source === "uiColumnMoved") rememberColumns(event);

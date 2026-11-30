@@ -1,4 +1,4 @@
-import { cast, col, fn, literal } from 'sequelize';
+import { col, fn, literal } from 'sequelize';
 
 const sourceRowNumber = literal(`(
   SELECT MIN(original_row.row_number)
@@ -24,14 +24,7 @@ export function transactionOrder(sortBy, sortOrder) {
   const direction = sortBy === 'transaction_date' ? sortOrder.toUpperCase() : 'ASC';
   const chronological = [
     [col('transactions.transaction_date'), direction],
-    [sourceOrderTime, direction],
-    [
-      cast(fn('COALESCE', col('transactions.origin_import_batch_id'), ''), 'BINARY'),
-      direction,
-    ],
-    [fn('COALESCE', sourceRowNumber, 4294967296), direction],
-    [col('transactions.created_at'), direction],
-    [cast(col('transactions.id'), 'BINARY'), direction],
+    [col('transactions.ledger_sequence'), direction],
   ];
   return sortBy === 'transaction_date'
     ? chronological
@@ -39,6 +32,13 @@ export function transactionOrder(sortBy, sortOrder) {
 }
 
 export function compareTransactionOrder(left, right) {
+  if (left.transaction_date !== right.transaction_date)
+    return left.transaction_date < right.transaction_date ? -1 : 1;
+  if (left.ledger_sequence != null && right.ledger_sequence != null) {
+    const a = BigInt(left.ledger_sequence);
+    const b = BigInt(right.ledger_sequence);
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
   const keys = (row) => [
     row.transaction_date,
     new Date(

@@ -42,6 +42,7 @@ export default function ExplorerTable({
   onColumnFilter,
   onClearColumnFilters,
   filtering,
+  highlightId,
 }) {
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [notice, setNotice] = useState("");
@@ -226,6 +227,7 @@ export default function ExplorerTable({
         </div>
       ) : (
         <ExplorerTransactionGrid
+          highlightId={highlightId}
           rows={rows}
           visibleColumns={visibleColumns}
           sortBy={sortBy}

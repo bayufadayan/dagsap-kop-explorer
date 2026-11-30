@@ -674,3 +674,18 @@
     padding-inline: 14px;
   }
 }
+@keyframes explorer-new-row-fade {
+  from { background-color: #cfe2d0; }
+  to { background-color: transparent; }
+}
+
+.explorer-grid .ag-row.explorer-grid-new .ag-cell {
+  animation: explorer-new-row-fade 4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explorer-grid .ag-row.explorer-grid-new .ag-cell {
+    animation: none;
+    background-color: #e1eee2;
+  }
+}

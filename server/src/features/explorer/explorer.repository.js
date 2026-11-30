@@ -1,6 +1,6 @@
-import { col, fn, Op } from 'sequelize';
+import { col, fn, literal, Op, QueryTypes } from 'sequelize';
 
-import { db } from '../../config/database.js';
+import { db, sequelize } from '../../config/database.js';
 import { originScopeWhere } from '../../shared/originScope.js';
 import { transactionOrder, transactionOrderAttributes } from './transactionOrder.js';
 
@@ -61,6 +61,22 @@ export function findTransactions(where, page, limit, sortBy, sortOrder, transact
   });
 }
 
+export async function findTransactionPosition(where, id, limit, sortBy, sortOrder, transaction) {
+  const fields = ['transaction_date', 'period', 'pic_name', 'description', 'reference_no', 'debit', 'credit', 'created_at'];
+  if (!fields.includes(sortBy) || !['asc', 'desc'].includes(sortOrder)) throw new Error('Invalid sort');
+  const direction = sortOrder.toUpperCase();
+  const dateDirection = sortBy === 'transaction_date' ? direction : 'ASC';
+  const order = sortBy === 'transaction_date' ? '' : `transactions.\`${sortBy}\` ${direction}, `;
+  const rank = literal(`ROW_NUMBER() OVER (ORDER BY ${order}transactions.transaction_date ${dateDirection}, transactions.ledger_sequence ${dateDirection})`);
+  const inner = sequelize.dialect.queryGenerator.selectQuery('transactions', {
+    attributes: ['id', [rank, 'position']], where,
+  }, db.transactions).replace(/;$/, '');
+  const rows = await sequelize.query(`SELECT position FROM (${inner}) AS ranked WHERE id = :id`, {
+    replacements: { id }, type: QueryTypes.SELECT, transaction,
+  });
+  return rows.length ? Math.floor((Number(rows[0].position) - 1) / limit) + 1 : null;
+}
+
 function runningBalanceGroupConditions(groups) {
   return {
     [Op.or]: groups.map(({ report_id, asal_kop }) => ({
@@ -91,6 +107,7 @@ export function findRunningBalanceRows(scopeWhere, groups, transaction) {
     attributes: [
       'id', 'report_id', 'asal_kop', 'transaction_date', 'record_type', 'debit', 'credit',
       'reported_balance', 'origin_import_batch_id', 'created_at',
+      'ledger_sequence',
       ...transactionOrderAttributes(),
     ],
     include: [{

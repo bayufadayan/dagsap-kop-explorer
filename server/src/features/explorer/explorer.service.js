@@ -384,6 +384,19 @@ export async function getTransactions(actor, filters) {
   };
 }
 
+export async function getTransactionPosition(actor, id, filters) {
+  return sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
+    async (transaction) => {
+      const where = await buildTransactionWhere(actor, filters, transaction);
+      const page = await explorerRepository.findTransactionPosition(
+        where, id, filters.limit, filters.sort_by, filters.sort_order, transaction
+      );
+      return { page };
+    }
+  );
+}
+
 export async function getTransaction(actor, transactionId) {
   const conditions = await buildTransactionWhere(actor, {});
   const transaction = await explorerRepository.findTransaction({

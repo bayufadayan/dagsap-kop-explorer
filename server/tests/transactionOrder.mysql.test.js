@@ -10,6 +10,48 @@ import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import { DataTypes } from 'sequelize';
 
+test('migration preserves legacy Excel ordering and assigns later inserts a higher sequence', {
+  skip: process.env.RUN_ORDER_MYSQL_TESTS !== '1', timeout: 120000,
+}, async () => {
+  const databaseName = `kop_${randomBytes(8).toString('hex')}_reset_test`;
+  const admin = await mysql.createConnection({ host: process.env.DATABASE_HOST || '127.0.0.1',
+    port: Number(process.env.DATABASE_PORT || 3306), user: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASSWORD });
+  let created = false;
+  try {
+    await admin.query(`CREATE DATABASE \`${databaseName}\``);
+    created = true;
+    await admin.query(`USE \`${databaseName}\``);
+    await admin.query('CREATE TABLE transactions (id CHAR(36) PRIMARY KEY, transaction_date DATE NOT NULL, origin_import_batch_id CHAR(36), created_at DATETIME(3) NOT NULL)');
+    await admin.query('CREATE TABLE import_batches (id CHAR(36) PRIMARY KEY, committed_at DATETIME(3))');
+    await admin.query('CREATE TABLE import_rows (transaction_id CHAR(36), import_batch_id CHAR(36), `row_number` INT, decision VARCHAR(20))');
+    await admin.query("INSERT INTO import_batches VALUES ('batch', '2026-04-30')");
+    await admin.query("INSERT INTO transactions VALUES ('a', '2026-04-03', 'batch', '2026-04-30'), ('z', '2026-04-03', 'batch', '2026-04-30')");
+    await admin.query("INSERT INTO import_rows VALUES ('a', 'batch', 5, 'insert'), ('z', 'batch', 4, 'insert')");
+    const { Sequelize } = await import('sequelize');
+    const connection = new Sequelize(databaseName, process.env.DATABASE_USER, process.env.DATABASE_PASSWORD, {
+      dialect: 'mysql', host: process.env.DATABASE_HOST || '127.0.0.1',
+      port: Number(process.env.DATABASE_PORT || 3306), logging: false,
+    });
+    try {
+      const migration = createRequire(import.meta.url)('../src/database/migrations/20261130150000-add-transaction-ledger-sequence.cjs');
+      await migration.up(connection.getQueryInterface(), DataTypes);
+      await connection.query("INSERT INTO transactions (id, transaction_date, created_at) VALUES ('new', '2026-04-03', '2026-04-30')");
+      const [rows] = await connection.query('SELECT id FROM transactions ORDER BY ledger_sequence');
+      assert.deepEqual(rows.map((row) => row.id), ['z', 'a', 'new']);
+      await connection.query('ALTER TABLE transactions MODIFY ledger_sequence BIGINT UNSIGNED NULL');
+      await connection.query("INSERT INTO transactions (id, transaction_date, created_at) VALUES ('pending', '2026-04-03', '2026-04-30')");
+      await migration.up(connection.getQueryInterface(), DataTypes);
+      await migration.up(connection.getQueryInterface(), DataTypes);
+      const [resumed] = await connection.query('SELECT id FROM transactions ORDER BY ledger_sequence');
+      assert.deepEqual(resumed.map((row) => row.id), ['z', 'a', 'new', 'pending']);
+    } finally { await connection.close(); }
+  } finally {
+    if (created) await admin.query(`DROP DATABASE \`${databaseName}\``);
+    await admin.end();
+  }
+});
+
 test(
   'normalized order and balances stay aligned across MySQL pages and filters',
   {
@@ -49,6 +91,8 @@ test(
           DataTypes
         );
       const { getTransactions } =
+        await import('../src/features/explorer/explorer.service.js');
+      const { getTransactionPosition } =
         await import('../src/features/explorer/explorer.service.js');
       const { findTransactions } =
         await import('../src/features/explorer/explorer.repository.js');
@@ -162,6 +206,37 @@ test(
         sort_order: 'asc',
       };
 
+      await t.test('position uses filtered order and returns no position for hidden rows', async () => {
+        assert.deepEqual(await getTransactionPosition(actor, sameDay.at(-1).id, filters), { page: 2 });
+        assert.deepEqual(await getTransactionPosition(actor, sameDay.at(-1).id, { ...filters, q: 'unique later' }), { page: null });
+        assert.deepEqual(await getTransactionPosition(actor, later.id, { ...filters, q: 'unique later' }), { page: 1 });
+        assert.deepEqual(await getTransactionPosition({ ...actor, originScope: ['KOP B'] }, later.id, filters), { page: null });
+        const share = { ...actor, accessType: 'share', sharedView: { view_config: { filters: { q: 'unique later' } } } };
+        assert.deepEqual(await getTransactionPosition(share, earlier.id, filters), { page: null });
+        assert.deepEqual(await getTransactionPosition(share, later.id, filters), { page: 1 });
+        for (const sort_by of ['transaction_date', 'period', 'pic_name', 'description', 'reference_no', 'debit', 'credit', 'created_at']) {
+          for (const sort_order of ['asc', 'desc']) {
+            const all = await getTransactions(actor, { ...filters, limit: 100, sort_by, sort_order });
+            const index = all.data.findIndex((row) => row.id === later.id);
+            assert.deepEqual(await getTransactionPosition(actor, later.id, { ...filters, sort_by, sort_order }), { page: Math.floor(index / 20) + 1 });
+          }
+        }
+      });
+
+      await t.test('concurrent writers holding the report lock allocate unique ordered sequences', async () => {
+        const write = (description) => sequelize.transaction(async (transaction) => {
+          await db.reports.findByPk(reportId, { transaction, lock: transaction.LOCK.UPDATE });
+          return db.transactions.create({ ...earlier.toJSON(), id: randomUUID(), ledger_sequence: null,
+            origin_import_batch_id: null, description }, { transaction });
+        });
+        const [a, b] = await Promise.all([write('parallel a'), write('parallel b')]);
+        assert.notEqual(String(a.ledger_sequence), String(b.ledger_sequence));
+        const ordered = await getTransactions(actor, { ...filters, limit: 100 });
+        const pair = ordered.data.filter((row) => [a.id, b.id].includes(row.id));
+        assert.deepEqual(pair.map((row) => row.id), [a, b].sort((x, y) => BigInt(x.ledger_sequence) < BigInt(y.ledger_sequence) ? -1 : 1).map((row) => row.id));
+        await db.transactions.destroy({ where: { id: [a.id, b.id] } });
+      });
+
       await t.test(
         'same-date Excel order is honored before pagination with exact reverse sorting',
         async () => {
@@ -245,6 +320,7 @@ test(
           await second.update({ committed_at: new Date('2026-04-30T09:00:00Z') });
           const imported = await db.transactions.create({
             ...earlier.toJSON(),
+            ledger_sequence: null,
             id: randomUUID(),
             origin_import_batch_id: second.id,
             debit: '0.00',

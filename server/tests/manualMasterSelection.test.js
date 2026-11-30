@@ -114,6 +114,7 @@ test('approved branch and its audit record use the transaction used for the fina
   input.approved_masters.branches = ['cabang baru'];
   const result = await createTransactions(actor, input);
   assert.equal(result.inserted, 1);
+  assert.deepEqual(result.inserted_transaction_ids, [db.transactions.create.mock.calls[0].arguments[0].id]);
   assert.equal(result.masters_created.branches, 1);
   assert.equal(branches[0].name, 'Cabang Baru');
   assert.equal(revisions[0].entity_type, 'depo_cabang');
@@ -124,7 +125,26 @@ test('skipping a row creates no master', async (t) => {
   input.decisions[0].decision = 'skip';
   const result = await createTransactions(actor, input);
   assert.equal(result.skipped, 1);
+  assert.deepEqual(result.inserted_transaction_ids, []);
   assert.equal(branches.length, 0);
+});
+
+test('inserted IDs follow input order and exclude skipped rows', async (t) => {
+  const { actor, input } = fixture(t, [
+    { name: 'Cabang Baru', aliases: [], is_active: true },
+  ]);
+  input.rows = ['Pertama', 'Dilewati', 'Ketiga'].map((description) => ({
+    ...input.rows[0], description,
+  }));
+  input.decisions = [
+    { row_number: 1, decision: 'insert' },
+    { row_number: 2, decision: 'skip' },
+    { row_number: 3, decision: 'insert' },
+  ];
+  const result = await createTransactions(actor, input);
+  const created = db.transactions.create.mock.calls.map((call) => call.arguments[0]);
+  assert.deepEqual(created.map((row) => row.description), ['Pertama', 'Ketiga']);
+  assert.deepEqual(result.inserted_transaction_ids, created.map((row) => row.id));
 });
 
 test('stale approvals and concurrent duplicate masters require a new review', async (t) => {

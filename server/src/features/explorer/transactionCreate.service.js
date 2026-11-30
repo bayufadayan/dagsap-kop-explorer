@@ -806,6 +806,7 @@ export async function createTransactions(actor, input) {
     }
 
     const totals = { inserted: 0, updated: 0, skipped: 0 };
+    const insertedTransactionIds = [];
     const existingById = new Map(current.map((item) => [item.id, item]));
     for (const row of prepared) {
       const choice = decisions.get(row.row_number);
@@ -881,11 +882,13 @@ export async function createTransactions(actor, input) {
         { transaction }
       );
       await logManualCreation(actor, record, now, transaction);
+      insertedTransactionIds.push(record.id);
       totals.inserted++;
     }
 
     return {
       ...totals,
+      inserted_transaction_ids: insertedTransactionIds,
       masters_created: {
         accounts: requiredMasters.accounts.size,
         departments: requiredMasters.departments.size,

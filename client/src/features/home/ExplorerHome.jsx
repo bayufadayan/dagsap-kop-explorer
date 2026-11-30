@@ -27,6 +27,8 @@ import {
   getExplorerPivot,
   getExplorerSummary,
   getReports,
+  getTransactionDetail,
+  getTransactionPosition,
   getTransactions,
   validateManualTransactions,
 } from "../explorer/api/explorerApi";
@@ -45,6 +47,7 @@ import {
   PERIOD_FILTERS,
   validDateRange,
 } from "../explorer/helper/filterState";
+import { findHiddenFilters } from "../explorer/helper/savedTransactionFilters";
 import { getTransactionSort } from "../explorer/helper/transactionOrder";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
 import { downloadTemplateExcel } from "../export/helper/downloadTemplateExcel";
@@ -97,6 +100,9 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [sortBy, setSortBy] = useState("transaction_date");
   const [sortOrder, setSortOrder] = useState("asc");
   const [detailId, setDetailId] = useState(null);
+  const [savedNotice, setSavedNotice] = useState(null);
+  const [navigationTarget, setNavigationTarget] = useState(null);
+  const [highlightId, setHighlightId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
@@ -119,6 +125,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   );
   if (Object.keys(columnFilters).length)
     filterParams.column_filters = JSON.stringify(columnFilters);
+  const navigationState = useRef(null);
+  navigationState.current = JSON.stringify([filterParams, sortBy, sortOrder]);
+  const navigationLocation = useRef(null);
+  navigationLocation.current = JSON.stringify([page, viewMode]);
   const optionsParams = {};
   const shareContextQuery = useQuery({
     queryKey: ["share-context", user?.accessSessionId],
@@ -191,14 +201,106 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
 
   async function handleCreateTransactions(payload) {
     const result = await createTransactions(payload);
-    await Promise.all([
+    await Promise.allSettled([
       queryClient.invalidateQueries({ queryKey: ["reports"] }),
       queryClient.invalidateQueries({ queryKey: ["explorer-options"] }),
       queryClient.invalidateQueries({ queryKey: ["explorer-summary"] }),
       queryClient.invalidateQueries({ queryKey: ["transactions"] }),
     ]);
+    const id = result.inserted_transaction_ids?.[0];
+    setSavedNotice({ id, message: `${result.inserted} transaksi ditambahkan, ${result.updated} ditimpa, ${result.skipped} dilewati.` });
+    if (id) void locateSavedTransaction(id, filterParams, sortBy, sortOrder);
     return result;
   }
+
+  async function locateSavedTransaction(id, params, orderBy, order) {
+    const requestedState = JSON.stringify([params, orderBy, order]);
+    const requestedLocation = navigationLocation.current;
+    try {
+      const { page: targetPage } = await getTransactionPosition(id, { ...params, limit: 20, sort_by: orderBy, sort_order: order });
+      if (navigationState.current !== requestedState || navigationLocation.current !== requestedLocation) {
+        setSavedNotice({ id, retry: true, message: "Transaksi tersimpan. Filter atau urutan berubah; cari kembali untuk menampilkan baris." });
+        return;
+      }
+      if (targetPage) {
+        setHighlightId(null);
+        setViewMode("table");
+        setNavigationTarget({ id, page: targetPage, state: requestedState });
+        setPage(targetPage);
+      } else {
+        await getTransactionDetail(id);
+        setSavedNotice({ id, hidden: true, message: "Transaksi berhasil disimpan, tetapi tersembunyi oleh filter aktif." });
+      }
+    } catch {
+      setSavedNotice({ id, retry: true, message: "Transaksi berhasil disimpan, tetapi lokasinya belum dapat ditemukan. Coba lagi atau buka detail." });
+    }
+  }
+
+  async function showSavedInTable(id) {
+    const originalState = navigationState.current;
+    const originalLocation = navigationLocation.current;
+    try {
+      const base = { limit: 20, sort_by: "transaction_date", sort_order: "asc" };
+      if (!(await getTransactionPosition(id, base)).page) {
+        setSavedNotice({ message: "Transaksi tidak lagi tersedia dalam cakupan akses Anda." });
+        return;
+      }
+      const { filters: nextFilters, columns: nextColumns, removed } = await findHiddenFilters(
+        filters, columnFilters,
+        async (params) => Boolean((await getTransactionPosition(id, { ...base, ...params })).page),
+      );
+      if (navigationState.current !== originalState || navigationLocation.current !== originalLocation) {
+        setSavedNotice({ id, retry: true, message: "Filter berubah saat pencarian. Coba lagi." });
+        return;
+      }
+      const params = Object.fromEntries(Object.entries(nextFilters).filter(([, value]) => value !== ""));
+      if (Object.keys(nextColumns).length) params.column_filters = JSON.stringify(nextColumns);
+      const { page: targetPage } = await getTransactionPosition(id, { ...params, ...base });
+      if (navigationState.current !== originalState || navigationLocation.current !== originalLocation) {
+        setSavedNotice({ id, retry: true, message: "Tampilan berubah saat pencarian. Coba lagi." });
+        return;
+      }
+      if (targetPage) {
+        setFilters(nextFilters);
+        setColumnFilters(nextColumns);
+        setDraftSearch(nextFilters.q);
+        setDateDraft({ date_from: nextFilters.date_from, date_to: nextFilters.date_to });
+        setSortBy("transaction_date");
+        setSortOrder("asc");
+        setActiveViewName("");
+        setSavedNotice({ id, message: `Filter disesuaikan: ${removed.join(", ") || "tidak ada"}. Urutan tanggal naik.` });
+        setHighlightId(null);
+        setViewMode("table");
+        setNavigationTarget({ id, page: targetPage, state: JSON.stringify([params, "transaction_date", "asc"]) });
+        setPage(targetPage);
+      } else setSavedNotice({ id, retry: true, message: "Transaksi tersimpan, tetapi data berubah. Coba cari lagi." });
+    } catch {
+      setSavedNotice({ id, retry: true, message: "Transaksi tersimpan, tetapi tabel belum dapat disesuaikan. Coba lagi." });
+    }
+  }
+
+  useEffect(() => {
+    if (!navigationTarget || transactionsQuery.isFetching || transactionsQuery.isPlaceholderData || page !== navigationTarget.page) return;
+    const frame = requestAnimationFrame(() => {
+      if (navigationState.current !== navigationTarget.state) {
+        setSavedNotice({ id: navigationTarget.id, retry: true, message: "Filter atau urutan berubah; cari kembali untuk menampilkan transaksi." });
+        setNavigationTarget(null);
+      } else if (transactionsQuery.isSuccess && transactionsQuery.data?.rows.some((row) => row.id === navigationTarget.id)) {
+        setHighlightId(navigationTarget.id);
+        setNavigationTarget(null);
+      } else if (transactionsQuery.isSuccess || transactionsQuery.isError) {
+        setSavedNotice({ id: navigationTarget.id, retry: true, message: "Transaksi tersimpan, tetapi data berubah atau tidak lagi tersedia. Coba cari lagi." });
+        setNavigationTarget(null);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [navigationTarget, page, transactionsQuery.isFetching, transactionsQuery.isPlaceholderData, transactionsQuery.isSuccess, transactionsQuery.isError, transactionsQuery.data]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = setTimeout(() => setHighlightId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [highlightId]);
 
   async function handleValidateManualTransactions(payload) {
     return validateManualTransactions(payload);
@@ -542,6 +644,14 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         />
       </FloatingToolPanel>
       <div className="workspace-content">
+        {savedNotice && (
+          <div className="alert alert-success" role="status">
+            {savedNotice.message}{" "}
+            {savedNotice.id && (savedNotice.hidden || savedNotice.retry) && <button type="button" className="btn btn-sm btn-link" onClick={() => setDetailId(savedNotice.id)}>Lihat detail</button>}
+            {savedNotice.id && savedNotice.hidden && <button type="button" className="btn btn-sm btn-link" onClick={() => showSavedInTable(savedNotice.id)}>Tampilkan di tabel</button>}
+            {savedNotice.id && savedNotice.retry && <button type="button" className="btn btn-sm btn-link" onClick={() => locateSavedTransaction(savedNotice.id, filterParams, sortBy, sortOrder)}>Coba lagi</button>}
+          </div>
+        )}
         {downloadError && (
           <div className="alert alert-danger" role="alert">
             {downloadError}
@@ -712,6 +822,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                 )}
                 {viewMode === "table" ? (
                   <ExplorerTable
+                    highlightId={highlightId}
                     rows={transactionsQuery.data?.rows || []}
                     pagination={transactionsQuery.data?.pagination}
                     loading={transactionsQuery.isPending}
