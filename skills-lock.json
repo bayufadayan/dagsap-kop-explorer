@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "code-review-excellence": {
+      "source": "wshobson/agents",
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "sourceType": "github",
+      "skillPath": "plugins/developer-essentials/skills/code-review-excellence/SKILL.md",
+      "computedHash": "1cc17f0cc82c1bcf1282b7a2de968ed9509f93c78f01fe511b2b4a36a79ffa08"
+    },
     "find-skills": {
       "source": "vercel-labs/skills",
       "commit": "caee8805f0c79a8dd0a7853a1bb4d2b119ccb92d",

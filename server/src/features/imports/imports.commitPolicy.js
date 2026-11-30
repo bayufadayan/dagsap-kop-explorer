@@ -16,6 +16,25 @@ export function masterApprovalKey(type, row) {
   return `${normalizeMasterName(row.department_name)}::${normalizeMasterName(row.pic_name)}`;
 }
 
+export function collectImportMasterKeys(rows) {
+  const keys = {
+    accounts: new Set(),
+    departments: new Set(),
+    pics: new Set(),
+    branches: new Set(),
+  };
+  for (const item of rows) {
+    const row = item.normalized_data;
+    if (!row) continue;
+    if (row.depo_cabang) keys.branches.add(normalizeMasterName(row.depo_cabang));
+    if (row.record_type === 'opening_balance') continue;
+    if (row.account_code) keys.accounts.add(masterApprovalKey('account', row));
+    if (row.department_name) keys.departments.add(masterApprovalKey('department', row));
+    if (row.pic_name) keys.pics.add(masterApprovalKey('pic_mapping', row));
+  }
+  return keys;
+}
+
 export function defaultRowDecision(status) {
   if (status === 'new') return 'insert';
   if (['exact_duplicate', 'historical_match'].includes(status)) return 'skip';
