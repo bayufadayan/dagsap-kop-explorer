@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { savedViewConfigSchema } from '../src/features/views/views.validation.js';
 import { readSource } from './helpers/readSource.js';
 
 const source = async (file) =>
@@ -61,4 +62,25 @@ test('Saved Views store configuration, not transaction data', async () => {
   assert.match(model, /view_config/);
   assert.doesNotMatch(service, /db\.transactions/);
   assert.doesNotMatch(service, /import_batches/);
+});
+
+test('Saved Views accept both balance display columns and keep existing Excel balance views valid', () => {
+  const config = {
+    filters: {
+      year: '', month: '', period: '', department_id: '', account_id: '',
+      date_from: '', date_to: '', record_type: '', q: '',
+    },
+    sort_by: 'transaction_date',
+    sort_order: 'asc',
+    mode: 'table',
+    show_advanced: false,
+  };
+
+  const oldColumns = ['description', 'reported_balance'];
+  const newColumns = [...oldColumns, 'running_balance'];
+  assert.deepEqual(savedViewConfigSchema.parse({ ...config, columns: oldColumns }).columns, oldColumns);
+  assert.deepEqual(savedViewConfigSchema.parse({ ...config, columns: newColumns }).columns, newColumns);
+  assert.equal(savedViewConfigSchema.safeParse({
+    ...config, columns: newColumns, sort_by: 'running_balance',
+  }).success, false);
 });

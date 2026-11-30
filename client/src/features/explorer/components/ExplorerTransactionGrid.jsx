@@ -3,7 +3,7 @@ import { AgGridReact } from "ag-grid-react";
 import { ChevronRight } from "lucide-react";
 
 import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
-import { formatDate, formatMoney } from "../helper/explorerFormat";
+import { formatDate, formatMoney, formatRunningBalance } from "../helper/explorerFormat";
 import ExplorerGridHeader from "./ExplorerGridHeader";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -24,7 +24,6 @@ const theme = themeQuartz.withParams({
 });
 
 const sortableColumns = ["transaction_date", "pic_name", "description", "debit", "credit"];
-const moneyColumns = ["debit", "credit", "reported_balance"];
 
 export default function ExplorerTransactionGrid({
   rows,
@@ -37,6 +36,7 @@ export default function ExplorerTransactionGrid({
   columnFilters,
   onColumnFilter,
 }) {
+  const moneyColumns = ["debit", "credit", "running_balance", "reported_balance"];
   const columns = [
     {
       colId: "detail",
@@ -67,7 +67,7 @@ export default function ExplorerTransactionGrid({
       headerComponentParams: {
         columnKey: key,
         filterValue: columnFilters[key] || "",
-        onFilter: onColumnFilter,
+        onFilter: key === "running_balance" ? undefined : onColumnFilter,
         onSort,
         sortBy,
         sortOrder,
@@ -97,6 +97,16 @@ export default function ExplorerTransactionGrid({
               {data.description || "-"}
             </>
           );
+        if (key === "running_balance") {
+          const { text, reason } = formatRunningBalance(data);
+          if (!reason) return text;
+          return (
+            <div className="d-flex flex-column justify-content-center h-100 text-end lh-sm">
+              <span>{text}</span>
+              <span className="small text-body-secondary text-wrap">{reason}</span>
+            </div>
+          );
+        }
         if (moneyColumns.includes(key)) return formatMoney(data[key]);
         return data[key] || "-";
       },

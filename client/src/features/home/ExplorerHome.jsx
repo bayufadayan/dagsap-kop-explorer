@@ -55,7 +55,7 @@ import TemporaryExplorerPage from "../sandbox/components/TemporaryExplorerPage";
 import { getShareContext } from "../shares/api/sharesApi";
 import ShareLinksPanel from "../shares/components/ShareLinksPanel";
 import SavedViewsPanel from "../views/components/SavedViewsPanel";
-import { EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
+import { DEFAULT_EXPLORER_COLUMN_KEYS, EXPLORER_COLUMNS } from "../views/helper/viewsColumns";
 import ExplorerColumnPicker from "./ExplorerColumnPicker";
 import ExplorerCommandBar from "./ExplorerCommandBar";
 import ExplorerEmptyState from "./ExplorerEmptyState";
@@ -108,9 +108,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [temporaryData, setTemporaryData] = useState(null);
   const [shareViewId, setShareViewId] = useState("");
   const appliedShareView = useRef(false);
-  const [visibleColumns, setVisibleColumns] = useState(
-    EXPLORER_COLUMNS.map((column) => column.key),
-  );
+  const [visibleColumns, setVisibleColumns] = useState(DEFAULT_EXPLORER_COLUMN_KEYS);
   const [activeViewName, setActiveViewName] = useState("");
   const canView = Boolean(user?.permissions?.includes("explorer.view"));
   const filterParams = Object.fromEntries(
@@ -253,7 +251,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     resetFilters();
     setSortBy("transaction_date");
     setSortOrder("desc");
-    setVisibleColumns(EXPLORER_COLUMNS.map((column) => column.key));
+    setVisibleColumns(DEFAULT_EXPLORER_COLUMN_KEYS);
     setShowAdvanced(false);
     setViewMode("table");
     setChartDimension("month");

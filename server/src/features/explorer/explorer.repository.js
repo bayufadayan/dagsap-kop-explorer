@@ -1,6 +1,7 @@
 import { col, fn, Op } from 'sequelize';
 
 import { db } from '../../config/database.js';
+import { originScopeWhere } from '../../shared/originScope.js';
 
 const detailIncludes = [
   { model: db.reports, as: 'report', attributes: ['id', 'year', 'month'], required: false },
@@ -19,9 +20,10 @@ const detailIncludes = [
   },
 ];
 
-export function findReports(where = {}) {
+export function findReports(where = {}, transaction) {
   return db.reports.findAll({
     where,
+    transaction,
     attributes: ['id', 'year', 'month'],
     order: [
       ['year', 'DESC'],
@@ -37,9 +39,10 @@ export function findReport(where) {
   });
 }
 
-export function findTransactions(where, page, limit, sortBy, sortOrder) {
+export function findTransactions(where, page, limit, sortBy, sortOrder, transaction) {
   return db.transactions.findAndCountAll({
     where,
+    transaction,
     include: detailIncludes,
     attributes: {
       exclude: [
@@ -56,6 +59,63 @@ export function findTransactions(where, page, limit, sortBy, sortOrder) {
     offset: (page - 1) * limit,
     limit,
     distinct: true,
+  });
+}
+
+function runningBalanceGroupConditions(groups) {
+  return {
+    [Op.or]: groups.map(({ report_id, asal_kop }) => ({
+      report_id,
+      ...originScopeWhere({ originScope: [asal_kop] }),
+    })),
+  };
+}
+
+export function findRunningBalanceScopeGaps(groups, fixedOrigin, transaction) {
+  return db.transactions.findAll({
+    where: {
+      ...runningBalanceGroupConditions(groups),
+      deleted_at: null,
+      asal_kop: { [Op.ne]: fixedOrigin },
+    },
+    attributes: ['report_id', 'asal_kop'],
+    raw: true,
+    transaction,
+  });
+}
+
+export function findRunningBalanceRows(scopeWhere, groups, transaction) {
+  return db.transactions.findAll({
+    where: {
+      [Op.and]: [scopeWhere, runningBalanceGroupConditions(groups)],
+    },
+    attributes: [
+      'id', 'report_id', 'asal_kop', 'transaction_date', 'record_type', 'debit', 'credit',
+      'reported_balance', 'origin_import_batch_id', 'created_at',
+    ],
+    include: [{
+      model: db.import_batches,
+      as: 'origin_import_batch',
+      attributes: ['committed_at'],
+      required: false,
+    }],
+    raw: true,
+    nest: true,
+    transaction,
+  });
+}
+
+export function findOriginalImportRows(rows, transaction) {
+  return db.import_rows.findAll({
+    where: {
+      transaction_id: { [Op.in]: rows.map((row) => row.id) },
+      import_batch_id: { [Op.in]: [...new Set(rows.map((row) => row.origin_import_batch_id))] },
+      decision: { [Op.in]: ['insert', 'insert_as_new'] },
+    },
+    attributes: ['transaction_id', 'import_batch_id', 'row_number'],
+    order: [['row_number', 'ASC']],
+    raw: true,
+    transaction,
   });
 }
 

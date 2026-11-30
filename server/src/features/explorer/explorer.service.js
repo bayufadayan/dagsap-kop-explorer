@@ -1,9 +1,9 @@
-import { cast, col, fn, Op, where as sqlWhere } from 'sequelize';
+import { cast, col, fn, Op, Transaction, where as sqlWhere } from 'sequelize';
 
-import { db } from '../../config/database.js';
+import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
-import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
+import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
 
 function decimalToCents(value) {
@@ -142,7 +142,7 @@ async function getSharedViewReportIds(actor) {
   return new Set(visibleRows.map((row) => row.report_id));
 }
 
-async function resolveReportWhere(actor, filters) {
+async function resolveReportWhere(actor, filters, transaction) {
   const reportWhere = {};
   if (actor.scopeType === 'report') reportWhere.id = actor.scopeReportId;
   if (filters.report_id) {
@@ -163,7 +163,7 @@ async function resolveReportWhere(actor, filters) {
   if (fixed?.year) reportWhere.year = Number(fixed.year);
   if (fixed?.month) reportWhere.month = Number(fixed.month);
   if (Object.keys(reportWhere).length === 0) return {};
-  const reports = await explorerRepository.findReports(reportWhere);
+  const reports = await explorerRepository.findReports(reportWhere, transaction);
   return { report_id: { [Op.in]: reports.map((item) => item.id) } };
 }
 
@@ -237,8 +237,8 @@ function filterConditions(filters) {
   return where;
 }
 
-export async function buildTransactionWhere(actor, filters) {
-  const reportScope = await resolveReportWhere(actor, filters);
+export async function buildTransactionWhere(actor, filters, transaction) {
+  const reportScope = await resolveReportWhere(actor, filters, transaction);
   const conditions = [
     { deleted_at: null },
     reportScope,
@@ -285,17 +285,113 @@ export async function getReport(actor, reportId) {
   return report;
 }
 
+function balanceGroupKey(row) {
+  return JSON.stringify([row.report_id, normalizeOrigin(row.asal_kop)]);
+}
+
+function orderedMovements(rows, sourceRowNumbers) {
+  return rows.map((row) => ({
+    row,
+    order: [
+      row.transaction_date,
+      new Date(row.origin_import_batch?.committed_at ?? row.created_at).getTime(),
+      row.origin_import_batch_id ?? '',
+      sourceRowNumbers.get(row.id) ?? Infinity,
+      new Date(row.created_at).getTime(),
+      row.id,
+    ],
+  })).sort((left, right) => {
+    for (let index = 0; index < left.order.length; index += 1) {
+      if (left.order[index] < right.order[index]) return -1;
+      if (left.order[index] > right.order[index]) return 1;
+    }
+    return 0;
+  });
+}
+
+async function getRunningBalances(actor, pageRows, transaction) {
+  const balances = new Map();
+  const pageGroups = Map.groupBy(pageRows.filter((row) => row.asal_kop?.trim()), balanceGroupKey);
+  if (pageGroups.size === 0) return balances;
+
+  const fixedOrigin = viewFilters(actor)?.asal_kop;
+  if (fixedOrigin) {
+    const groups = [...pageGroups.values()].map(([row]) => row);
+    const scopeGaps = await explorerRepository.findRunningBalanceScopeGaps(groups, fixedOrigin, transaction);
+    for (const group of scopeGaps) {
+      const key = balanceGroupKey(group);
+      for (const row of pageGroups.get(key) || []) {
+        balances.set(row.id, { running_balance: null, running_balance_status: 'partial_scope' });
+      }
+      pageGroups.delete(key);
+    }
+    if (pageGroups.size === 0) return balances;
+  }
+
+  const scopeWhere = await buildTransactionWhere(actor, {}, transaction);
+  const groups = [...pageGroups.values()].map(([row]) => row);
+  const history = await explorerRepository.findRunningBalanceRows(scopeWhere, groups, transaction);
+  const historyGroups = Map.groupBy(history, balanceGroupKey);
+  const imported = history.filter((row) => row.origin_import_batch_id && row.record_type === 'transaction');
+  const originalBatches = new Map(imported.map((row) => [row.id, row.origin_import_batch_id]));
+  const sourceRowNumbers = new Map();
+  const importRows = imported.length ? await explorerRepository.findOriginalImportRows(imported, transaction) : [];
+  for (const item of importRows) {
+    if (originalBatches.get(item.transaction_id) === item.import_batch_id && !sourceRowNumbers.has(item.transaction_id)) {
+      sourceRowNumbers.set(item.transaction_id, item.row_number);
+    }
+  }
+
+  for (const [key, visibleRows] of pageGroups) {
+    const group = historyGroups.get(key) || [];
+    const openings = group.filter((row) => row.record_type === 'opening_balance');
+    const opening = openings[0];
+    if (openings.length > 1 || opening?.reported_balance == null) {
+      const status = openings.length > 1 ? 'multiple_openings' : 'missing_opening';
+      for (const row of visibleRows) balances.set(row.id, { running_balance: null, running_balance_status: status });
+      continue;
+    }
+
+    const visibleIds = new Set(visibleRows.map((row) => row.id));
+    let cents = decimalToCents(opening.reported_balance);
+    if (visibleIds.has(opening.id)) {
+      balances.set(opening.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated' });
+    }
+    for (const { row } of orderedMovements(group.filter((row) => row.record_type === 'transaction'), sourceRowNumbers)) {
+      cents += decimalToCents(row.debit) - decimalToCents(row.credit);
+      if (visibleIds.has(row.id)) {
+        balances.set(row.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated' });
+      }
+    }
+  }
+  return balances;
+}
+
 export async function getTransactions(actor, filters) {
-  const where = await buildTransactionWhere(actor, filters);
-  const { count, rows } = await explorerRepository.findTransactions(
-    where,
-    filters.page,
-    filters.limit,
-    filters.sort_by,
-    filters.sort_order
+  const partialScope = hasDetailFilters(viewFilters(actor) || {});
+  const { count, rows, balances } = await sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
+    async (transaction) => {
+      const where = await buildTransactionWhere(actor, filters, transaction);
+      const { count, rows } = await explorerRepository.findTransactions(
+        where,
+        filters.page,
+        filters.limit,
+        filters.sort_by,
+        filters.sort_order,
+        transaction
+      );
+      return { count, rows, balances: partialScope ? new Map() : await getRunningBalances(actor, rows, transaction) };
+    }
   );
   return {
-    data: rows.map((row) => serializeTransaction(row, actor)),
+    data: rows.map((row) => ({
+      ...serializeTransaction(row, actor),
+      ...(balances.get(row.id) ?? {
+        running_balance: null,
+        running_balance_status: partialScope ? 'partial_scope' : 'unknown_origin',
+      }),
+    })),
     pagination: {
       page: filters.page,
       limit: filters.limit,

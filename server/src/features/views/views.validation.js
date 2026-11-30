@@ -46,6 +46,7 @@ export const VIEW_COLUMNS = [
   'reference_no',
   'debit',
   'credit',
+  'running_balance',
   'reported_balance',
   'depo_cabang',
   'asal_kop',
