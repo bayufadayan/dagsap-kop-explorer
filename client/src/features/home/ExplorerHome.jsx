@@ -34,6 +34,7 @@ import ActiveFilters from "../explorer/components/ActiveFilters";
 import ExplorerDetailModal from "../explorer/components/ExplorerDetailModal";
 import ExplorerFilters from "../explorer/components/ExplorerFilters";
 import ExplorerManualEntry from "../explorer/components/ExplorerManualEntry";
+import ExplorerResetPanel from "../explorer/components/ExplorerResetPanel";
 import ExplorerSummary from "../explorer/components/ExplorerSummary";
 import ExplorerTable from "../explorer/components/ExplorerTable";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
@@ -99,6 +100,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [showImport, setShowImport] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
+  const [showReset, setShowReset] = useState(false);
   const [showRollback, setShowRollback] = useState(false);
   const [showViews, setShowViews] = useState(false);
   const [showShares, setShowShares] = useState(false);
@@ -529,6 +531,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           onExport={() => setShowExport(true)}
           onTrash={() => setShowTrash(true)}
           onRollback={() => setShowRollback(true)}
+          onReset={() => setShowReset(true)}
           onShares={() => {
             setShareViewId("");
             setShowShares(true);
@@ -836,6 +839,21 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         />
       )}
       {showTrash && <ExplorerTrashPanel onClose={() => setShowTrash(false)} />}
+      {showReset && (
+        <ExplorerResetPanel
+          onClose={() => setShowReset(false)}
+          onReset={() => {
+            setDetailId(null);
+            setShowImport(false);
+            setShowRollback(false);
+            setShowTrash(false);
+            setPage(1);
+            queryClient.removeQueries({ queryKey: ["transaction-detail"] });
+            queryClient.removeQueries({ queryKey: ["transaction-revisions"] });
+            queryClient.invalidateQueries();
+          }}
+        />
+      )}
       {showRollback && <ImportRollbackPanel onClose={() => setShowRollback(false)} />}
       {showShares && (
         <ShareLinksPanel

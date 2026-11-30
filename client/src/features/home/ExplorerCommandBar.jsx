@@ -12,6 +12,8 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { getResetModes } from "../explorer/helper/resetState";
+
 export default function ExplorerCommandBar({
   user,
   onImport,
@@ -19,6 +21,7 @@ export default function ExplorerCommandBar({
   onExport,
   onTrash,
   onRollback,
+  onReset,
   onShares,
   onViews,
   onSettings,
@@ -80,6 +83,12 @@ export default function ExplorerCommandBar({
           <button type="button" onClick={onRollback}>
             <RotateCcw size={18} />
             <span>Rollback</span>
+          </button>
+        )}
+        {getResetModes(user).length > 0 && (
+          <button type="button" onClick={onReset}>
+            <Trash2 size={18} />
+            <span>Reset transaksi</span>
           </button>
         )}
         {user?.accessType === "user" && permissions.includes("users.permissions.manage") && (
