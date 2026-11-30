@@ -2,6 +2,7 @@ import { col, fn, Op } from 'sequelize';
 
 import { db } from '../../config/database.js';
 import { originScopeWhere } from '../../shared/originScope.js';
+import { transactionOrder, transactionOrderAttributes } from './transactionOrder.js';
 
 const detailIncludes = [
   { model: db.reports, as: 'report', attributes: ['id', 'year', 'month'], required: false },
@@ -45,6 +46,7 @@ export function findTransactions(where, page, limit, sortBy, sortOrder, transact
     transaction,
     include: detailIncludes,
     attributes: {
+      include: transactionOrderAttributes(),
       exclude: [
         'initial_fingerprint',
         'current_fingerprint',
@@ -52,10 +54,7 @@ export function findTransactions(where, page, limit, sortBy, sortOrder, transact
         'fingerprint_scheme',
       ],
     },
-    order: [
-      [sortBy, sortOrder.toUpperCase()],
-      ['id', 'ASC'],
-    ],
+    order: transactionOrder(sortBy, sortOrder),
     offset: (page - 1) * limit,
     limit,
     distinct: true,
@@ -92,6 +91,7 @@ export function findRunningBalanceRows(scopeWhere, groups, transaction) {
     attributes: [
       'id', 'report_id', 'asal_kop', 'transaction_date', 'record_type', 'debit', 'credit',
       'reported_balance', 'origin_import_batch_id', 'created_at',
+      ...transactionOrderAttributes(),
     ],
     include: [{
       model: db.import_batches,
@@ -101,20 +101,6 @@ export function findRunningBalanceRows(scopeWhere, groups, transaction) {
     }],
     raw: true,
     nest: true,
-    transaction,
-  });
-}
-
-export function findOriginalImportRows(rows, transaction) {
-  return db.import_rows.findAll({
-    where: {
-      transaction_id: { [Op.in]: rows.map((row) => row.id) },
-      import_batch_id: { [Op.in]: [...new Set(rows.map((row) => row.origin_import_batch_id))] },
-      decision: { [Op.in]: ['insert', 'insert_as_new'] },
-    },
-    attributes: ['transaction_id', 'import_batch_id', 'row_number'],
-    order: [['row_number', 'ASC']],
-    raw: true,
     transaction,
   });
 }

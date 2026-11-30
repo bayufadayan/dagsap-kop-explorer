@@ -643,7 +643,7 @@ export default function ImportCommitReviewPanel({
       {!rows.length && !rowsLoading && !busy && (
         <p className="small text-secondary">Tidak ada baris dengan status ini.</p>
       )}
-      <div className="d-flex justify-content-between my-2">
+      <div className="kop-import-pagination">
         <button
           className="btn btn-outline-secondary btn-sm"
           type="button"

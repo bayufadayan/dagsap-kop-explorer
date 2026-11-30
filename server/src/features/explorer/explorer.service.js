@@ -5,6 +5,7 @@ import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
+import { compareTransactionOrder, getSourceDateOrderMismatches } from './transactionOrder.js';
 
 function decimalToCents(value) {
   const text = String(value ?? '0');
@@ -289,26 +290,6 @@ function balanceGroupKey(row) {
   return JSON.stringify([row.report_id, normalizeOrigin(row.asal_kop)]);
 }
 
-function orderedMovements(rows, sourceRowNumbers) {
-  return rows.map((row) => ({
-    row,
-    order: [
-      row.transaction_date,
-      new Date(row.origin_import_batch?.committed_at ?? row.created_at).getTime(),
-      row.origin_import_batch_id ?? '',
-      sourceRowNumbers.get(row.id) ?? Infinity,
-      new Date(row.created_at).getTime(),
-      row.id,
-    ],
-  })).sort((left, right) => {
-    for (let index = 0; index < left.order.length; index += 1) {
-      if (left.order[index] < right.order[index]) return -1;
-      if (left.order[index] > right.order[index]) return 1;
-    }
-    return 0;
-  });
-}
-
 async function getRunningBalances(actor, pageRows, transaction) {
   const balances = new Map();
   const pageGroups = Map.groupBy(pageRows.filter((row) => row.asal_kop?.trim()), balanceGroupKey);
@@ -321,7 +302,11 @@ async function getRunningBalances(actor, pageRows, transaction) {
     for (const group of scopeGaps) {
       const key = balanceGroupKey(group);
       for (const row of pageGroups.get(key) || []) {
-        balances.set(row.id, { running_balance: null, running_balance_status: 'partial_scope' });
+        balances.set(row.id, {
+          running_balance: null,
+          running_balance_status: 'partial_scope',
+          source_date_order_mismatch: null,
+        });
       }
       pageGroups.delete(key);
     }
@@ -332,15 +317,7 @@ async function getRunningBalances(actor, pageRows, transaction) {
   const groups = [...pageGroups.values()].map(([row]) => row);
   const history = await explorerRepository.findRunningBalanceRows(scopeWhere, groups, transaction);
   const historyGroups = Map.groupBy(history, balanceGroupKey);
-  const imported = history.filter((row) => row.origin_import_batch_id && row.record_type === 'transaction');
-  const originalBatches = new Map(imported.map((row) => [row.id, row.origin_import_batch_id]));
-  const sourceRowNumbers = new Map();
-  const importRows = imported.length ? await explorerRepository.findOriginalImportRows(imported, transaction) : [];
-  for (const item of importRows) {
-    if (originalBatches.get(item.transaction_id) === item.import_batch_id && !sourceRowNumbers.has(item.transaction_id)) {
-      sourceRowNumbers.set(item.transaction_id, item.row_number);
-    }
-  }
+  const sourceDateMismatches = getSourceDateOrderMismatches(history);
 
   for (const [key, visibleRows] of pageGroups) {
     const group = historyGroups.get(key) || [];
@@ -348,19 +325,24 @@ async function getRunningBalances(actor, pageRows, transaction) {
     const opening = openings[0];
     if (openings.length > 1 || opening?.reported_balance == null) {
       const status = openings.length > 1 ? 'multiple_openings' : 'missing_opening';
-      for (const row of visibleRows) balances.set(row.id, { running_balance: null, running_balance_status: status });
+      for (const row of visibleRows) balances.set(row.id, {
+        running_balance: null, running_balance_status: status,
+        source_date_order_mismatch: sourceDateMismatches.get(row.id) ?? null,
+      });
       continue;
     }
 
     const visibleIds = new Set(visibleRows.map((row) => row.id));
     let cents = decimalToCents(opening.reported_balance);
     if (visibleIds.has(opening.id)) {
-      balances.set(opening.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated' });
+      balances.set(opening.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated',
+        source_date_order_mismatch: sourceDateMismatches.get(opening.id) ?? null });
     }
-    for (const { row } of orderedMovements(group.filter((row) => row.record_type === 'transaction'), sourceRowNumbers)) {
+    for (const row of group.filter((row) => row.record_type === 'transaction').sort(compareTransactionOrder)) {
       cents += decimalToCents(row.debit) - decimalToCents(row.credit);
       if (visibleIds.has(row.id)) {
-        balances.set(row.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated' });
+        balances.set(row.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated',
+          source_date_order_mismatch: sourceDateMismatches.get(row.id) ?? null });
       }
     }
   }
@@ -390,6 +372,7 @@ export async function getTransactions(actor, filters) {
       ...(balances.get(row.id) ?? {
         running_balance: null,
         running_balance_status: partialScope ? 'partial_scope' : 'unknown_origin',
+        source_date_order_mismatch: null,
       }),
     })),
     pagination: {

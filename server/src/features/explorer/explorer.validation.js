@@ -149,7 +149,7 @@ export const transactionsQuerySchema = baseFiltersSchema
         'created_at',
       ])
       .default('transaction_date'),
-    sort_order: z.enum(['asc', 'desc']).default('desc'),
+    sort_order: z.enum(['asc', 'desc']).default('asc'),
   })
   .refine(datesInOrder, {
     message: 'Tanggal awal tidak boleh melampaui tanggal akhir',

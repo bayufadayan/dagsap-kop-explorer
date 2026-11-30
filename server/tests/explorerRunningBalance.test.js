@@ -33,7 +33,7 @@ function opening(id, reportedBalance, values = {}) {
   });
 }
 
-function mockReads(t, pageRows, history, importRows = [], scopeGaps = []) {
+function mockReads(t, pageRows, history, scopeGaps = []) {
   const snapshot = {};
   t.mock.method(sequelize, 'transaction', async (options, callback) => {
     assert.equal(options.isolationLevel, 'REPEATABLE READ');
@@ -50,8 +50,7 @@ function mockReads(t, pageRows, history, importRows = [], scopeGaps = []) {
   const historyRead = t.mock.method(db.transactions, 'findAll', async ({ attributes }) =>
     attributes.length === 2 ? scopeGaps : history
   );
-  const importRead = t.mock.method(db.import_rows, 'findAll', async () => importRows);
-  return { snapshot, pageRead, historyRead, importRead };
+  return { snapshot, pageRead, historyRead };
 }
 
 function scopeSql(model, read, callIndex = 0) {
@@ -64,10 +63,10 @@ test('the April balance uses the March opening and original Excel order across i
   const secondBatch = { committed_at: new Date('2026-04-26T08:00:00Z') };
   const start = opening('start', '100.00', { debit: '100.00' });
   const first = row('z-debit', {
-    debit: '10.10', origin_import_batch_id: 'first', origin_import_batch: firstBatch,
+    debit: '10.10', origin_import_batch_id: 'first', origin_import_batch: firstBatch, source_row_number: 4,
   });
   const second = row('a-credit', {
-    credit: '3.20', origin_import_batch_id: 'first', origin_import_batch: firstBatch,
+    credit: '3.20', origin_import_batch_id: 'first', origin_import_batch: firstBatch, source_row_number: 5,
   });
   const third = row('next-import', {
     credit: '2.10', origin_import_batch_id: 'second', origin_import_batch: secondBatch,
@@ -76,15 +75,10 @@ test('the April balance uses the March opening and original Excel order across i
   const otherStart = opening('other-start', '40.00', otherOrigin);
   const other = row('other', { ...otherOrigin, debit: '5.00' });
   const page = [start, first, second, third, other];
-  const { snapshot, pageRead, historyRead, importRead } = mockReads(
+  const { snapshot, pageRead, historyRead } = mockReads(
     t,
     page,
-    [other, second, start, third, otherStart, first],
-    [
-      { import_batch_id: 'second', transaction_id: second.id, row_number: 1 },
-      { import_batch_id: 'first', transaction_id: second.id, row_number: 5 },
-      { import_batch_id: 'first', transaction_id: first.id, row_number: 4 },
-    ]
+    [other, second, start, third, otherStart, first]
   );
 
   const result = await getTransactions(actor, filters);
@@ -98,11 +92,25 @@ test('the April balance uses the March opening and original Excel order across i
   assert.match(historySql, /`deleted_at` IS NULL/);
   assert.match(historySql, /IN \('kop a'\) AND `transactions`\.`report_id` = 'april'/);
   assert.match(historySql, /IN \('kop b'\) AND `transactions`\.`report_id` = 'may'/);
-  assert.match(scopeSql(db.import_rows, importRead), /`decision` IN \('insert', 'insert_as_new'\)/);
-  for (const read of [pageRead, historyRead, importRead]) {
+  for (const read of [pageRead, historyRead]) {
     assert.equal(read.mock.callCount(), 1);
     assert.equal(read.mock.calls[0].arguments[0].transaction, snapshot);
   }
+});
+
+test('backward Excel dates normalize chronologically while filtered balances retain full-period amounts', async (t) => {
+  const start = opening('opening', '1000.00');
+  const later = row('later', { transaction_date: '2026-04-05', credit: '100.00', origin_import_batch_id: 'batch', source_row_number: 4 });
+  const earlier = row('earlier', { transaction_date: '2026-04-03', debit: '200.00', origin_import_batch_id: 'batch', source_row_number: 5 });
+  const page = [earlier, later];
+  mockReads(t, page, [later, start, earlier]);
+  const result = await getTransactions(actor, filters);
+  assert.deepEqual(result.data.map((item) => item.running_balance), ['1200.00', '1100.00']);
+  assert.deepEqual(result.data.map((item) => item.source_date_order_mismatch), [true, true]);
+  page.shift();
+  const filtered = await getTransactions(actor, { ...filters, q: 'later' });
+  assert.equal(filtered.data[0].running_balance, '1100.00');
+  assert.equal(filtered.data[0].source_date_order_mismatch, true);
 });
 
 test('balance stays attached to the transaction across filters and pages and refreshes after an edit', async (t) => {
@@ -192,7 +200,7 @@ test('shared views return balances only when their scope includes complete month
 test('a fixed Asal KOP filter that excludes a legacy spelling suppresses the monthly balance', async (t) => {
   const record = row('transaction', { credit: '2.00' });
   const excluded = { report_id: 'april', asal_kop: ' KOP A ' };
-  const { historyRead } = mockReads(t, [record], [opening('opening', '5.00'), record], [], [excluded]);
+  const { historyRead } = mockReads(t, [record], [opening('opening', '5.00'), record], [excluded]);
   const result = await getTransactions({
     ...actor,
     accessType: 'share',
@@ -201,6 +209,7 @@ test('a fixed Asal KOP filter that excludes a legacy spelling suppresses the mon
 
   assert.equal(result.data[0].running_balance, null);
   assert.equal(result.data[0].running_balance_status, 'partial_scope');
+  assert.equal(result.data[0].source_date_order_mismatch, null);
   const gapRead = historyRead.mock.calls[0].arguments[0];
   assert.deepEqual(gapRead.attributes, ['report_id', 'asal_kop']);
   assert.match(scopeSql(db.transactions, historyRead), /`asal_kop` != 'KOP A'/);

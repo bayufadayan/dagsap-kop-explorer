@@ -3,13 +3,16 @@ import "./ExplorerTable.css";
 import {
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Database,
   FileSpreadsheet,
+  Info,
   LoaderCircle,
   Plus,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
+import { getTransactionOrderNotice } from "../helper/transactionOrder";
 import ExplorerManualEntry from "./ExplorerManualEntry";
 import ExplorerTransactionGrid from "./ExplorerTransactionGrid";
 
@@ -20,6 +23,7 @@ export default function ExplorerTable({
   error,
   onRetry,
   onSort,
+  onToggleDateOrder,
   sortBy,
   sortOrder,
   onPage,
@@ -41,9 +45,19 @@ export default function ExplorerTable({
 }) {
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [notice, setNotice] = useState("");
+  const [showOrderHelp, setShowOrderHelp] = useState(false);
+  const orderHelpId = useId();
   const columnStateRef = useRef(null);
   const totalPages = Math.max(pagination?.total_pages || 0, 1);
   const currentPage = pagination?.page || 1;
+  const chronological = sortBy === "transaction_date";
+  const descending = sortOrder === "desc";
+  const orderNotice = getTransactionOrderNotice(
+    rows,
+    sortBy,
+    sortOrder,
+    visibleColumns.includes("running_balance"),
+  );
 
   return (
     <section className="explorer-table-panel">
@@ -58,6 +72,68 @@ export default function ExplorerTable({
           {filtering && <p role="status">Memuat hasil filter...</p>}
         </div>
         <div className="explorer-table-heading-actions">
+          <div className="explorer-date-order">
+            <button
+              type="button"
+              role="switch"
+              aria-label="Urutan tanggal menurun"
+              aria-checked={descending}
+              className={`explorer-date-switch${chronological ? " is-active" : ""}`}
+              onClick={() => onToggleDateOrder(descending ? "asc" : "desc")}
+              disabled={loading || Boolean(error)}
+            >
+              <span className={!descending && chronological ? "is-selected" : undefined}>Asc</span>
+              <span className="explorer-date-switch-track" aria-hidden="true">
+                <span />
+              </span>
+              <span className={descending && chronological ? "is-selected" : undefined}>Desc</span>
+            </button>
+            <div
+              className="explorer-order-help"
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") setShowOrderHelp(true);
+              }}
+              onPointerLeave={(event) => {
+                if (!event.currentTarget.contains(document.activeElement)) setShowOrderHelp(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setShowOrderHelp(false);
+                  event.stopPropagation();
+                }
+              }}
+            >
+              <button
+                type="button"
+                className="explorer-order-help-button"
+                aria-label="Penjelasan urutan tanggal"
+                aria-describedby={showOrderHelp ? orderHelpId : undefined}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(":focus-visible")) setShowOrderHelp(true);
+                }}
+                onBlur={() => setShowOrderHelp(false)}
+                onClick={() => setShowOrderHelp((value) => !value)}
+              >
+                <CircleHelp size={16} aria-hidden="true" />
+              </button>
+              {showOrderHelp && (
+                <div id={orderHelpId} role="tooltip" className="explorer-order-tooltip">
+                  <strong>Urutan tanggal</strong>
+                  <span>Asc: terlama ke terbaru. Desc: terbaru ke terlama.</span>
+                  <span>
+                    Tanggal yang sama mengikuti urutan baris Excel; Desc membalik urutannya.
+                  </span>
+                  <span>
+                    Sisa Saldo tetap dihitung mengikuti tanggal naik, meski tampilan diurutkan
+                    ulang.
+                  </span>
+                  {!chronological && (
+                    <span>Kolom lain sedang diurutkan. Switch kembali mengurutkan tanggal.</span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
           {Object.keys(columnFilters).length > 0 && (
             <button
               type="button"
@@ -83,6 +159,12 @@ export default function ExplorerTable({
           <span className="explorer-data-status">Sumber: database</span>
         </div>
       </div>
+      {orderNotice && !loading && !error && (
+        <p className="explorer-order-notice" role="status">
+          <Info size={15} aria-hidden="true" />
+          <span>{orderNotice}</span>
+        </p>
+      )}
       {notice && (
         <p className="explorer-table-notice" role="status">
           {notice}

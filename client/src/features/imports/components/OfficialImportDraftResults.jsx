@@ -417,7 +417,7 @@ export default function OfficialImportDraftResults({
             </div>
           )}
           {rows.length > 0 && (
-            <div className="d-flex justify-content-between align-items-center small">
+            <div className="kop-import-pagination">
               <span>
                 Halaman {page} / {totalPages}
               </span>

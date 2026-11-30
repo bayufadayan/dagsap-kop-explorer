@@ -504,7 +504,7 @@ export default function ImportInspectorModal({ onClose }) {
                     melanjutkan.
                   </span>
                 </div>
-                <div className="kop-import-controls">
+                <div className="kop-import-controls kop-import-settings">
                   <div className="kop-import-origin">
                     <label htmlFor="import-origin">
                       Asal KOP <span className="text-danger">*</span>
@@ -944,7 +944,7 @@ export default function ImportInspectorModal({ onClose }) {
                   </button>
                 )}
                 {previewPages > 1 && (
-                  <div className="d-flex align-items-center gap-2">
+                  <div className="kop-import-pagination">
                     <button
                       type="button"
                       className="btn btn-outline-secondary btn-sm"
@@ -1019,22 +1019,24 @@ export default function ImportInspectorModal({ onClose }) {
                   ? "Lengkapi Asal KOP dan mapping, lalu perbaiki atau lewati baris bermasalah sebelum validasi."
                   : "Validasi membuat draft di server."}
           </span>
-          <button
-            type="button"
-            className="btn btn-kop"
-            disabled={!result?.ready || serverLoading || Boolean(serverDraft)}
-            onClick={handleOfficialPrepare}
-          >
-            {serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm"
-            onClick={requestClose}
-            disabled={serverLoading || commitBusy}
-          >
-            Tutup
-          </button>
+          <div className="kop-import-footer-actions">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={requestClose}
+              disabled={serverLoading || commitBusy}
+            >
+              Tutup
+            </button>
+            <button
+              type="button"
+              className="btn btn-kop"
+              disabled={!result?.ready || serverLoading || Boolean(serverDraft)}
+              onClick={handleOfficialPrepare}
+            >
+              {serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}
+            </button>
+          </div>
         </footer>
       </section>
     </div>

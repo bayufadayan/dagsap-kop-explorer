@@ -45,6 +45,7 @@ import {
   PERIOD_FILTERS,
   validDateRange,
 } from "../explorer/helper/filterState";
+import { getTransactionSort } from "../explorer/helper/transactionOrder";
 import ExplorerExportModal from "../export/components/ExplorerExportModal";
 import { downloadTemplateExcel } from "../export/helper/downloadTemplateExcel";
 import ImportInspectorModal from "../imports/components/ImportInspectorModal";
@@ -94,7 +95,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [pivotColumnDimension, setPivotColumnDimension] = useState("none");
   const [pivotMetric, setPivotMetric] = useState("total_credit");
   const [sortBy, setSortBy] = useState("transaction_date");
-  const [sortOrder, setSortOrder] = useState("desc");
+  const [sortOrder, setSortOrder] = useState("asc");
   const [detailId, setDetailId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -239,12 +240,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     setActiveViewName("");
   }
 
-  function handleSort(field) {
-    if (sortBy === field) setSortOrder((current) => (current === "asc" ? "desc" : "asc"));
-    else {
-      setSortBy(field);
-      setSortOrder("asc");
-    }
+  function handleSort(field, requestedOrder) {
+    const next = getTransactionSort(field, sortBy, sortOrder, requestedOrder);
+    setSortBy(next.sortBy);
+    setSortOrder(next.sortOrder);
     setPage(1);
     setActiveViewName("");
   }
@@ -252,7 +251,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   function resetAppliedView() {
     resetFilters();
     setSortBy("transaction_date");
-    setSortOrder("desc");
+    setSortOrder("asc");
     setVisibleColumns(DEFAULT_EXPLORER_COLUMN_KEYS);
     setShowAdvanced(false);
     setViewMode("table");
@@ -723,6 +722,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                     sortBy={sortBy}
                     sortOrder={sortOrder}
                     onSort={handleSort}
+                    onToggleDateOrder={(direction) => handleSort("transaction_date", direction)}
                     columnFilters={columnFilters}
                     onClearColumnFilters={() => {
                       setColumnFilters({});
