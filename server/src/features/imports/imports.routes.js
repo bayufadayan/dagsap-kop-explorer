@@ -6,6 +6,7 @@ import { authenticate, authorize } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
 import { commitOfficialImport, getImportReview } from './imports.commit.js';
+import { previewImportCommit } from './imports.preview.js';
 import {
   listRollbackBatches,
   previewImportRollback,
@@ -133,6 +134,17 @@ importsRoutes.post('/:id/commit', authorize('imports.create'), async (req, res) 
     commitImportSchema.parse(req.body)
   );
   return success(res, data, 'Import berhasil disimpan secara atomik');
+});
+
+importsRoutes.post('/:id/preview', authorize('imports.create'), async (req, res) => {
+  return success(
+    res,
+    await previewImportCommit(
+      req.actor,
+      importIdSchema.parse(req.params.id),
+      commitImportSchema.parse(req.body)
+    )
+  );
 });
 
 // Rollback is an Admin-only compensating workflow, not draft cancellation.

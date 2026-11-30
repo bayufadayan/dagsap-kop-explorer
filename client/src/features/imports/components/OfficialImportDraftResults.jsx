@@ -4,7 +4,12 @@ import { useRef, useState } from "react";
 import { cancelOfficialImport, getOfficialImportRows } from "../api/importsApi";
 import ImportCommitReviewPanel from "./ImportCommitReviewPanel";
 
-export default function OfficialImportDraftResults({ draft, onReset, onCommitted }) {
+export default function OfficialImportDraftResults({
+  draft,
+  onReset,
+  onCommitted,
+  onCommitBusyChange,
+}) {
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -12,6 +17,8 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
   const [error, setError] = useState("");
   const [cancelled, setCancelled] = useState(false);
   const [showCommitReview, setShowCommitReview] = useState(false);
+  const [reviewOpened, setReviewOpened] = useState(false);
+  const [commitBusy, setCommitBusy] = useState(false);
   const [committed, setCommitted] = useState(false);
   const [filter, setFilter] = useState("all");
   const [issueFilter, setIssueFilter] = useState("");
@@ -293,15 +300,18 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
             <button
               type="button"
               className="btn btn-success btn-sm"
-              disabled={busy}
-              onClick={() => setShowCommitReview((value) => !value)}
+              disabled={busy || commitBusy}
+              onClick={() => {
+                setReviewOpened(true);
+                setShowCommitReview((value) => !value);
+              }}
             >
               {showCommitReview ? "Tutup Review" : "Review & Commit"}
             </button>
             <button
               type="button"
               className="btn btn-outline-success btn-sm"
-              disabled={busy}
+              disabled={busy || commitBusy}
               onClick={() => loadRows(1, "all")}
             >
               Lihat hasil per baris
@@ -309,7 +319,7 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
             <button
               type="button"
               className="btn btn-outline-danger btn-sm"
-              disabled={busy}
+              disabled={busy || commitBusy}
               onClick={cancelDraft}
             >
               Batalkan draft
@@ -317,21 +327,28 @@ export default function OfficialImportDraftResults({ draft, onReset, onCommitted
             <button
               type="button"
               className="btn btn-outline-secondary btn-sm"
-              disabled={busy}
+              disabled={busy || commitBusy}
               onClick={onReset}
             >
-              Kembali ke inspector (draft tetap ada)
+              Kembali mengatur file
             </button>
           </div>
-          {showCommitReview && (
-            <ImportCommitReviewPanel
-              batchId={draft.batch_id}
-              counts={draft.counts}
-              onCommitted={(result) => {
-                setCommitted(true);
-                onCommitted?.(result);
-              }}
-            />
+          {reviewOpened && (
+            <div hidden={!showCommitReview}>
+              <ImportCommitReviewPanel
+                key={draft.batch_id}
+                onCommitBusyChange={(value) => {
+                  setCommitBusy(value);
+                  onCommitBusyChange?.(value);
+                }}
+                batchId={draft.batch_id}
+                counts={draft.counts}
+                onCommitted={(result) => {
+                  setCommitted(true);
+                  onCommitted?.(result);
+                }}
+              />
+            </div>
           )}
           {busy && (
             <p className="small text-secondary">

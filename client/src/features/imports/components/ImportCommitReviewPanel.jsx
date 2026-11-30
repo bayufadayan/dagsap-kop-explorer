@@ -1,57 +1,26 @@
+import "./ImportCommitReviewPanel.css";
+
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   commitOfficialImport,
   getOfficialImportReview,
   getOfficialImportRows,
+  previewOfficialImport,
 } from "../api/importsApi";
+import { buildImportCommitPayload, getDecisionChoices, statusLabels } from "../helper/importReview";
+import ImportOverwriteComparison from "./ImportOverwriteComparison";
 
-function getDecisionChoices(status, canOverwrite) {
-  if (status === "new")
-    return [
-      ["", "Otomatis: Insert"],
-      ["skip", "Lewati"],
-    ];
-  if (status === "exact_duplicate" || status === "historical_match") {
-    return [
-      ["", "Otomatis: Lewati"],
-      ["insert_as_new", "Insert sebagai baru"],
-    ];
-  }
-  if (status === "invalid") {
-    return [
-      ["", "Cek ulang setelah master"],
-      ["skip", "Lewati baris"],
-      ["insert_as_new", "Insert baru (jika cocok)"],
-    ];
-  }
-  if (status === "ambiguous") {
-    return [
-      ["", "Pilih keputusan"],
-      ["skip", "Lewati"],
-      ["insert_as_new", "Insert sebagai baru"],
-    ];
-  }
-  return [
-    ["", "Otomatis: Pertahankan DB"],
-    ["insert_as_new", "Insert sebagai baru"],
-    ...(canOverwrite ? [["overwrite", "Overwrite kandidat"]] : []),
-  ];
-}
-
-const statusLabels = {
-  new: "Baru",
-  exact_duplicate: "Duplikat",
-  historical_match: "Kecocokan historis",
-  period_candidate: "Kandidat revisi periode",
-  amount_candidate: "Kandidat revisi nominal",
-  ambiguous: "Ambigu",
-  invalid: "Invalid",
-};
-
-export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommitted }) {
+export default function ImportCommitReviewPanel({
+  batchId,
+  counts = {},
+  onCommitted,
+  onCommitBusyChange,
+}) {
   const [review, setReview] = useState(null);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [committing, setCommitting] = useState(false);
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -74,6 +43,71 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
   const [bulkFeedback, setBulkFeedback] = useState("");
   const [error, setError] = useState("");
   const [committed, setCommitted] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [previewError, setPreviewError] = useState("");
+  const [previewAttempt, setPreviewAttempt] = useState(0);
+  const [targetRow, setTargetRow] = useState(null);
+  const payload = useMemo(
+    () =>
+      review
+        ? buildImportCommitPayload({
+            review,
+            approved,
+            accountUpdates,
+            decisions,
+            bulkDecisions,
+            acknowledged,
+            reason,
+          })
+        : null,
+    [review, approved, accountUpdates, decisions, bulkDecisions, acknowledged, reason],
+  );
+  const currentPreview = preview?.payload === payload ? preview.result : null;
+
+  useEffect(() => {
+    if (!payload) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setPreviewError("");
+      try {
+        const result = await previewOfficialImport(batchId, payload);
+        if (active) setPreview({ payload, result });
+      } catch (err) {
+        if (active)
+          setPreviewError(
+            err.response?.data?.error?.message || "Ringkasan belum dapat diperiksa. Coba lagi.",
+          );
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [batchId, payload, previewAttempt]);
+
+  useEffect(() => {
+    if (!targetRow || rowsLoading || !rows.some((item) => item.id === targetRow)) return;
+    const element = document.getElementById(`review-row-${targetRow}`);
+    element?.scrollIntoView({ block: "center" });
+    element?.focus();
+  }, [targetRow, rows, rowsLoading]);
+
+  function goToBlocker(blocker) {
+    if (blocker.row_id) {
+      setStatusFilter("all");
+      setPage(blocker.page);
+      setTargetRow(blocker.row_id);
+      if (statusFilter === "all" && page === blocker.page) {
+        const element = document.getElementById(`review-row-${blocker.row_id}`);
+        element?.scrollIntoView({ block: "center" });
+        element?.focus();
+      }
+    } else if (blocker.target) {
+      const element = document.getElementById(blocker.target);
+      element?.scrollIntoView({ block: "center" });
+      element?.focus();
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -95,7 +129,7 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
     return () => {
       active = false;
     };
-  }, [batchId]);
+  }, [batchId, reviewAttempt]);
 
   useEffect(() => {
     if (!review) return;
@@ -112,7 +146,10 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
           setFilteredTotal(data.pagination.total);
         }
       } catch (err) {
-        if (active) setError(err.response?.data?.error?.message || "Gagal memuat baris review");
+        if (active) {
+          setRows([]);
+          setError(err.response?.data?.error?.message || "Gagal memuat baris review");
+        }
       } finally {
         if (active) {
           setBusy(false);
@@ -146,39 +183,20 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
   }
 
   async function handleCommit() {
-    if (!review || busy || committed) return;
+    if (!review || busy || committed || !currentPreview?.ready) return;
+    const totals = currentPreview.totals;
     if (
       !window.confirm(
-        "Simpan hasil import ke MySQL? Master yang disetujui dan transaksi akan disimpan sekaligus, serta seluruh perubahan diaudit.",
+        `Simpan import ini? ${totals.inserted} ditambahkan, ${totals.updated} diubah, ${totals.skipped} dilewati, ${totals.rejected} ditolak. Master yang disetujui ikut disimpan. Data dan versi diperiksa ulang saat penyimpanan.`,
       )
     )
       return;
     setBusy(true);
+    setCommitting(true);
+    onCommitBusyChange?.(true);
     setError("");
     try {
-      const result = await commitOfficialImport(batchId, {
-        review_version: review.review_version,
-        approved_masters: approved,
-        account_updates: accountUpdates,
-        row_decisions: Object.entries(decisions)
-          .filter(([, value]) => value && value.decision !== "__automatic__")
-          .map(([row_id, value]) => ({
-            row_id,
-            decision: value.decision,
-            ...(value.expected_transaction_version && {
-              expected_transaction_version: value.expected_transaction_version,
-            }),
-          })),
-        row_decision_resets: Object.entries(decisions)
-          .filter(([, value]) => value?.decision === "__automatic__")
-          .map(([row_id]) => row_id),
-        bulk_row_decisions: Object.entries(bulkDecisions).map(([match_status, decision]) => ({
-          match_status,
-          decision,
-        })),
-        acknowledge_unverifiable: acknowledged,
-        override_reason: reason.trim() || undefined,
-      });
+      const result = await commitOfficialImport(batchId, payload);
       setCommitted(result);
       onCommitted(result);
     } catch (err) {
@@ -188,10 +206,13 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
       );
     } finally {
       setBusy(false);
+      setCommitting(false);
+      onCommitBusyChange?.(false);
     }
   }
 
   function selectStatus(status) {
+    if (status === statusFilter && page === 1) return;
     setStatusFilter(status);
     setPage(1);
     setRows([]);
@@ -226,7 +247,22 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
 
   if (!review && !error)
     return <div className="text-secondary small my-3">Memuat review dan usulan master...</div>;
-  if (!review) return <div className="alert alert-danger small">{error}</div>;
+  if (!review)
+    return (
+      <div className="alert alert-danger small" role="alert">
+        {error}
+        <button
+          type="button"
+          className="btn btn-link btn-sm"
+          onClick={() => {
+            setError("");
+            setReviewAttempt((value) => value + 1);
+          }}
+        >
+          Coba muat review lagi
+        </button>
+      </div>
+    );
   if (committed)
     return (
       <div className="alert alert-success small mt-3">
@@ -236,7 +272,7 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
       </div>
     );
 
-  const missing = review.missing;
+  const missing = currentPreview?.missing || review.missing;
   const masterProposals = [
     { type: "departments", title: "Divisi baru", records: missing.departments },
     { type: "accounts", title: "Akun baru", records: missing.accounts },
@@ -253,16 +289,88 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
 
   return (
     <section className="kop-commit-review">
+      <div
+        className="kop-review-plan"
+        aria-live="polite"
+        aria-busy={!currentPreview && !previewError}
+      >
+        <h4>Rencana penyimpanan</h4>
+        {currentPreview ? (
+          <>
+            <dl className="kop-review-totals">
+              {[
+                ["inserted", "Tambah"],
+                ["updated", "Ubah"],
+                ["skipped", "Lewati"],
+                ["rejected", "Tolak"],
+                ["pending", "Belum selesai"],
+              ].map(([key, label]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd>{currentPreview.totals[key]}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="small text-secondary">
+              Mencakup seluruh halaman, keputusan massal, dan pengecualian per baris. Data diperiksa
+              ulang saat disimpan.
+            </p>
+            {currentPreview.blocker_count > 0 ? (
+              <>
+                <strong>Perlu diselesaikan ({currentPreview.blocker_count})</strong>
+                <ul className="kop-review-checklist">
+                  {currentPreview.blockers.map((blocker, index) => (
+                    <li key={`${blocker.row_id || blocker.target}-${index}`}>
+                      {blocker.row_id || blocker.target ? (
+                        <button
+                          type="button"
+                          className="btn btn-link btn-sm"
+                          disabled={busy}
+                          onClick={() => goToBlocker(blocker)}
+                        >
+                          {blocker.row_number ? `Baris ${blocker.row_number}: ` : ""}
+                          {blocker.message}
+                        </button>
+                      ) : (
+                        blocker.message
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {currentPreview.blocker_count > currentPreview.blockers.length && (
+                  <p className="small">
+                    Menampilkan 200 masalah pertama. Selesaikan masalah ini untuk melihat
+                    berikutnya.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-success small mb-0">
+                <CheckCircle2 size={16} /> Semua pemeriksaan awal selesai.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="small mb-0">{previewError || "Memeriksa keputusan seluruh baris..."}</p>
+        )}
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm mt-2"
+          disabled={busy}
+          onClick={() => {
+            setPreview(null);
+            setPreviewAttempt((value) => value + 1);
+          }}
+        >
+          Periksa ulang ringkasan
+        </button>
+      </div>
       <h4>Review & Commit Resmi</h4>
       <p className="small text-secondary">
         Centang hanya master yang disetujui. Tidak ada master yang otomatis didaftarkan tanpa
         persetujuan. Baris dihitung ulang terhadap database saat commit.
       </p>
-      {missing.inactive.map((message, index) => (
-        <div key={index} className="alert alert-danger small py-2">
-          {message}
-        </div>
-      ))}
+
       {masterProposals.map((group) => (
         <div key={group.type} className="kop-review-masters">
           <strong>
@@ -279,15 +387,20 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
                   ref={(input) => {
                     if (input) {
                       input.indeterminate =
-                        approved[group.type].length > 0 &&
-                        approved[group.type].length < group.records.length;
+                        group.records.some((item) => approved[group.type].includes(item.key)) &&
+                        !group.records.every((item) => approved[group.type].includes(item.key));
                     }
                   }}
                   onChange={(event) => {
                     const checked = event.target.checked;
                     setApproved((previous) => ({
                       ...previous,
-                      [group.type]: checked ? group.records.map((item) => item.key) : [],
+                      [group.type]: [
+                        ...previous[group.type].filter(
+                          (key) => !group.records.some((item) => item.key === key),
+                        ),
+                        ...(checked ? group.records.map((item) => item.key) : []),
+                      ],
                     }));
                   }}
                 />
@@ -329,7 +442,9 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
                   <label className="kop-review-master-choice">
                     <input
                       type="checkbox"
-                      disabled={!review.can_manage_master || !review.can_update_shared_master}
+                      disabled={
+                        busy || !review.can_manage_master || !review.can_update_shared_master
+                      }
                       checked={accountUpdates.some(
                         (entry) => entry.code === item.code && entry.name === item.excel_name,
                       )}
@@ -441,13 +556,31 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
                 rowDecision?.decision === "__automatic__"
                   ? ""
                   : rowDecision?.decision || bulkDecisions[item.match_status] || "";
-              const choices = getDecisionChoices(item.match_status, review.can_overwrite);
+              const choices = getDecisionChoices(
+                item.match_status,
+                review.can_overwrite && Boolean(item.comparison),
+              );
               const isOverwrite = current === "overwrite";
               return (
-                <tr key={item.id}>
+                <tr
+                  key={item.id}
+                  id={`review-row-${item.id}`}
+                  tabIndex={-1}
+                  className={targetRow === item.id ? "kop-review-target" : undefined}
+                >
                   <td>{item.row_number}</td>
                   <td className="kop-import-description" title={item.data?.description}>
                     {item.data?.description}
+                    {["period_candidate", "amount_candidate"].includes(item.match_status) && (
+                      <ImportOverwriteComparison item={item} />
+                    )}
+                    {currentPreview?.blockers
+                      .filter((blocker) => blocker.row_id === item.id)
+                      .map((blocker) => (
+                        <p className="text-danger small mb-0" key={blocker.row_id}>
+                          {blocker.message}
+                        </p>
+                      ))}
                   </td>
                   <td>{item.data?.depo_cabang || "-"}</td>
                   <td>
@@ -528,8 +661,8 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
           Berikutnya
         </button>
       </div>
-      {review.reconciliation !== "matched" && (
-        <div className="kop-import-warning kop-import-danger">
+      {(review.has_discrepancy || review.reconciliation !== "matched") && (
+        <div className="kop-import-warning kop-import-danger" id="reconciliation" tabIndex={-1}>
           <AlertTriangle size={16} /> Rekonsiliasi: {review.reconciliation}.{" "}
           {review.reconciliation_reason || "Belum bisa dipastikan"}. Jangan commit tanpa memeriksa
           file.
@@ -539,19 +672,22 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
         <label className="kop-review-master-choice">
           <input
             type="checkbox"
+            id="kop-review-acknowledged"
+            disabled={busy}
             checked={acknowledged}
             onChange={(event) => setAcknowledged(event.target.checked)}
           />{" "}
           Saya mengerti rekonsiliasi belum dapat diverifikasi.
         </label>
       )}
-      {review.reconciliation !== "matched" && (
+      {(review.has_discrepancy || review.reconciliation !== "matched") && (
         <div className="mb-2">
           <label className="form-label small" htmlFor="kop-review-reason">
             Alasan / catatan verifikasi (wajib)
           </label>
           <textarea
             id="kop-review-reason"
+            disabled={busy}
             className="form-control form-control-sm"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -573,15 +709,24 @@ export default function ImportCommitReviewPanel({ batchId, counts = {}, onCommit
       <button
         type="button"
         className="btn btn-success mt-2"
-        disabled={
-          busy ||
-          Boolean(missing.inactive.length) ||
-          (review.has_discrepancy && !review.can_override_reconciliation)
-        }
+        disabled={busy || !currentPreview?.ready}
         onClick={handleCommit}
       >
-        {busy ? "Memproses commit..." : "Konfirmasi & Simpan ke MySQL"}
+        {committing
+          ? "Memproses commit..."
+          : busy
+            ? "Memuat baris..."
+            : "Konfirmasi & Simpan ke MySQL"}
       </button>
+      {!currentPreview?.ready && (
+        <p className="small text-danger" role="status">
+          Simpan belum tersedia:{" "}
+          {previewError ||
+            (currentPreview
+              ? "selesaikan checklist di atas."
+              : "menunggu pemeriksaan seluruh baris.")}
+        </p>
+      )}
       <p className="small text-secondary mt-2 mb-0">
         Seluruh pembuatan master, perubahan transaksi, dan audit disimpan dalam satu transaksi SQL.
         Jika ada konflik, commit dibatalkan.

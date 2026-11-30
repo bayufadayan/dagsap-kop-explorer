@@ -16,13 +16,14 @@ import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import {
   collectImportMasterKeys,
   defaultRowDecision,
+  effectiveImportDecision,
   masterApprovalKey,
+  resolveImportRowChoices,
   validateRowDecision,
 } from './imports.commitPolicy.js';
 import {
-  classifyImportRow,
-  flagUnassignedOriginMatch,
   indexUnassignedOrigins,
+  matchImportCommitRow,
   normalizeText,
   transactionFingerprint,
 } from './imports.fingerprint.js';
@@ -123,7 +124,7 @@ async function logTransaction(record, actor, rowId, transaction, before = null) 
   );
 }
 
-async function readMasters(transaction) {
+export async function readMasters(transaction) {
   const [accounts, departments, pics, branches] = await Promise.all([
     db.accounts.findAll({ transaction }),
     db.departments.findAll({ transaction }),
@@ -140,7 +141,7 @@ async function readMasters(transaction) {
   };
 }
 
-function getMissing(rows, masters) {
+export function getMissing(rows, masters) {
   const accounts = new Map();
   const departments = new Map();
   const pics = new Map();
@@ -361,46 +362,7 @@ export async function commitOfficialImport(actor, id, input) {
       });
       if (!allRows.length || allRows.length !== batch.total_rows)
         throw new AppError('Draft tidak lengkap', 409, 'IMPORT_INCOMPLETE_DRAFT');
-      const overrides = new Map(input.row_decisions.map((item) => [item.row_id, item]));
-      const resetIds = new Set(input.row_decision_resets);
-      const bulkOverrides = new Map(
-        input.bulk_row_decisions.map((item) => [item.match_status, item.decision])
-      );
-      const rowIds = new Set(allRows.map((row) => row.id));
-      if (
-        overrides.size !== input.row_decisions.length ||
-        resetIds.size !== input.row_decision_resets.length ||
-        bulkOverrides.size !== input.bulk_row_decisions.length ||
-        input.row_decisions.some(
-          (item) => !rowIds.has(item.row_id) || resetIds.has(item.row_id)
-        ) ||
-        input.row_decision_resets.some((rowId) => !rowIds.has(rowId))
-      ) {
-        throw new AppError(
-          'Keputusan mengandung baris duplikat atau asing',
-          422,
-          'INVALID_IMPORT_ROW_ID'
-        );
-      }
-      const rowChoices = new Map(
-        allRows.map((item) => {
-          const bulkDecision = bulkOverrides.get(item.match_status);
-          const choice =
-            overrides.get(item.id) ||
-            (!resetIds.has(item.id) && bulkDecision
-              ? {
-                  decision: bulkDecision,
-                  ...(bulkDecision === 'overwrite'
-                    ? {
-                        expected_transaction_version:
-                          item.match_details?.expected_transaction_version,
-                      }
-                    : {}),
-                }
-              : null);
-          return [item.id, choice];
-        })
-      );
+      const rowChoices = resolveImportRowChoices(allRows, input);
       const ignoredRowIds = new Set(
         allRows
           .filter((item) =>
@@ -812,52 +774,15 @@ export async function commitOfficialImport(actor, id, input) {
           expectedMonth,
           true
         );
-        let match = classifyImportRow(
-          { ...row, issues: [], row_number: item.row_number },
-          row.record_type === 'opening_balance' ? [] : existing,
-          row.record_type === 'opening_balance' ? [] : currentHistory,
-          seenInFile
-        );
-        if (row.record_type !== 'opening_balance')
-          match = flagUnassignedOriginMatch(match, row, unassignedIndex);
-        if (
-          row.record_type === 'opening_balance' &&
-          match.match_status === 'new' &&
-          existing.some(
-            (entry) =>
-              entry.record_type === 'opening_balance' &&
-              sameFileIds.has(entry.origin_import_batch_id)
-          )
-        )
-          match = {
-            match_status: 'ambiguous',
-            matched_transaction_id: null,
-            match_details: { source: 'same_source_file' },
-          };
-        if (
-          row.record_type === 'opening_balance' &&
-          activeOpening &&
-          match.match_status === 'new'
-        )
-          match = {
-            match_status: 'ambiguous',
-            matched_transaction_id: null,
-            match_details: { source: 'existing_opening_balance' },
-          };
-        let decision = choice?.decision || defaultRowDecision(match.match_status);
-        if (
-          decision === 'insert_as_new' &&
-          match.match_status === 'new' &&
-          [
-            'exact_duplicate',
-            'historical_match',
-            'ambiguous',
-            'period_candidate',
-            'amount_candidate',
-          ].includes(item.match_status)
-        ) {
-          decision = 'insert';
-        }
+        const match = matchImportCommitRow(row, item, {
+          existing,
+          currentHistory,
+          seenInFile,
+          unassignedIndex,
+          sameFileIds,
+          activeOpening,
+        });
+        const decision = effectiveImportDecision(item, match, choice);
         if (decision === 'pending')
           throw new AppError(
             `Baris ${item.row_number} ambigu: pilih Skip atau Insert sebagai baru`,

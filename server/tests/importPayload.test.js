@@ -111,3 +111,22 @@ test('malformed commit JSON remains a 400 error', async (t) => {
   assert.equal(result.status, 400);
   assert.equal(result.body.error.code, 'INVALID_JSON');
 });
+
+for (const count of [2000, 20000]) {
+  test(`preview accepts ${count} decisions with the same payload limit as commit`, async (t) => {
+    const result = await request(
+      t,
+      commitPath.replace('/commit', '/preview'),
+      commitPayload(count)
+    );
+    assert.equal(result.status, 404);
+    assert.equal(result.body.error.code, 'IMPORT_NOT_FOUND');
+  });
+}
+
+test('oversized preview JSON also returns 413', async (t) => {
+  const result = await request(t, commitPath.replace('/commit', '/preview'), {
+    data: 'x'.repeat(8 * 1024 * 1024),
+  });
+  assert.equal(result.status, 413);
+});

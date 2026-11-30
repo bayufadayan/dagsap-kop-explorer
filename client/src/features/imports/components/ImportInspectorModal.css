@@ -774,3 +774,10 @@
   min-width: 0;
   font-size: 0.85rem;
 }
+
+.kop-import-local-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}

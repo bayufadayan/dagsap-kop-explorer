@@ -224,8 +224,7 @@ export async function prepareOfficialImport(actor, file, fields) {
       else if (!account.is_active) errors.push(`Akun ${row.account_code} nonaktif`);
       if (!row.department_name || !department)
         errors.push(`Divisi ${row.department_name || '(kosong)'} belum terdaftar`);
-      else if (!department.is_active)
-        errors.push(`Divisi ${row.department_name} nonaktif`);
+      else if (!department.is_active) errors.push(`Divisi ${row.department_name} nonaktif`);
       if (
         department?.is_active &&
         row.pic_name &&
@@ -539,6 +538,40 @@ export async function getImportDraftRows(
     limit,
     offset: (page - 1) * limit,
   });
+  const candidateIds = result.rows
+    .filter((item) => ['period_candidate', 'amount_candidate'].includes(item.match_status))
+    .map((item) => item.matched_transaction_id)
+    .filter(Boolean);
+  const candidates =
+    candidateIds.length && batch.report_id
+      ? await db.transactions.findAll({
+          where: {
+            id: { [Op.in]: candidateIds },
+            report_id: batch.report_id,
+            asal_kop: batch.asal_kop,
+            deleted_at: null,
+            [Op.and]: [originScopeWhere(actor)],
+          },
+          attributes: [
+            'id',
+            'report_id',
+            'version',
+            'transaction_date',
+            'period',
+            'description',
+            'debit',
+            'credit',
+            'account_code_snapshot',
+            'department_name_snapshot',
+            'pic_name',
+            'reference_no',
+            'depo_cabang',
+            'asal_kop',
+            'reported_balance',
+          ],
+        })
+      : [];
+  const comparisonById = new Map(candidates.map((item) => [item.id, item]));
   return {
     rows: result.rows.map((item) => ({
       id: item.id,
@@ -548,6 +581,11 @@ export async function getImportDraftRows(
       match_status: item.match_status,
       match_details: item.match_details,
       matched_transaction_id: item.matched_transaction_id,
+      comparison:
+        comparisonById.get(item.matched_transaction_id)?.version ===
+        item.match_details?.expected_transaction_version
+          ? comparisonById.get(item.matched_transaction_id)
+          : null,
       issues: item.validation_issues || [],
     })),
     page,
