@@ -1,6 +1,11 @@
-# Aplikasi — Frontend Coding & UI Rules
+---
+name: bay-frontend
+description: Ikuti preferensi Bayu untuk struktur komponen React, pemisahan CSS, penempatan helper, dan konsistensi UI saat membuat atau mengubah kode frontend proyek ini.
+---
 
-> Dokumen awal berdasarkan preferensi coding dan UI. Akan diperbarui setelah meninjau kode asli Aplikasi serta skill Markdown terkait UI dan mobile layout.
+# Bay Frontend
+
+Terapkan aturan ini saat membuat atau mengubah kode frontend di `client/`. Ikuti juga aturan bersama dalam `AGENTS.md` di root repository.
 
 ## 1. Struktur Komponen React
 
@@ -9,15 +14,7 @@
 - Ikuti struktur proyek berbasis **feature** yang sudah ada. Jangan membuat struktur folder baru tanpa kebutuhan yang jelas.
 - Utamakan modularitas yang masuk akal, bukan memecah semua hal secara berlebihan.
 
-## 2. Formatting dan New Line
-
-- Kode yang masih satu konteks atau saling berkaitan ditulis **rapat**, tanpa baris kosong yang tidak diperlukan.
-- Gunakan satu baris kosong untuk memisahkan blok dengan tanggung jawab atau konteks berbeda.
-- Jangan otomatis menambahkan baris kosong di antara setiap deklarasi variabel.
-- Pada object data, termasuk object untuk response backend, **jangan sisipkan baris kosong antarproperti** hanya untuk membagi kelompok field.
-- Detail spacing mengikuti pola nyata pada kode yang akan diberikan, bukan asumsi formatter AI.
-
-## 3. CSS Terpisah
+## 2. CSS Terpisah
 
 - Styling custom ditulis pada **file CSS terpisah** dari file React component; jangan menyatukan CSS custom di file JSX.
 - Untuk component yang memerlukan styling khusus, gunakan file CSS miliknya sendiri.
@@ -25,15 +22,9 @@
 - Bila elemen benar-benar reusable, pertimbangkan reusable component untuk mengurangi duplikasi.
 - Bootstrap tetap menjadi fondasi UI aplikasi.
 
-## 4. Kode Junior-Friendly
+## 3. Hooks, Helper, Utils, dan Konstanta
 
-- Prioritaskan kode yang mudah dibaca, dipahami, dan dipelihara.
-- Hindari shortcut JavaScript, one-liner rumit, dan sintaks padat yang mengurangi keterbacaan.
-- Jangan membuat abstraksi, layer, atau pola arsitektur hanya demi terlihat lebih canggih.
-- Pilih implementasi sederhana selama jelas dan sesuai kebutuhan.
-
-## 5. Helper, Utils, dan Konstanta
-
+- Gunakan React hooks untuk lifecycle dan state React; gunakan utility untuk fungsi JavaScript murni.
 - **Jangan mendefinisikan helper function di top-level file React component**, sejajar dengan import dan `export default function`.
 - **Jangan mendeklarasikan konstanta top-level** di file React component. Konstanta khusus component diletakkan di dalam component.
 - Logika sederhana, pendek, dan hanya digunakan sekali sebaiknya ditulis langsung di tempat penggunaannya, bukan diekstrak menjadi helper.
@@ -41,8 +32,9 @@
 - Jika fungsi bersifat umum dan berguna lintas feature, tempatkan di `utils` umum, misalnya utilitas untuk membuat QR code.
 - Jangan berlebihan memecah fungsi. Setiap helper harus punya manfaat yang jelas.
 
-## 6. UI Design dan Layout
+## 4. UI Design dan Layout
 
+- Sebelum mengubah UI, baca `DESIGN.md` di root repository sebagai arahan visual proyek.
 - Target visual: **clean, konsisten, dan memiliki identitas Aplikasi**; hindari tampilan generik atau *AI slop*.
 - Pelajari UI Aplikasi yang sudah ada sebelum membuat UI baru. Jangan mengganti design language berdasarkan preferensi AI.
 - Gunakan **Bootstrap sebagai fondasi**, dengan CSS khusus untuk karakter visual Aplikasi.
@@ -51,16 +43,11 @@
 - **Flexbox adalah pilihan utama** untuk menyusun layout agar mudah dibaca dan dipelihara.
 - CSS Grid tetap boleh untuk kasus yang lebih tepat, misalnya kumpulan card dalam susunan kolom/baris.
 - Responsive mobile harus dipikirkan secara khusus, bukan sekadar mengecilkan desktop.
-- Pelajari skill Markdown UI dan mobile layout yang akan diberikan sebelum implementasi.
+- Jika pemilik proyek memberikan referensi atau skill UI/mobile tambahan untuk tugas tersebut, pelajari sebelum implementasi.
 
-## 7. Cara Berkolaborasi
+## 5. Integrasi dan Verifikasi
 
-- **Ikuti coding style pemilik proyek**, bukan memaksakan style bawaan AI.
-- Saat kode diberikan untuk dipelajari, **jangan langsung refactor atau redesign** tanpa permintaan.
-- Ketika diminta mengubah satu bagian, fokus pada cakupan tersebut; jangan mengubah bagian lain tanpa alasan dan persetujuan.
-- Bila ada usulan pendekatan berbeda, jelaskan alasan dan trade-off secara singkat sebelum menerapkannya.
-- Jadikan kode dan UI Aplikasi yang sudah ada sebagai referensi utama untuk detail yang belum dijelaskan dalam dokumen ini.
-
----
-
-**Status:** Draft v1 — menunggu review, contoh kode Aplikasi, dan skill UI/mobile.
+- Ikuti pola API client, pengelolaan state, dan penanganan error yang sudah dipakai frontend.
+- Pertahankan kompatibilitas dengan kontrak backend dan pengecekan permission pada UI.
+- Jalankan perintah npm dari `client/`, bukan root repository.
+- Sesuaikan pemeriksaan dengan perubahan: `npm run test`, `npm run lint`, dan `npm run build`. Untuk perubahan interaksi atau layout, uji alur yang berubah serta tampilan responsifnya.
