@@ -5,6 +5,7 @@ import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
+import { findInsertionGaps } from './transactionInsertion.service.js';
 import { compareTransactionOrder, getSourceDateOrderMismatches } from './transactionOrder.js';
 
 function decimalToCents(value) {
@@ -349,21 +350,46 @@ async function getRunningBalances(actor, pageRows, transaction) {
   return balances;
 }
 
+async function insertionGapsForPage(actor, filters, rows, transaction) {
+  if (!actor.permissions.includes('transactions.create') || hasDetailFilters(viewFilters(actor) || {}) || filters.sort_by !== 'transaction_date' || filters.sort_order !== 'asc' || rows.length < 2) return [];
+  const groups = [...Map.groupBy(rows.filter((row) => row.asal_kop?.trim()), balanceGroupKey).values()].map(([row]) => row);
+  if (!groups.length) return [];
+  const fixedOrigin = viewFilters(actor)?.asal_kop;
+  const scopeGaps = fixedOrigin ? await explorerRepository.findRunningBalanceScopeGaps(groups, fixedOrigin, transaction) : [];
+  const excluded = new Set(scopeGaps.map(balanceGroupKey));
+  const completeGroups = groups.filter((group) => !excluded.has(balanceGroupKey(group)));
+  if (!completeGroups.length) return [];
+  const scopeWhere = await buildTransactionWhere(actor, {}, transaction);
+  const history = await explorerRepository.findRunningBalanceRows(scopeWhere, completeGroups, transaction);
+  return findInsertionGaps(rows, history);
+}
+
+export async function getInsertionPage(actor, filters, transaction) {
+  const where = await buildTransactionWhere(actor, filters, transaction);
+  const { count, rows } = await explorerRepository.findTransactions(
+    where, filters.page, filters.limit, filters.sort_by, filters.sort_order, transaction
+  );
+  return { count, rows, insertGaps: await insertionGapsForPage(actor, filters, rows, transaction) };
+}
+
+export async function assertInsertionContext(actor, insertion, report, transaction) {
+  const conflict = () => new AppError('Posisi sisipan berubah. Muat ulang tabel dan pilih posisi lagi.', 409, 'INSERTION_POSITION_CHANGED');
+  if (!report || !actor.permissions.includes('transactions.create')) throw conflict();
+  const { rows, insertGaps } = await getInsertionPage(actor, insertion.view, transaction);
+  const gap = insertGaps.find((item) => item.above_id === insertion.above_id && item.below_id === insertion.below_id && item.above_version === insertion.above_version && item.below_version === insertion.below_version);
+  const above = rows.find((row) => row.id === insertion.above_id);
+  const below = rows.find((row) => row.id === insertion.below_id);
+  if (!gap || above?.report_id !== report.id || below?.report_id !== report.id) throw conflict();
+  return { gap, above, below };
+}
+
 export async function getTransactions(actor, filters) {
   const partialScope = hasDetailFilters(viewFilters(actor) || {});
-  const { count, rows, balances } = await sequelize.transaction(
+  const { count, rows, balances, insertGaps } = await sequelize.transaction(
     { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
     async (transaction) => {
-      const where = await buildTransactionWhere(actor, filters, transaction);
-      const { count, rows } = await explorerRepository.findTransactions(
-        where,
-        filters.page,
-        filters.limit,
-        filters.sort_by,
-        filters.sort_order,
-        transaction
-      );
-      return { count, rows, balances: partialScope ? new Map() : await getRunningBalances(actor, rows, transaction) };
+      const page = await getInsertionPage(actor, filters, transaction);
+      return { ...page, balances: partialScope ? new Map() : await getRunningBalances(actor, page.rows, transaction) };
     }
   );
   return {
@@ -375,6 +401,7 @@ export async function getTransactions(actor, filters) {
         source_date_order_mismatch: null,
       }),
     })),
+    insert_gaps: insertGaps,
     pagination: {
       page: filters.page,
       limit: filters.limit,

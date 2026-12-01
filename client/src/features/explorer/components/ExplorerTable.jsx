@@ -43,6 +43,8 @@ export default function ExplorerTable({
   onClearColumnFilters,
   filtering,
   highlightId,
+  insertGaps,
+  onInsert,
 }) {
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [notice, setNotice] = useState("");
@@ -228,6 +230,8 @@ export default function ExplorerTable({
       ) : (
         <ExplorerTransactionGrid
           highlightId={highlightId}
+          insertGaps={filtering ? [] : insertGaps}
+          onInsert={onInsert}
           rows={rows}
           visibleColumns={visibleColumns}
           sortBy={sortBy}

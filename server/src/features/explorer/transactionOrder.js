@@ -24,6 +24,7 @@ export function transactionOrder(sortBy, sortOrder) {
   const direction = sortBy === 'transaction_date' ? sortOrder.toUpperCase() : 'ASC';
   const chronological = [
     [col('transactions.transaction_date'), direction],
+    [col('transactions.ledger_position'), direction],
     [col('transactions.ledger_sequence'), direction],
   ];
   return sortBy === 'transaction_date'
@@ -34,6 +35,11 @@ export function transactionOrder(sortBy, sortOrder) {
 export function compareTransactionOrder(left, right) {
   if (left.transaction_date !== right.transaction_date)
     return left.transaction_date < right.transaction_date ? -1 : 1;
+  if (left.ledger_position != null && right.ledger_position != null) {
+    const a = BigInt(left.ledger_position);
+    const b = BigInt(right.ledger_position);
+    if (a !== b) return a < b ? -1 : 1;
+  }
   if (left.ledger_sequence != null && right.ledger_sequence != null) {
     const a = BigInt(left.ledger_sequence);
     const b = BigInt(right.ledger_sequence);

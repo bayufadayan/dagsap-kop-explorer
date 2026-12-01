@@ -1,0 +1,22 @@
+.explorer-insert-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #a8bcae;
+  border-radius: 4px;
+  background: #edf4ee;
+  color: #2d6541;
+}
+
+.explorer-insert-button:hover { background: #dcebe0; }
+.explorer-insert-button:focus-visible { outline: 2px solid #2d6541; outline-offset: 2px; }
+
+.explorer-grid-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}

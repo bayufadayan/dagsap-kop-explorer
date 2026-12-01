@@ -14,7 +14,7 @@ const STATUS_LABELS = {
   invalid: "Perlu diperbaiki",
 };
 
-function getChoices(row, canOverwrite) {
+function getChoices(row, canOverwrite, insertionMode) {
   if (row.status === "new") {
     return [
       ["insert", "Simpan transaksi baru"],
@@ -37,6 +37,7 @@ function getChoices(row, canOverwrite) {
   if (["amount_candidate", "period_candidate"].includes(row.status)) {
     return [
       ["skip", "Pertahankan transaksi database"],
+      ...(insertionMode ? [["insert_as_new", "Simpan sebagai transaksi baru"]] : []),
       ...(canOverwrite ? [["overwrite", "Timpa transaksi database"]] : []),
     ];
   }
@@ -50,6 +51,7 @@ export default function ExplorerManualEntryReview({
   reasons,
   canManageMasters,
   canOverwrite,
+  insertionMode,
   busy,
   masterProposals,
   onDecision,
@@ -188,7 +190,7 @@ export default function ExplorerManualEntryReview({
                         disabled={busy}
                         onChange={(event) => onDecision(row.row_number, event.target.value)}
                       >
-                        {getChoices(row, canOverwrite).map(([value, label]) => (
+                        {getChoices(row, canOverwrite, insertionMode).map(([value, label]) => (
                           <option key={value} value={value}>
                             {label}
                           </option>

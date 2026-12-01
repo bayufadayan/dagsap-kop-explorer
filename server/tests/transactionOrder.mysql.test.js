@@ -147,6 +147,7 @@ test(
         const row = await db.transactions.create({
           id,
           report_id: reportId,
+          ledger_position: String(number),
           asal_kop: 'KOP A',
           origin_import_batch_id: source.id,
           transaction_date: '2026-04-03',
@@ -321,6 +322,7 @@ test(
           const imported = await db.transactions.create({
             ...earlier.toJSON(),
             ledger_sequence: null,
+            ledger_position: '30',
             id: randomUUID(),
             origin_import_batch_id: second.id,
             debit: '0.00',

@@ -5,7 +5,8 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
-import { originScopeWhere } from '../../shared/originScope.js';
+import { normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
+import { allocateAppendPosition } from '../explorer/transactionPosition.service.js';
 import {
   cleanMasterName,
   normalizeAccountCode,
@@ -814,8 +815,12 @@ export async function commitOfficialImport(actor, id, input) {
             );
           }
           const before = snapshotTransaction(tx);
+          const ledgerPosition = tx.transaction_date !== row.transaction_date || normalizeOrigin(tx.asal_kop) !== normalizeOrigin(batch.asal_kop)
+            ? await allocateAppendPosition({ report_id: report.id, asal_kop: batch.asal_kop, transaction_date: row.transaction_date }, transaction)
+            : tx.ledger_position;
           await tx.update(
             {
+              ledger_position: ledgerPosition,
               transaction_date: row.transaction_date,
               period: row.period,
               pic_name: row.pic_name || null,
@@ -851,6 +856,7 @@ export async function commitOfficialImport(actor, id, input) {
             {
               id: randomUUID(),
               report_id: report.id,
+              ledger_position: await allocateAppendPosition({ report_id: report.id, asal_kop: batch.asal_kop, transaction_date: row.transaction_date }, transaction),
               transaction_date: row.transaction_date,
               period: row.period || '',
               record_type: row.record_type,

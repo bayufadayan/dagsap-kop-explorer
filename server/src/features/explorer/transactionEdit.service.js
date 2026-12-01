@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
-import { assertOriginScope, canAccessOrigin } from '../../shared/originScope.js';
+import { assertOriginScope, canAccessOrigin, normalizeOrigin } from '../../shared/originScope.js';
 import { transactionFingerprint } from '../imports/imports.fingerprint.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import { getTransaction } from './explorer.service.js';
+import { allocateAppendPosition } from './transactionPosition.service.js';
 
 const FIELDS = [
   'id',
@@ -179,6 +180,10 @@ export async function editTransaction(actor, id, input) {
     );
     if (!changed) return { changed: false, id: record.id, version: record.version };
 
+    if (record.transaction_date !== payload.transaction_date || normalizeOrigin(record.asal_kop) !== normalizeOrigin(payload.asal_kop)) {
+      payload.ledger_position = await allocateAppendPosition({ report_id: report.id, asal_kop: payload.asal_kop, transaction_date: payload.transaction_date }, transaction);
+    }
+
     const base = { ...before, ...payload };
     const fingerprintData = toFingerprintPayload(base);
     const currentFingerprint = transactionFingerprint(
@@ -246,6 +251,8 @@ export async function getTransactionRevisions(actor, id, query) {
         !item.before_data || canAccessOrigin(actor, item.before_data.asal_kop);
       const visibleAfter =
         !item.after_data || canAccessOrigin(actor, item.after_data.asal_kop);
+      const after = visibleAfter && item.after_data ? { ...item.after_data } : null;
+      if (actor.accessType === 'share' && after) delete after.insertion;
       return {
         id: item.id,
         version: item.version,
@@ -255,7 +262,7 @@ export async function getTransactionRevisions(actor, id, query) {
         reason: visibleBefore && visibleAfter ? item.reason : null,
         created_at: item.created_at,
         before: visibleBefore ? item.before_data : null,
-        after: visibleAfter ? item.after_data : null,
+        after,
       };
     }),
     pagination: {

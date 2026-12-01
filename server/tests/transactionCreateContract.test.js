@@ -122,7 +122,8 @@ test('manual create has separate permission-protected validation and commit rout
     service.indexOf('export async function validateManualTransactions'),
     service.indexOf('function getRowDecisions')
   );
-  assert.doesNotMatch(validationOnly, /sequelize\.transaction|db\.transactions\.create/);
+  assert.doesNotMatch(validationOnly, /db\.transactions\.create/);
+  assert.match(validationOnly, /sequelize\.transaction\(\{\s*readOnly:\s*true\s*\}/);
 });
 
 test('manual review supports inline repair, master creation, and guarded overwrite', () => {

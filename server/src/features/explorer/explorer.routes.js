@@ -88,7 +88,7 @@ explorerRoutes.get('/transactions', async (req, res) => {
     success: true,
     message: 'Berhasil',
     data: result.data,
-    meta: { request_id: res.locals.requestId, ...result.pagination },
+    meta: { request_id: res.locals.requestId, ...result.pagination, insert_gaps: result.insert_gaps },
   });
 });
 

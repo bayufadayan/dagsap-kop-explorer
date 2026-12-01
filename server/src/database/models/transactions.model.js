@@ -5,6 +5,7 @@ export default function defineTransactions(sequelize, DataTypes) {
     {
       id: { type: DataTypes.CHAR(36), allowNull: false, primaryKey: true },
       ledger_sequence: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, autoIncrement: true },
+      ledger_position: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
       report_id: { type: DataTypes.CHAR(36), allowNull: false },
       transaction_date: { type: DataTypes.DATEONLY, allowNull: false },
       period: { type: DataTypes.STRING(20), allowNull: false },

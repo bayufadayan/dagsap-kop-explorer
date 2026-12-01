@@ -67,7 +67,7 @@ export async function findTransactionPosition(where, id, limit, sortBy, sortOrde
   const direction = sortOrder.toUpperCase();
   const dateDirection = sortBy === 'transaction_date' ? direction : 'ASC';
   const order = sortBy === 'transaction_date' ? '' : `transactions.\`${sortBy}\` ${direction}, `;
-  const rank = literal(`ROW_NUMBER() OVER (ORDER BY ${order}transactions.transaction_date ${dateDirection}, transactions.ledger_sequence ${dateDirection})`);
+  const rank = literal(`ROW_NUMBER() OVER (ORDER BY ${order}transactions.transaction_date ${dateDirection}, transactions.ledger_position ${dateDirection}, transactions.ledger_sequence ${dateDirection})`);
   const inner = sequelize.dialect.queryGenerator.selectQuery('transactions', {
     attributes: ['id', [rank, 'position']], where,
   }, db.transactions).replace(/;$/, '');
@@ -107,7 +107,7 @@ export function findRunningBalanceRows(scopeWhere, groups, transaction) {
     attributes: [
       'id', 'report_id', 'asal_kop', 'transaction_date', 'record_type', 'debit', 'credit',
       'reported_balance', 'origin_import_batch_id', 'created_at',
-      'ledger_sequence',
+      'ledger_position', 'ledger_sequence',
       ...transactionOrderAttributes(),
     ],
     include: [{

@@ -4,8 +4,9 @@ import { Op } from 'sequelize';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
-import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
+import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import { snapshotTransaction } from '../explorer/transactionEdit.service.js';
+import { allocateAppendPosition } from '../explorer/transactionPosition.service.js';
 import { normalizeMasterName, snapshotMaster } from '../masters/masters.helper.js';
 import { assessTransactionRollback } from './imports.rollbackPolicy.js';
 
@@ -381,6 +382,10 @@ export async function rollbackImportBatch(actor, id, input) {
               ])
             )
           : { deleted_at: now };
+      if (verdict.operation === 'restore_previous' &&
+          (record.transaction_date !== restore.transaction_date || normalizeOrigin(record.asal_kop) !== normalizeOrigin(restore.asal_kop))) {
+        restore.ledger_position = await allocateAppendPosition({ report_id: record.report_id, asal_kop: restore.asal_kop, transaction_date: restore.transaction_date }, transaction);
+      }
       await record.update(
         { ...restore, version: record.version + 1, updated_at: now },
         { transaction }

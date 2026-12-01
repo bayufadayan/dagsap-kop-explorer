@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 
 import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
 import { formatDate, formatMoney, formatRunningBalance } from "../helper/explorerFormat";
+import { allowsNativeTab } from "../helper/transactionInsertion";
 import ExplorerGridHeader from "./ExplorerGridHeader";
+import ExplorerInsertButton from "./ExplorerInsertButton";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -37,6 +39,8 @@ export default function ExplorerTransactionGrid({
   columnFilters,
   onColumnFilter,
   highlightId,
+  insertGaps,
+  onInsert,
 }) {
   const gridRef = useRef(null);
   useEffect(() => {
@@ -59,7 +63,9 @@ export default function ExplorerTransactionGrid({
       lockPosition: true,
       resizable: false,
       width: 82,
+      suppressKeyboardEvent: ({ event }) => allowsNativeTab(event),
       cellRenderer: ({ data }) => (
+        <div className="explorer-grid-row-actions">
         <button
           type="button"
           className="explorer-row-detail"
@@ -68,6 +74,10 @@ export default function ExplorerTransactionGrid({
         >
           Lihat <ChevronRight size={13} />
         </button>
+        {insertGaps?.find((gap) => gap.above_id === data.id) && (
+          <ExplorerInsertButton gap={insertGaps.find((gap) => gap.above_id === data.id)} date={data.transaction_date} onInsert={onInsert} />
+        )}
+        </div>
       ),
     },
     ...EXPLORER_COLUMNS.map(({ key, label }) => ({

@@ -58,6 +58,19 @@ function scopeSql(model, read, callIndex = 0) {
   return sequelize.dialect.queryGenerator.selectQuery(model.tableName, { where }, model);
 }
 
+test('insertion gaps require permission, ascending date and full neighboring history', async (t) => {
+  const first = row('first', { ledger_position: '1', ledger_sequence: '1', version: 1, report: { year: 2026, month: 4 } });
+  const second = row('second', { ledger_position: '3', ledger_sequence: '3', version: 2, report: { year: 2026, month: 4 } });
+  const history = [first, second];
+  mockReads(t, [first, second], history);
+  const creator = { ...actor, permissions: [...actor.permissions, 'transactions.create'] };
+  assert.equal((await getTransactions(creator, filters)).insert_gaps.length, 1);
+  assert.deepEqual((await getTransactions(actor, filters)).insert_gaps, []);
+  assert.deepEqual((await getTransactions(creator, { ...filters, sort_order: 'desc' })).insert_gaps, []);
+  history.splice(1, 0, row('hidden', { ledger_position: '2', ledger_sequence: '2' }));
+  assert.deepEqual((await getTransactions(creator, filters)).insert_gaps, []);
+});
+
 test('the April balance uses the March opening and original Excel order across imports', async (t) => {
   const firstBatch = { committed_at: new Date('2026-04-25T08:00:00Z') };
   const secondBatch = { committed_at: new Date('2026-04-26T08:00:00Z') };

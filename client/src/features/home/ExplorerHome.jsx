@@ -106,6 +106,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [showSettings, setShowSettings] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showManualEntry, setShowManualEntry] = useState(false);
+  const [insertionContext, setInsertionContext] = useState(null);
   const [showTrash, setShowTrash] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [showRollback, setShowRollback] = useState(false);
@@ -822,6 +823,14 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                 )}
                 {viewMode === "table" ? (
                   <ExplorerTable
+                    insertGaps={transactionsQuery.data?.pagination?.insert_gaps || []}
+                    onInsert={(gap) => {
+                      const row = transactionsQuery.data?.rows.find((item) => item.id === gap.above_id);
+                      if (!row?.report) return;
+                      setInsertionContext({ gap, origin: row.asal_kop, report: row.report,
+                        view: { ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder },
+                        state: JSON.stringify([filterParams, page, sortBy, sortOrder, viewMode]) });
+                    }}
                     highlightId={highlightId}
                     rows={transactionsQuery.data?.rows || []}
                     pagination={transactionsQuery.data?.pagination}
@@ -928,6 +937,21 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           onManageMasters={() => setShowSettings(true)}
           onCancel={() => setShowManualEntry(false)}
           onSaved={() => setShowManualEntry(false)}
+        />
+      )}
+      {insertionContext && (
+        <ExplorerManualEntry
+          defaultYear={insertionContext.report.year}
+          defaultMonth={insertionContext.report.month}
+          insertionContext={insertionContext}
+          insertionInvalid={insertionContext.state !== JSON.stringify([filterParams, page, sortBy, sortOrder, viewMode])}
+          onSave={handleCreateTransactions}
+          onValidate={handleValidateManualTransactions}
+          canManageMasters={Boolean(user?.permissions?.includes("masters.manage"))}
+          canOverwrite={false}
+          onManageMasters={() => setShowSettings(true)}
+          onCancel={() => setInsertionContext(null)}
+          onSaved={() => setInsertionContext(null)}
         />
       )}
       {showImport && <ImportInspectorModal onClose={() => setShowImport(false)} />}

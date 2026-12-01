@@ -128,6 +128,7 @@ test(
         return db.transactions.create({
           id: randomUUID(),
           report_id: report.id,
+          ledger_position: '1',
           asal_kop: origin,
           origin_import_batch_id: source?.id ?? null,
           transaction_date: type === 'opening_balance' ? '2026-03-28' : '2026-04-01',

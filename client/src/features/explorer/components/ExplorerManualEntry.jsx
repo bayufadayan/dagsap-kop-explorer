@@ -12,6 +12,7 @@ import {
   getMoneyInputCaretPosition,
   parseMoneyInput,
 } from "../helper/explorerFormat";
+import { insertionPayload, insertionRowDefaults, isInsertionConflict } from "../helper/transactionInsertion";
 import ExplorerManualEntryReview from "./ExplorerManualEntryReview";
 import FilterSearchSelect from "./FilterSearchSelect";
 import TransactionMasterSelect from "./TransactionMasterSelect";
@@ -31,7 +32,7 @@ const MONTHS = [
   "Desember",
 ];
 
-function blankRow() {
+function blankRow(insertionContext) {
   return {
     key: `${Date.now()}-${Math.random()}`,
     transaction_date: "",
@@ -47,6 +48,7 @@ function blankRow() {
     reported_balance: "",
     depo_cabang: "",
     asal_kop: "",
+    ...insertionRowDefaults(insertionContext),
   };
 }
 
@@ -85,6 +87,8 @@ export default function ExplorerManualEntry({
   canManageMasters,
   canOverwrite,
   onManageMasters,
+  insertionContext,
+  insertionInvalid = false,
 }) {
   const user = useAuthStore((state) => state.user);
   const dialogRef = useRef(null);
@@ -93,13 +97,16 @@ export default function ExplorerManualEntry({
   const inputRefs = useRef({});
   const [year, setYear] = useState(defaultYear);
   const [month, setMonth] = useState(defaultMonth);
-  const [rows, setRows] = useState([blankRow()]);
+  const [rows, setRows] = useState([blankRow(insertionContext)]);
   const [review, setReview] = useState(null);
   const [decisions, setDecisions] = useState({});
   const [reasons, setReasons] = useState({});
   const [touchedAmounts, setTouchedAmounts] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [positionLost, setPositionLost] = useState(false);
+  if (insertionInvalid && !positionLost) setPositionLost(true);
+  const invalidInsertion = insertionInvalid || positionLost;
 
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -189,10 +196,12 @@ export default function ExplorerManualEntry({
       report_year: Number(year),
       report_month: Number(month),
       rows: payloadRows(),
+      ...(insertionContext ? { insertion: insertionPayload(insertionContext) } : {}),
     };
   }
 
   async function validateRows() {
+    if (invalidInsertion) return;
     if (!formRef.current?.reportValidity()) return;
     setBusy(true);
     setError("");
@@ -207,6 +216,7 @@ export default function ExplorerManualEntry({
         reviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
       );
     } catch (err) {
+      if (insertionContext && isInsertionConflict(err)) setPositionLost(true);
       setError(getApiErrorMessage(err));
     } finally {
       setBusy(false);
@@ -214,6 +224,7 @@ export default function ExplorerManualEntry({
   }
 
   async function saveChoices() {
+    if (invalidInsertion) return;
     if (!review) return;
     if (firstInvalidRow) {
       setError(`Baris ${firstInvalidRow.row_number} perlu diperbaiki sebelum disimpan.`);
@@ -264,7 +275,10 @@ export default function ExplorerManualEntry({
       onSaved(result);
     } catch (err) {
       const message = getApiErrorMessage(err, "Gagal menyimpan transaksi.");
-      if (err.response?.status === 409) {
+      if (insertionContext && isInsertionConflict(err)) {
+        setPositionLost(true);
+        setError(message);
+      } else if (err.response?.status === 409) {
         resetReview();
         setError(`${message} Validasi ulang sebelum mencoba lagi.`);
       } else setError(message);
@@ -359,7 +373,7 @@ export default function ExplorerManualEntry({
         >
           <div className="explorer-manual-entry-heading">
             <div>
-              <h3 id="explorer-manual-title">Tambah transaksi manual</h3>
+              <h3 id="explorer-manual-title">{insertionContext ? "Sisip transaksi" : "Tambah transaksi manual"}</h3>
               <p>
                 {review
                   ? "Hasil validasi ada di bawah. Baris ini tetap bisa diedit; perubahan perlu divalidasi ulang."
@@ -374,7 +388,7 @@ export default function ExplorerManualEntry({
                   min="2000"
                   max="2100"
                   required
-                  disabled={busy}
+                  disabled={busy || Boolean(insertionContext)}
                   value={year}
                   onChange={(event) => {
                     setYear(event.target.value);
@@ -384,7 +398,7 @@ export default function ExplorerManualEntry({
               </label>
               <FilterSearchSelect
                 label="Bulan laporan"
-                disabled={busy}
+                disabled={busy || Boolean(insertionContext)}
                 value={month}
                 options={MONTHS.map((name, index) => [index + 1, name])}
                 onChange={(value) => {
@@ -449,7 +463,7 @@ export default function ExplorerManualEntry({
                                 value={row[field]}
                                 valueField={field === "account_code" ? "code" : "name"}
                                 label={label}
-                                disabled={busy}
+                                disabled={busy || (field === "asal_kop" && Boolean(insertionContext))}
                                 canCreate={
                                   field !== "asal_kop" &&
                                   canManageMasters &&
@@ -475,6 +489,8 @@ export default function ExplorerManualEntry({
                                   else delete inputRefs.current[key];
                                 }}
                                 type={type === "date" ? "date" : "text"}
+                                min={field === "transaction_date" ? insertionContext?.gap.min_date : undefined}
+                                max={field === "transaction_date" ? insertionContext?.gap.max_date : undefined}
                                 inputMode={type === "money" ? "decimal" : undefined}
                                 maxLength={
                                   field === "period"
@@ -557,6 +573,7 @@ export default function ExplorerManualEntry({
                 masterProposals={selectedMasterProposals}
                 canManageMasters={canManageMasters && review.can_manage_masters}
                 canOverwrite={canOverwrite && review.can_overwrite}
+                insertionMode={Boolean(insertionContext)}
                 busy={busy}
                 onDecision={(rowNumber, value) => {
                   setDecisions((current) => ({ ...current, [rowNumber]: value }));
@@ -582,6 +599,7 @@ export default function ExplorerManualEntry({
               {error}
             </div>
           )}
+          {invalidInsertion && <div className="explorer-manual-error" role="alert">Posisi sisipan tidak lagi berlaku. Tutup formulir dan pilih posisi lagi.</div>}
           {reviewBlocker && (
             <p className="explorer-manual-next-step" role="status">
               {reviewBlocker}
@@ -593,7 +611,7 @@ export default function ExplorerManualEntry({
               className="btn btn-sm btn-outline-secondary"
               disabled={busy || rows.length >= 200}
               onClick={() => {
-                setRows((current) => [...current, blankRow()]);
+                setRows((current) => [...current, blankRow(insertionContext)]);
                 resetReview();
               }}
             >
@@ -637,12 +655,12 @@ export default function ExplorerManualEntry({
                     Pilih keputusan baris {pendingRow.row_number}
                   </button>
                 ) : needsMasterPermission || !selectedRows.length ? null : (
-                  <button type="submit" className="btn btn-sm btn-kop" disabled={busy}>
+                  <button type="submit" className="btn btn-sm btn-kop" disabled={busy || invalidInsertion}>
                     {busy ? "Menyimpan..." : `Simpan ${selectedRows.length} transaksi`}
                   </button>
                 )
               ) : (
-                <button type="submit" className="btn btn-sm btn-kop" disabled={busy}>
+                <button type="submit" className="btn btn-sm btn-kop" disabled={busy || invalidInsertion}>
                   {busy ? "Memvalidasi..." : "Validasi"}
                 </button>
               )}
