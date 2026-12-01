@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   LogOut,
   Plus,
+  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Table2,
@@ -573,6 +574,12 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       target: "workspace-view-tools",
     },
     {
+      key: "settings",
+      label: "Pengelolaan",
+      icon: Settings,
+      target: "workspace-management-tools",
+    },
+    {
       key: "export",
       label: "Unduh Excel",
       icon: Download,
@@ -627,6 +634,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       />
       <FloatingToolPanel id="workspace-data-tools" label="Data dan ruang kerja" closeOnAction>
         <ExplorerCommandBar
+          section="data"
           user={user}
           onImport={() => setShowImport(true)}
           onSandbox={onTemporary || (() => setShowSandbox(true))}
@@ -642,6 +650,18 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           onSettings={() => setShowSettings(true)}
           onAccess={onAccess}
           showExport={false}
+        />
+      </FloatingToolPanel>
+      <FloatingToolPanel id="workspace-management-tools" label="Pengelolaan" closeOnAction>
+        <ExplorerCommandBar
+          section="settings"
+          user={user}
+          onSandbox={onTemporary || (() => setShowSandbox(true))}
+          onTrash={() => setShowTrash(true)}
+          onRollback={() => setShowRollback(true)}
+          onReset={() => setShowReset(true)}
+          onSettings={() => setShowSettings(true)}
+          onAccess={onAccess}
         />
       </FloatingToolPanel>
       <div className="workspace-content">
