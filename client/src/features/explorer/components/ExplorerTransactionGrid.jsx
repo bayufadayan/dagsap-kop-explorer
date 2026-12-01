@@ -44,8 +44,10 @@ export default function ExplorerTransactionGrid({
 }) {
   const gridRef = useRef(null);
   const gridContainerRef = useRef(null);
+  const hideTimerRef = useRef(null);
   const touchTimerRef = useRef(null);
   const [insertOverlay, setInsertOverlay] = useState(null);
+  const overlayHideDelayMs = 700;
   useEffect(() => {
     if (!highlightId) return;
     const frame = requestAnimationFrame(() => {
@@ -58,7 +60,23 @@ export default function ExplorerTransactionGrid({
     return () => cancelAnimationFrame(frame);
   }, [highlightId]);
 
-  useEffect(() => () => window.clearTimeout(touchTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(hideTimerRef.current);
+    window.clearTimeout(touchTimerRef.current);
+  }, []);
+
+  function cancelInsertOverlayHide() {
+    window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = null;
+  }
+
+  function delayInsertOverlayHide() {
+    cancelInsertOverlayHide();
+    hideTimerRef.current = window.setTimeout(() => {
+      setInsertOverlay(null);
+      hideTimerRef.current = null;
+    }, overlayHideDelayMs);
+  }
 
   function showInsertOverlayForRow(rowElement, pointerType = "mouse") {
     const container = gridContainerRef.current;
@@ -67,11 +85,13 @@ export default function ExplorerTransactionGrid({
     const insertGap = insertGaps?.find((gap) => gap.above_id === data?.id);
 
     if (!insertGap || !rowElement || !container) {
+      cancelInsertOverlayHide();
       window.clearTimeout(touchTimerRef.current);
       setInsertOverlay(null);
       return;
     }
 
+    cancelInsertOverlayHide();
     const nextOverlay = {
       gap: insertGap,
       date: data.transaction_date,
@@ -91,22 +111,33 @@ export default function ExplorerTransactionGrid({
   }
 
   function handlePointerMove(event) {
-    if (event.target.closest?.(".explorer-insert-overlay")) return;
+    if (event.target.closest?.(".explorer-insert-overlay")) {
+      cancelInsertOverlayHide();
+      return;
+    }
     const rowElement = event.target.closest?.(".ag-row");
+    if (!rowElement) {
+      if (event.pointerType !== "touch") delayInsertOverlayHide();
+      return;
+    }
     showInsertOverlayForRow(rowElement, event.pointerType);
   }
 
   function handlePointerLeave(event) {
     if (event.pointerType === "touch") return;
-    if (event.relatedTarget?.closest?.(".explorer-insert-overlay")) return;
-    window.clearTimeout(touchTimerRef.current);
-    setInsertOverlay(null);
+    if (event.relatedTarget?.closest?.(".explorer-insert-overlay")) {
+      cancelInsertOverlayHide();
+      return;
+    }
+    delayInsertOverlayHide();
   }
 
   function handleInsertButtonPointerLeave(event) {
-    if (event.relatedTarget?.closest?.(".ag-row")) return;
-    window.clearTimeout(touchTimerRef.current);
-    setInsertOverlay(null);
+    if (event.relatedTarget?.closest?.(".ag-row")) {
+      cancelInsertOverlayHide();
+      return;
+    }
+    delayInsertOverlayHide();
   }
   const moneyColumns = ["debit", "credit", "running_balance", "reported_balance"];
   const columns = [
@@ -202,7 +233,11 @@ export default function ExplorerTransactionGrid({
       ref={gridContainerRef}
       onPointerMove={handlePointerMove}
       onPointerDown={(event) => {
-        if (event.pointerType !== "touch" || event.target.closest?.(".explorer-insert-overlay")) return;
+        if (event.target.closest?.(".explorer-insert-overlay")) {
+          cancelInsertOverlayHide();
+          return;
+        }
+        if (event.pointerType !== "touch") return;
         showInsertOverlayForRow(event.target.closest?.(".ag-row"), event.pointerType);
       }}
       onPointerLeave={handlePointerLeave}

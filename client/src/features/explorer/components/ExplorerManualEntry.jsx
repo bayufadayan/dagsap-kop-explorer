@@ -12,7 +12,11 @@ import {
   getMoneyInputCaretPosition,
   parseMoneyInput,
 } from "../helper/explorerFormat";
-import { insertionPayload, insertionRowDefaults, isInsertionConflict } from "../helper/transactionInsertion";
+import {
+  insertionPayload,
+  insertionRowDefaults,
+  isInsertionConflict,
+} from "../helper/transactionInsertion";
 import ExplorerManualEntryReview from "./ExplorerManualEntryReview";
 import FilterSearchSelect from "./FilterSearchSelect";
 import TransactionMasterSelect from "./TransactionMasterSelect";
@@ -56,13 +60,13 @@ const FIELDS = [
   ["transaction_date", "Tanggal", "date"],
   ["period", "Periode", "text"],
   ["department_name", "Divisi", "text"],
+  ["pic_name", "PIC", "text"],
   ["account_code", "Kode akun", "text"],
   ["account_name", "Nama akun", "text"],
-  ["pic_name", "PIC", "text"],
   ["description", "Keterangan", "text"],
-  ["reference_no", "Referensi", "text"],
   ["debit", "Debet", "money"],
   ["credit", "Kredit", "money"],
+  ["reference_no", "Referensi", "text"],
   ["reported_balance", "Saldo Excel", "money"],
   ["depo_cabang", "Departemen", "text"],
   ["asal_kop", "Asal KOP", "text"],
@@ -91,6 +95,23 @@ export default function ExplorerManualEntry({
   insertionInvalid = false,
 }) {
   const user = useAuthStore((state) => state.user);
+  const fieldSections = [
+    {
+      title: "Rincian transaksi",
+      className: "explorer-manual-field-section--transaction",
+      fields: FIELDS.slice(0, 7),
+    },
+    {
+      title: "Nominal",
+      className: "explorer-manual-field-section--amounts",
+      fields: FIELDS.slice(7, 9),
+    },
+    {
+      title: "Data pendukung",
+      className: "explorer-manual-field-section--support",
+      fields: FIELDS.slice(9),
+    },
+  ];
   const dialogRef = useRef(null);
   const formRef = useRef(null);
   const reviewRef = useRef(null);
@@ -372,57 +393,61 @@ export default function ExplorerManualEntry({
           }}
         >
           <div className="explorer-manual-entry-heading">
-            <div>
-              <h3 id="explorer-manual-title">{insertionContext ? "Sisip transaksi" : "Tambah transaksi manual"}</h3>
-              <p>
-                {review
-                  ? "Hasil validasi ada di bawah. Baris ini tetap bisa diedit; perubahan perlu divalidasi ulang."
-                  : "Isi baris lalu validasi sebelum menyimpan."}
-              </p>
+            <div className="explorer-manual-entry-title">
+              <h3 id="explorer-manual-title">
+                {insertionContext ? "Sisip transaksi" : "Tambah transaksi manual"}
+              </h3>
+              {review && <p>Perubahan setelah validasi perlu divalidasi ulang.</p>}
             </div>
-            <div className="explorer-manual-report">
-              <label>
-                Tahun laporan
-                <input
-                  type="number"
-                  min="2000"
-                  max="2100"
-                  required
-                  disabled={busy || Boolean(insertionContext)}
-                  value={year}
-                  onChange={(event) => {
-                    setYear(event.target.value);
-                    resetReview();
-                  }}
-                />
-              </label>
-              <FilterSearchSelect
-                label="Bulan laporan"
-                disabled={busy || Boolean(insertionContext)}
-                value={month}
-                options={MONTHS.map((name, index) => [index + 1, name])}
-                onChange={(value) => {
-                  setMonth(Number(value));
-                  resetReview();
-                }}
-              />
+            <div className="explorer-manual-entry-controls">
+              {insertionContext ? (
+                <div className="explorer-manual-period-context">
+                  <span>Periode laporan</span>
+                  <strong>
+                    {MONTHS[Number(month) - 1]} {year}
+                  </strong>
+                </div>
+              ) : (
+                <div className="explorer-manual-report">
+                  <label>
+                    Tahun laporan
+                    <input
+                      type="number"
+                      min="2000"
+                      max="2100"
+                      required
+                      disabled={busy}
+                      value={year}
+                      onChange={(event) => {
+                        setYear(event.target.value);
+                        resetReview();
+                      }}
+                    />
+                  </label>
+                  <FilterSearchSelect
+                    label="Bulan laporan"
+                    disabled={busy}
+                    value={month}
+                    options={MONTHS.map((name, index) => [index + 1, name])}
+                    onChange={(value) => {
+                      setMonth(Number(value));
+                      resetReview();
+                    }}
+                  />
+                </div>
+              )}
+              <button
+                type="button"
+                className="explorer-manual-close"
+                aria-label="Tutup tambah transaksi"
+                disabled={busy}
+                onClick={onCancel}
+              >
+                <X size={20} />
+              </button>
             </div>
-            <button
-              type="button"
-              className="explorer-manual-close"
-              aria-label="Tutup tambah transaksi"
-              disabled={busy}
-              onClick={onCancel}
-            >
-              <X size={20} />
-            </button>
           </div>
-          <>
-            <p id="explorer-manual-entry-hint" className="explorer-manual-entry-hint">
-              Cari dan pilih data master, atau pilih + Tambah untuk data baru. Akun baru memerlukan
-              kode dan nama. PIC dan Saldo Excel boleh kosong. Master baru dibuat saat transaksi
-              disimpan.
-            </p>
+          <div className="explorer-manual-entry-body">
             <div className="explorer-manual-entry-scroll">
               {rows.map((row, index) => {
                 const reviewRow = review?.rows[index];
@@ -430,181 +455,214 @@ export default function ExplorerManualEntry({
                   <fieldset
                     key={row.key}
                     className={`explorer-manual-row ${
-                      reviewRow?.status === "invalid" ? "explorer-manual-invalid-row" : ""
-                    }`}
+                      rows.length === 1 ? "explorer-manual-row--single" : ""
+                    } ${reviewRow?.status === "invalid" ? "explorer-manual-invalid-row" : ""}`}
                   >
-                    <legend>Transaksi {index + 1}</legend>
-                    <div className="explorer-manual-fields">
-                      {FIELDS.map(([field, label, type]) => {
-                        const fieldId = `explorer-manual-field-${index + 1}-${field}`;
-                        const localAmountError =
-                          type === "money" &&
-                          touchedAmounts[`${row.key}:${field}`] &&
-                          parseAmount(row[field]) === null
-                            ? `${label} tidak valid. Gunakan angka maksimal dua desimal.`
-                            : "";
-                        const fieldError = reviewRow?.field_errors?.[field] || localAmountError;
-                        return (
-                          <div
-                            className={`explorer-manual-field explorer-manual-field--${field}`}
-                            key={field}
-                          >
-                            <label htmlFor={`${fieldId}-input`}>{label}</label>
-                            {MASTER_FIELDS[field] &&
-                            !(
-                              field === "account_name" &&
-                              row.account_code &&
-                              !row.account_master_id
-                            ) ? (
-                              <TransactionMasterSelect
-                                key={field === "pic_name" ? row.department_name : field}
-                                id={`${fieldId}-input`}
-                                type={MASTER_FIELDS[field]}
-                                value={row[field]}
-                                valueField={field === "account_code" ? "code" : "name"}
-                                label={label}
-                                disabled={busy || (field === "asal_kop" && Boolean(insertionContext))}
-                                canCreate={
-                                  field !== "asal_kop" &&
-                                  canManageMasters &&
-                                  user?.scopeType !== "report"
-                                }
-                                departmentId={row.department_master_id}
-                                departmentName={row.department_name}
-                                invalid={Boolean(fieldError)}
-                                describedBy={fieldError ? fieldId : undefined}
-                                inputRef={(element) => {
-                                  const key = `${index + 1}:${field}`;
-                                  if (element) inputRefs.current[key] = element;
-                                  else delete inputRefs.current[key];
-                                }}
-                                onSelect={(item) => selectMaster(row.key, field, item)}
-                              />
-                            ) : (
-                              <input
-                                id={`${fieldId}-input`}
-                                ref={(element) => {
-                                  const key = `${index + 1}:${field}`;
-                                  if (element) inputRefs.current[key] = element;
-                                  else delete inputRefs.current[key];
-                                }}
-                                type={type === "date" ? "date" : "text"}
-                                min={field === "transaction_date" ? insertionContext?.gap.min_date : undefined}
-                                max={field === "transaction_date" ? insertionContext?.gap.max_date : undefined}
-                                inputMode={type === "money" ? "decimal" : undefined}
-                                maxLength={
-                                  field === "period"
-                                    ? 20
-                                    : field === "department_name"
-                                      ? 150
-                                      : field === "account_code"
-                                        ? 40
-                                        : field === "account_name"
-                                          ? 180
-                                          : field === "pic_name"
+                    <legend className={rows.length === 1 ? "visually-hidden" : undefined}>
+                      Transaksi {index + 1}
+                    </legend>
+                    <div className="explorer-manual-field-sections">
+                      {fieldSections.map((section) => (
+                        <section
+                          className={`explorer-manual-field-section ${section.className}`}
+                          key={section.title}
+                          aria-label={section.title}
+                        >
+                          <h4>{section.title}</h4>
+                          <div className="explorer-manual-fields">
+                            {section.fields.map(([field, label, type]) => {
+                              const fieldId = `explorer-manual-field-${index + 1}-${field}`;
+                              const isOptional =
+                                field === "pic_name" || field === "reported_balance";
+                              const localAmountError =
+                                type === "money" &&
+                                touchedAmounts[`${row.key}:${field}`] &&
+                                parseAmount(row[field]) === null
+                                  ? `${label} tidak valid. Gunakan angka maksimal dua desimal.`
+                                  : "";
+                              const fieldError =
+                                reviewRow?.field_errors?.[field] || localAmountError;
+                              return (
+                                <div
+                                  className={`explorer-manual-field explorer-manual-field--${field}`}
+                                  key={field}
+                                >
+                                  <label htmlFor={`${fieldId}-input`}>
+                                    {label}
+                                    {isOptional && (
+                                      <span className="explorer-manual-optional">Opsional</span>
+                                    )}
+                                  </label>
+                                  {MASTER_FIELDS[field] &&
+                                  !(
+                                    field === "account_name" &&
+                                    row.account_code &&
+                                    !row.account_master_id
+                                  ) ? (
+                                    <TransactionMasterSelect
+                                      key={field === "pic_name" ? row.department_name : field}
+                                      id={`${fieldId}-input`}
+                                      type={MASTER_FIELDS[field]}
+                                      value={row[field]}
+                                      valueField={field === "account_code" ? "code" : "name"}
+                                      label={isOptional ? `${label}, opsional` : label}
+                                      disabled={
+                                        busy || (field === "asal_kop" && Boolean(insertionContext))
+                                      }
+                                      canCreate={
+                                        field !== "asal_kop" &&
+                                        canManageMasters &&
+                                        user?.scopeType !== "report"
+                                      }
+                                      departmentId={row.department_master_id}
+                                      departmentName={row.department_name}
+                                      invalid={Boolean(fieldError)}
+                                      describedBy={fieldError ? fieldId : undefined}
+                                      inputRef={(element) => {
+                                        const key = `${index + 1}:${field}`;
+                                        if (element) inputRefs.current[key] = element;
+                                        else delete inputRefs.current[key];
+                                      }}
+                                      onSelect={(item) => selectMaster(row.key, field, item)}
+                                    />
+                                  ) : (
+                                    <input
+                                      id={`${fieldId}-input`}
+                                      ref={(element) => {
+                                        const key = `${index + 1}:${field}`;
+                                        if (element) inputRefs.current[key] = element;
+                                        else delete inputRefs.current[key];
+                                      }}
+                                      type={type === "date" ? "date" : "text"}
+                                      min={
+                                        field === "transaction_date"
+                                          ? insertionContext?.gap.min_date
+                                          : undefined
+                                      }
+                                      max={
+                                        field === "transaction_date"
+                                          ? insertionContext?.gap.max_date
+                                          : undefined
+                                      }
+                                      inputMode={type === "money" ? "decimal" : undefined}
+                                      maxLength={
+                                        field === "period"
+                                          ? 20
+                                          : field === "department_name"
                                             ? 150
-                                            : field === "reference_no"
-                                              ? 120
-                                              : field === "description"
-                                                ? 10000
-                                                : field === "depo_cabang" || field === "asal_kop"
+                                            : field === "account_code"
+                                              ? 40
+                                              : field === "account_name"
+                                                ? 180
+                                                : field === "pic_name"
                                                   ? 150
-                                                  : undefined
-                                }
-                                disabled={busy}
-                                value={type === "money" ? formatMoneyInput(row[field]) : row[field]}
-                                onChange={(event) => updateField(row.key, field, type, event)}
-                                onBlur={
-                                  type === "money"
-                                    ? () =>
-                                        setTouchedAmounts((current) => ({
-                                          ...current,
-                                          [`${row.key}:${field}`]: true,
-                                        }))
-                                    : undefined
-                                }
-                                aria-label={`Baris ${index + 1}: ${label}`}
-                                aria-invalid={Boolean(fieldError)}
-                                aria-describedby={
-                                  [
-                                    type === "money" ? "explorer-manual-entry-hint" : null,
-                                    fieldError ? fieldId : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" ") || undefined
-                                }
-                              />
-                            )}
-                            {fieldError && (
-                              <span id={fieldId} className="explorer-manual-field-error">
-                                {fieldError}
-                              </span>
-                            )}
+                                                  : field === "reference_no"
+                                                    ? 120
+                                                    : field === "description"
+                                                      ? 10000
+                                                      : field === "depo_cabang" ||
+                                                          field === "asal_kop"
+                                                        ? 150
+                                                        : undefined
+                                      }
+                                      disabled={busy}
+                                      value={
+                                        type === "money" ? formatMoneyInput(row[field]) : row[field]
+                                      }
+                                      onChange={(event) => updateField(row.key, field, type, event)}
+                                      onBlur={
+                                        type === "money"
+                                          ? () =>
+                                              setTouchedAmounts((current) => ({
+                                                ...current,
+                                                [`${row.key}:${field}`]: true,
+                                              }))
+                                          : undefined
+                                      }
+                                      aria-label={`Baris ${index + 1}: ${label}${isOptional ? ", opsional" : ""}`}
+                                      aria-invalid={Boolean(fieldError)}
+                                      aria-describedby={fieldError ? fieldId : undefined}
+                                    />
+                                  )}
+                                  {fieldError && (
+                                    <span id={fieldId} className="explorer-manual-field-error">
+                                      {fieldError}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
-                        );
-                      })}
+                        </section>
+                      ))}
                     </div>
-                    <div className="explorer-manual-row-actions">
-                      <button
-                        type="button"
-                        className="explorer-manual-remove"
-                        aria-label={`Hapus baris ${index + 1}`}
-                        disabled={rows.length === 1 || busy}
-                        onClick={() => {
-                          setRows((current) => current.filter((item) => item.key !== row.key));
-                          resetReview();
-                        }}
-                      >
-                        <Trash2 size={16} /> Hapus transaksi
-                      </button>
-                    </div>
+                    {rows.length > 1 && (
+                      <div className="explorer-manual-row-actions">
+                        <button
+                          type="button"
+                          className="explorer-manual-remove"
+                          aria-label={`Hapus baris ${index + 1}`}
+                          disabled={busy}
+                          onClick={() => {
+                            setRows((current) => current.filter((item) => item.key !== row.key));
+                            resetReview();
+                          }}
+                        >
+                          <Trash2 size={16} /> Hapus transaksi
+                        </button>
+                      </div>
+                    )}
                   </fieldset>
                 );
               })}
             </div>
-          </>
-          {review && (
-            <div ref={reviewRef} className="explorer-manual-review-anchor">
-              <ExplorerManualEntryReview
-                rows={review.rows}
-                inputRows={rows}
-                decisions={decisions}
-                reasons={reasons}
-                masterProposals={selectedMasterProposals}
-                canManageMasters={canManageMasters && review.can_manage_masters}
-                canOverwrite={canOverwrite && review.can_overwrite}
-                insertionMode={Boolean(insertionContext)}
-                busy={busy}
-                onDecision={(rowNumber, value) => {
-                  setDecisions((current) => ({ ...current, [rowNumber]: value }));
-                  setError("");
-                }}
-                onReason={(rowNumber, value) => {
-                  setReasons((current) => ({ ...current, [rowNumber]: value }));
-                  setError("");
-                }}
-                onEditRow={(rowNumber, field) => {
-                  setError("");
-                  focusRowField(rowNumber, field);
-                }}
-                onManageMasters={() => {
-                  resetReview();
-                  onManageMasters();
-                }}
-              />
-            </div>
-          )}
-          {error && (
-            <div className="explorer-manual-error" role="alert">
-              {error}
-            </div>
-          )}
-          {invalidInsertion && <div className="explorer-manual-error" role="alert">Posisi sisipan tidak lagi berlaku. Tutup formulir dan pilih posisi lagi.</div>}
-          {reviewBlocker && (
-            <p className="explorer-manual-next-step" role="status">
-              {reviewBlocker}
-            </p>
-          )}
+            {review && (
+              <div ref={reviewRef} className="explorer-manual-review-anchor">
+                <ExplorerManualEntryReview
+                  rows={review.rows}
+                  inputRows={rows}
+                  decisions={decisions}
+                  reasons={reasons}
+                  masterProposals={selectedMasterProposals}
+                  canManageMasters={canManageMasters && review.can_manage_masters}
+                  canOverwrite={canOverwrite && review.can_overwrite}
+                  insertionMode={Boolean(insertionContext)}
+                  busy={busy}
+                  onDecision={(rowNumber, value) => {
+                    setDecisions((current) => ({ ...current, [rowNumber]: value }));
+                    setError("");
+                  }}
+                  onReason={(rowNumber, value) => {
+                    setReasons((current) => ({ ...current, [rowNumber]: value }));
+                    setError("");
+                  }}
+                  onEditRow={(rowNumber, field) => {
+                    setError("");
+                    focusRowField(rowNumber, field);
+                  }}
+                  onManageMasters={() => {
+                    resetReview();
+                    onManageMasters();
+                  }}
+                />
+              </div>
+            )}
+            {error && (
+              <div className="explorer-manual-error" role="alert">
+                {error}
+              </div>
+            )}
+            {invalidInsertion && (
+              <div className="explorer-manual-error" role="alert">
+                Posisi sisipan tidak lagi berlaku. Tutup formulir dan pilih posisi lagi.
+              </div>
+            )}
+            {reviewBlocker && (
+              <p className="explorer-manual-next-step" role="status">
+                {reviewBlocker}
+              </p>
+            )}
+          </div>
           <div className="explorer-manual-entry-actions">
             <button
               type="button"
@@ -655,12 +713,20 @@ export default function ExplorerManualEntry({
                     Pilih keputusan baris {pendingRow.row_number}
                   </button>
                 ) : needsMasterPermission || !selectedRows.length ? null : (
-                  <button type="submit" className="btn btn-sm btn-kop" disabled={busy || invalidInsertion}>
+                  <button
+                    type="submit"
+                    className="btn btn-sm btn-kop"
+                    disabled={busy || invalidInsertion}
+                  >
                     {busy ? "Menyimpan..." : `Simpan ${selectedRows.length} transaksi`}
                   </button>
                 )
               ) : (
-                <button type="submit" className="btn btn-sm btn-kop" disabled={busy || invalidInsertion}>
+                <button
+                  type="submit"
+                  className="btn btn-sm btn-kop"
+                  disabled={busy || invalidInsertion}
+                >
                   {busy ? "Memvalidasi..." : "Validasi"}
                 </button>
               )}
