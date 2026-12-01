@@ -3,7 +3,6 @@ import * as XLSX from 'xlsx';
 import {
   cleanMasterName,
   normalizeAccountCode,
-  // eslint-disable-next-line no-unused-vars
   normalizeMasterName,
 } from '../masters/masters.helper.js';
 
@@ -153,6 +152,8 @@ function normalizeRowData(
   const balance = rawData.reported_balance ? parseAmount(values.reported_balance) : null;
   const date = parseDate(values.transaction_date);
   const issues = [];
+  if (cleanMasterName(rawData.pic_name).length > 150 || normalizeMasterName(rawData.pic_name).length > 150)
+    issues.push('Nama PIC maksimal 150 karakter');
   if (!date) issues.push('Tanggal tidak valid');
   if (!opening && !rawData.description) issues.push('Keterangan wajib diisi');
   if (!opening && !rawData.period) issues.push('Periode wajib diisi');

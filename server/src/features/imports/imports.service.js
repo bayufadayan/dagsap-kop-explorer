@@ -174,11 +174,7 @@ export async function prepareOfficialImport(actor, file, fields) {
   const departmentsByName = new Map(
     departments.map((item) => [item.normalized_name, item])
   );
-  const picNames = new Set(
-    picMappings
-      .filter((item) => item.is_active)
-      .map((item) => `${item.department_id}:${item.normalized_name}`)
-  );
+  const picsByName = new Map(picMappings.map((item) => [`${item.department_id}:${item.normalized_name}`, item]));
   const currentIncludingUnassigned = report
     ? await db.transactions.findAll({
         where: {
@@ -225,12 +221,10 @@ export async function prepareOfficialImport(actor, file, fields) {
       if (!row.department_name || !department)
         errors.push(`Divisi ${row.department_name || '(kosong)'} belum terdaftar`);
       else if (!department.is_active) errors.push(`Divisi ${row.department_name} nonaktif`);
-      if (
-        department?.is_active &&
-        row.pic_name &&
-        !picNames.has(`${department.id}:${normalizeMasterName(row.pic_name)}`)
-      )
-        errors.push(`PIC ${row.pic_name} belum terdaftar pada divisi ini`);
+      const pic = department?.is_active && row.pic_name
+        ? picsByName.get(`${department.id}:${normalizeMasterName(row.pic_name)}`) : null;
+      if (pic && !pic.is_active)
+        errors.push(`PIC ${row.pic_name} nonaktif pada divisi ini`);
       if (
         account &&
         row.account_name &&

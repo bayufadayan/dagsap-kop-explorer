@@ -8,6 +8,31 @@ import { previewImportCommit } from '../src/features/imports/imports.preview.js'
 import { getImportDraftRows } from '../src/features/imports/imports.service.js';
 import { fixture } from './helpers/importCommitFixture.js';
 
+test('preview allows a new PIC without master permission or approval', async (t) => {
+  const state = fixture(t);
+  state.actor.permissions = ['imports.create'];
+  state.row.normalized_data.pic_name = 'PIC Baru';
+  state.row.match_status = 'new';
+  state.row.matched_transaction_id = null;
+  state.existing.length = 0;
+  state.input.row_decisions = [];
+  const result = await previewImportCommit(state.actor, state.batch.id, state.input);
+  assert.equal(result.ready, true);
+  assert.equal(result.missing.pics[0].name, 'PIC Baru');
+  assert.deepEqual(state.writes.masters, []);
+});
+
+test('preview blocks PIC names that exceed storage after unicode normalization', async (t) => {
+  const state = fixture(t);
+  state.row.normalized_data.pic_name = 'ﬃ'.repeat(51);
+  state.row.match_status = 'new';
+  state.existing.length = 0;
+  state.input.row_decisions = [];
+  const result = await previewImportCommit(state.actor, state.batch.id, state.input);
+  assert.equal(result.ready, false);
+  assert(result.blockers.some((item) => /PIC.*150/.test(item.message)));
+});
+
 test('preview includes all pages, bulk decisions, row overrides, and automatic resets without writes', async (t) => {
   const state = fixture(t);
   const base = state.row;

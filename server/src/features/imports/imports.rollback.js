@@ -113,14 +113,16 @@ async function evaluateMaster(revision, transaction, projected = {}) {
     )
       return { state: 'blocked', reason: 'Departemen digunakan transaksi aktif' };
   } else if (
-    await db.transactions.count({
+    (await db.transactions.findAll({
       where: {
         ...transactionScope,
         department_id: record.department_id,
         pic_name: { [Op.ne]: null },
       },
+      attributes: ['pic_name'],
       transaction,
-    })
+      ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}),
+    })).some((row) => normalizeMasterName(row.pic_name) === normalizeMasterName(record.name))
   ) {
     return { state: 'blocked', reason: 'PIC berpotensi masih digunakan transaksi aktif' };
   }

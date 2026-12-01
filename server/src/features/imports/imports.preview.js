@@ -4,7 +4,7 @@ import { db } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { originScopeWhere } from '../../shared/originScope.js';
-import { normalizeAccountCode, normalizeMasterName } from '../masters/masters.helper.js';
+import { cleanMasterName, normalizeAccountCode, normalizeMasterName } from '../masters/masters.helper.js';
 import { getImportReview, getMissing, readMasters } from './imports.commit.js';
 import {
   collectImportMasterKeys,
@@ -101,7 +101,7 @@ export async function previewImportCommit(actor, id, input) {
   const blockers = [];
   const allKeys = collectImportMasterKeys(rows);
   const requiredKeys = collectImportMasterKeys(requiredRows);
-  for (const type of ['accounts', 'departments', 'pics', 'branches']) {
+  for (const type of ['accounts', 'departments', 'branches']) {
     const approved = input.approved_masters[type];
     if (
       new Set(approved).size !== approved.length ||
@@ -127,8 +127,10 @@ export async function previewImportCommit(actor, id, input) {
     }
     const row = { ...item.normalized_data };
     const problems = [];
+    if (row.pic_name && (cleanMasterName(row.pic_name).length > 150 || normalizeMasterName(row.pic_name).length > 150))
+      problems.push('Nama PIC maksimal 150 karakter');
     const rowMissing = getMissing([item], masters);
-    for (const type of ['accounts', 'departments', 'pics', 'branches']) {
+    for (const type of ['accounts', 'departments', 'branches']) {
       for (const master of rowMissing[type]) {
         if (!input.approved_masters[type].includes(master.key))
           problems.push(`Setujui master ${master.name || master.code}`);

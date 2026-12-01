@@ -276,7 +276,6 @@ export default function ImportCommitReviewPanel({
   const masterProposals = [
     { type: "departments", title: "Divisi baru", records: missing.departments },
     { type: "accounts", title: "Akun baru", records: missing.accounts },
-    { type: "pics", title: "PIC mapping baru", records: missing.pics },
     { type: "branches", title: "Departemen baru", records: missing.branches || [] },
   ];
   const statusFilters = [
@@ -367,9 +366,12 @@ export default function ImportCommitReviewPanel({
       </div>
       <h4>Review & Commit Resmi</h4>
       <p className="small text-secondary">
-        Centang hanya master yang disetujui. Tidak ada master yang otomatis didaftarkan tanpa
-        persetujuan. Baris dihitung ulang terhadap database saat commit.
+        Centang master yang disetujui. PIC baru ditambahkan otomatis saat transaksi disimpan.
+        Baris dihitung ulang terhadap database saat commit.
       </p>
+      {missing.pics.length > 0 && (
+        <p className="small">PIC baru pada transaksi yang disimpan akan ditambahkan otomatis sesuai divisinya.</p>
+      )}
 
       {masterProposals.map((group) => (
         <div key={group.type} className="kop-review-masters">

@@ -451,7 +451,7 @@ export async function commitOfficialImport(actor, id, input) {
         branches: new Set(proposed.branches.map((item) => item.key)),
       };
       const approvedMasters = {};
-      for (const type of ['accounts', 'departments', 'pics', 'branches']) {
+      for (const type of ['accounts', 'departments', 'branches']) {
         approvedMasters[type] = input.approved_masters[type].filter(
           (key) => requiredMasterKeys[type].has(key) || !allMasterKeys[type].has(key)
         );
@@ -587,45 +587,7 @@ export async function commitOfficialImport(actor, id, input) {
           transaction
         );
       }
-      let masters = await readMasters(transaction);
-      for (const item of proposed.pics) {
-        if (!approvedMasters.pics.includes(item.key)) continue;
-        const department = masters.departments.get(
-          normalizeMasterName(item.department_name)
-        );
-        if (!department?.is_active)
-          throw new AppError(
-            `Divisi untuk PIC ${item.name} belum aktif`,
-            422,
-            'IMPORT_PIC_DEPARTMENT_REQUIRED'
-          );
-        const existingPic = masters.pics.get(
-          `${department.id}::${normalizeMasterName(item.name)}`
-        );
-        if (existingPic) continue;
-        const record = await db.pic_mappings.create(
-          {
-            id: randomUUID(),
-            name: cleanMasterName(item.name),
-            normalized_name: normalizeMasterName(item.name),
-            department_id: department.id,
-            is_active: true,
-            version: 1,
-            created_at: now,
-            updated_at: now,
-          },
-          { transaction }
-        );
-        await logMaster(
-          record,
-          'pic_mapping',
-          actor,
-          id,
-          firstMasterRow(item.row_number),
-          transaction
-        );
-      }
-      masters = await readMasters(transaction);
+      const masters = await readMasters(transaction);
       for (const change of accountUpdates) {
         const record = masters.accounts.get(normalizeAccountCode(change.code));
         if (!record?.is_active || record.version !== change.expected_version)
@@ -744,7 +706,7 @@ export async function commitOfficialImport(actor, id, input) {
           if (
             !account?.is_active ||
             !department?.is_active ||
-            (pic !== true && !pic?.is_active)
+            (pic !== true && pic && !pic.is_active)
           ) {
             throw new AppError(
               `Baris ${item.row_number}: master belum lengkap/aktif`,
@@ -752,12 +714,6 @@ export async function commitOfficialImport(actor, id, input) {
               'IMPORT_MASTER_MISSING'
             );
           }
-          if (row.pic_name && !pic)
-            throw new AppError(
-              `Baris ${item.row_number}: PIC belum terdaftar`,
-              422,
-              'IMPORT_PIC_MISSING'
-            );
           row.account_id = account.id;
           row.department_id = department.id;
           row.account_name_snapshot = account.name;
@@ -796,6 +752,23 @@ export async function commitOfficialImport(actor, id, input) {
           !actor.permissions.includes('transactions.overwrite')
         )
           throw new AppError('Izin overwrite tidak tersedia', 403, 'FORBIDDEN');
+        if (
+          row.record_type === 'transaction' && row.pic_name &&
+          ['insert', 'insert_as_new', 'overwrite'].includes(decision)
+        ) {
+          if (cleanMasterName(row.pic_name).length > 150 || normalizeMasterName(row.pic_name).length > 150)
+            throw new AppError(`Baris ${item.row_number}: nama PIC maksimal 150 karakter`, 422, 'IMPORT_INVALID_PIC');
+          const key = `${row.department_id}::${normalizeMasterName(row.pic_name)}`;
+          if (!masters.pics.has(key)) {
+            const pic = await db.pic_mappings.create({
+              id: randomUUID(), name: cleanMasterName(row.pic_name),
+              normalized_name: normalizeMasterName(row.pic_name), department_id: row.department_id,
+              is_active: true, version: 1, created_at: now, updated_at: now,
+            }, { transaction });
+            await logMaster(pic, 'pic_mapping', actor, id, item.id, transaction);
+            masters.pics.set(key, pic);
+          }
+        }
         let tx = null;
         if (decision === 'overwrite') {
           tx = existing.find((entry) => entry.id === match.matched_transaction_id);

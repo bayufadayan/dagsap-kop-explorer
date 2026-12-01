@@ -6,6 +6,59 @@ import { db } from '../src/config/database.js';
 import { commitOfficialImport } from '../src/features/imports/imports.commit.js';
 import { fixture } from './helpers/importCommitFixture.js';
 
+test('commit creates a new PIC for an importer without master permission', async (t) => {
+  const state = fixture(t);
+  state.actor.permissions = ['imports.create'];
+  state.row.normalized_data.pic_name = 'PIC Baru';
+  state.row.match_status = 'new';
+  state.row.matched_transaction_id = null;
+  state.existing.length = 0;
+  state.input.row_decisions = [];
+  const pics = [];
+  const audit = [];
+  t.mock.method(db.pic_mappings, 'findAll', async () => pics);
+  t.mock.method(db.pic_mappings, 'create', async (payload) => { pics.push(payload); return payload; });
+  t.mock.method(db.master_revisions, 'create', async (payload) => { audit.push(payload); });
+  const result = await commitOfficialImport(state.actor, state.batch.id, state.input);
+  assert.equal(result.inserted, 1);
+  assert.equal(pics.length, 1);
+  assert.equal(pics[0].department_id, 'department');
+  assert.equal(audit[0].entity_type, 'pic_mapping');
+});
+
+test('commit reuses an existing active PIC for its division', async (t) => {
+  const state = fixture(t);
+  state.row.normalized_data.pic_name = 'Bayu';
+  state.row.match_status = 'new';
+  state.existing.length = 0;
+  state.input.row_decisions = [];
+  t.mock.method(db.pic_mappings, 'findAll', async () => [{ name: 'Bayu', department_id: 'department', is_active: true }]);
+  assert.equal((await commitOfficialImport(state.actor, state.batch.id, state.input)).inserted, 1);
+  assert.deepEqual(state.writes.masters, []);
+});
+
+test('commit rejects an inactive PIC without reactivating it', async (t) => {
+  const state = fixture(t);
+  state.row.normalized_data.pic_name = 'Bayu';
+  state.row.match_status = 'new';
+  state.existing.length = 0;
+  state.input.row_decisions = [];
+  t.mock.method(db.pic_mappings, 'findAll', async () => [{ name: 'Bayu', department_id: 'department', is_active: false }]);
+  await assert.rejects(commitOfficialImport(state.actor, state.batch.id, state.input), { code: 'IMPORT_INACTIVE_MASTER' });
+  assert.deepEqual(state.writes.masters, []);
+  assert.deepEqual(state.writes.transactions, []);
+});
+
+test('commit rejects a PIC too long after unicode normalization', async (t) => {
+  const state = fixture(t);
+  state.row.normalized_data.pic_name = 'ﬃ'.repeat(51);
+  state.row.match_status = 'new';
+  state.existing.length = 0;
+  state.input.row_decisions = [];
+  await assert.rejects(commitOfficialImport(state.actor, state.batch.id, state.input), { code: 'IMPORT_INVALID_PIC' });
+  assert.deepEqual(state.writes.transactions, []);
+});
+
 for (const bulk of [false, true]) {
   test(`overwrite rejects a replacement candidate with the same version (bulk=${bulk})`, async (t) => {
     const state = fixture(t);

@@ -147,7 +147,8 @@ test('concurrent inserts revalidate the gap and preserve audit and balances', {
     assert.equal((await createTransactions(actor, repairInput)).inserted, 1);
 
     const batch = await db.import_batches.create({ id: randomUUID(), report_id: report.id, filename: 'synthetic.xlsx', asal_kop: 'Pusat', file_sha256: randomBytes(32).toString('hex'), file_size_bytes: 100, sheet_name: 'Sheet1', status: 'review', validation_summary: { report_year: 2026, report_month: 4 }, reconciliation_status: 'not_available', total_rows: 1, color: '#123456', initiated_by_user_id: user.id, access_session_id: session.id, actor_label_snapshot: 'Test', created_at: now, updated_at: now });
-    await db.import_rows.create({ id: randomUUID(), import_batch_id: batch.id, row_number: 1, row_type: 'transaction', raw_data: {}, normalized_data: { ...row('synthetic import'), record_type: 'transaction', debit: '3.00', credit: '0.00', reported_balance: null }, match_status: 'new', decision: 'pending', validation_issues: [], created_at: now });
+    const picDivision = await db.departments.create({ id: randomUUID(), name: 'Divisi PIC', normalized_name: 'divisi pic', is_active: true, created_at: now, updated_at: now });
+    await db.import_rows.create({ id: randomUUID(), import_batch_id: batch.id, row_number: 1, row_type: 'transaction', raw_data: {}, normalized_data: { ...row('synthetic import'), department_name: 'Divisi PIC', pic_name: 'PIC Otomatis', record_type: 'transaction', debit: '3.00', credit: '0.00', reported_balance: null }, match_status: 'new', decision: 'pending', validation_issues: [], created_at: now });
     const { commitOfficialImport } = await import('../src/features/imports/imports.commit.js');
     const { commitImportSchema } = await import('../src/features/imports/imports.validation.js');
     const commitInput = commitImportSchema.parse({ review_version: 1, approved_masters: { accounts: [], departments: [], pics: [], branches: [] } });
@@ -172,16 +173,41 @@ test('concurrent inserts revalidate the gap and preserve audit and balances', {
     db.reports.findOne = originalFindReport;
     assert.equal(insertRace.inserted, 1);
     assert.equal(importRace.inserted, 1);
+    const importedPic = await db.pic_mappings.findOne({ where: { normalized_name: 'pic otomatis', department_id: picDivision.id } });
+    assert.ok(importedPic?.is_active);
+    assert.ok(await db.master_revisions.findOne({ where: { entity_id: importedPic.id, import_batch_id: batch.id } }));
     const finalList = await getTransactions(actor, view);
     assert.ok(finalList.data.some((item) => item.description === 'synthetic import'));
     assert.ok(finalList.data.some((item) => item.id === insertRace.inserted_transaction_ids[0]));
 
     const importedRow = await db.import_rows.findOne({ where: { import_batch_id: batch.id } });
     const { previewImportRollback, rollbackImportBatch } = await import('../src/features/imports/imports.rollback.js');
+    await db.pic_mappings.create({ id: randomUUID(), name: 'PIC Lain', normalized_name: 'pic lain', department_id: picDivision.id, is_active: true, version: 1, created_at: now, updated_at: now });
+    await seed('transaksi PIC lain', 500, { department_id: picDivision.id, department_name_snapshot: picDivision.name, pic_name: 'PIC Lain' });
     const rollbackPreview = await previewImportRollback(actor, batch.id);
     assert.equal(rollbackPreview.summary.safe_transactions, 1);
     await rollbackImportBatch(actor, batch.id, { expected_rollback_revision: rollbackPreview.rollback_revision });
     assert.ok((await db.transactions.findByPk(importedRow.transaction_id)).deleted_at);
+    assert.equal((await importedPic.reload()).is_active, false);
+
+    await db.pic_mappings.create({ id: randomUUID(), name: 'PIC Bersamaan', normalized_name: 'pic bersamaan', department_id: division.id, is_active: true, version: 1, created_at: now, updated_at: now });
+    const concurrentBatches = [];
+    for (const label of ['A', 'B']) {
+      const concurrentBatch = await db.import_batches.create({ id: randomUUID(), report_id: report.id, filename: `pic-${label}.xlsx`, asal_kop: 'Pusat', file_sha256: randomBytes(32).toString('hex'), file_size_bytes: 100, sheet_name: 'Sheet1', status: 'review', validation_summary: { report_year: 2026, report_month: 4 }, reconciliation_status: 'not_available', total_rows: 1, color: '#123456', initiated_by_user_id: user.id, access_session_id: session.id, actor_label_snapshot: 'Test', created_at: now, updated_at: now });
+      await db.import_rows.create({ id: randomUUID(), import_batch_id: concurrentBatch.id, row_number: 1, row_type: 'transaction', raw_data: {}, normalized_data: { ...row(`concurrent PIC ${label}`), department_name: 'Divisi PIC', pic_name: 'PIC Bersamaan', record_type: 'transaction', debit: '3.00', credit: '0.00', reported_balance: null }, match_status: 'new', decision: 'pending', validation_issues: [], created_at: now });
+      concurrentBatches.push(concurrentBatch);
+    }
+    const concurrentImports = await Promise.all(concurrentBatches.map((item) => commitOfficialImport(actor, item.id, commitInput)));
+    assert.deepEqual(concurrentImports.map((item) => item.inserted), [1, 1]);
+    assert.equal(await db.pic_mappings.count({ where: { normalized_name: 'pic bersamaan', department_id: picDivision.id } }), 1);
+    const failureBatch = await db.import_batches.create({ id: randomUUID(), report_id: report.id, filename: 'pic-failure.xlsx', asal_kop: 'Pusat', file_sha256: randomBytes(32).toString('hex'), file_size_bytes: 100, sheet_name: 'Sheet1', status: 'review', validation_summary: { report_year: 2026, report_month: 4 }, reconciliation_status: 'not_available', total_rows: 1, color: '#123456', initiated_by_user_id: user.id, access_session_id: session.id, actor_label_snapshot: 'Test', created_at: now, updated_at: now });
+    await db.import_rows.create({ id: randomUUID(), import_batch_id: failureBatch.id, row_number: 1, row_type: 'transaction', raw_data: {}, normalized_data: { ...row('PIC gagal'), department_name: 'Divisi PIC', pic_name: 'PIC Gagal', record_type: 'transaction', debit: '3.00', credit: '0.00', reported_balance: null }, match_status: 'new', decision: 'pending', validation_issues: [], created_at: now });
+    const originalMasterAudit = db.master_revisions.create;
+    t.mock.method(db.master_revisions, 'create', async () => { throw new Error('audit PIC gagal'); });
+    await assert.rejects(commitOfficialImport(actor, failureBatch.id, commitInput), /audit PIC gagal/);
+    db.master_revisions.create = originalMasterAudit;
+    assert.equal(await db.pic_mappings.count({ where: { normalized_name: 'pic gagal' } }), 0);
+    assert.equal((await failureBatch.reload()).status, 'review');
 
     const trashed = await seed('trash shift', 100, { deleted_at: now });
     const beforeRestore = await getTransactions(actor, view);
