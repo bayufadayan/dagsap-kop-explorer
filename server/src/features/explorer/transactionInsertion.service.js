@@ -26,12 +26,15 @@ export function findInsertionGaps(pageRows, history) {
     if (!year || !month) continue;
     const first = `${year}-${String(month).padStart(2, '0')}-01`;
     const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-    if (above.transaction_date < first || above.transaction_date > last) continue;
+    const min = above.record_type === 'opening_balance' && above.transaction_date < first
+      ? first
+      : above.transaction_date;
+    if (min < first || min > last) continue;
     const max = below.transaction_date < last ? below.transaction_date : last;
-    if (max < above.transaction_date) continue;
+    if (max < min) continue;
     gaps.push({ above_id: above.id, below_id: below.id, above_version: above.version,
-      below_version: below.version, default_date: above.transaction_date,
-      min_date: above.transaction_date, max_date: max });
+      below_version: below.version, default_date: min,
+      min_date: min, max_date: max });
   }
   return gaps;
 }

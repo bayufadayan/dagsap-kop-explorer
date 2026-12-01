@@ -47,7 +47,7 @@ try {
   await db.kop_origin_masters.create({ id: randomUUID(), name: 'Pusat', normalized_name: 'pusat', is_active: true, created_at: now, updated_at: now });
   for (const [index, description] of ['Saldo awal', 'Transaksi atas', 'Transaksi bawah'].entries()) {
     const fingerprint = randomBytes(32).toString('hex');
-    await db.transactions.create({ id: randomUUID(), report_id: report.id, ledger_position: String(index + 1), transaction_date: '2026-04-09', asal_kop: 'Pusat', period: 'April', description,
+    await db.transactions.create({ id: randomUUID(), report_id: report.id, ledger_position: String(index + 1), transaction_date: index === 0 ? '2026-03-31' : '2026-04-09', asal_kop: 'Pusat', period: 'April', description,
       record_type: index === 0 ? 'opening_balance' : 'transaction', reported_balance: index === 0 ? '100.00' : null,
       account_id: account.id, account_code_snapshot: account.code, account_name_snapshot: account.name,
       department_id: division.id, department_name_snapshot: division.name, debit: '1.00', credit: '0.00',

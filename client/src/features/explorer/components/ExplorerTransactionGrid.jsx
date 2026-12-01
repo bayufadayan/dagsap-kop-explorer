@@ -1,7 +1,7 @@
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
 import { formatDate, formatMoney, formatRunningBalance } from "../helper/explorerFormat";
@@ -43,6 +43,9 @@ export default function ExplorerTransactionGrid({
   onInsert,
 }) {
   const gridRef = useRef(null);
+  const gridContainerRef = useRef(null);
+  const touchTimerRef = useRef(null);
+  const [insertOverlay, setInsertOverlay] = useState(null);
   useEffect(() => {
     if (!highlightId) return;
     const frame = requestAnimationFrame(() => {
@@ -54,6 +57,57 @@ export default function ExplorerTransactionGrid({
     });
     return () => cancelAnimationFrame(frame);
   }, [highlightId]);
+
+  useEffect(() => () => window.clearTimeout(touchTimerRef.current), []);
+
+  function showInsertOverlayForRow(rowElement, pointerType = "mouse") {
+    const container = gridContainerRef.current;
+    const rowId = rowElement?.getAttribute("row-id");
+    const data = rowId ? gridRef.current?.api.getRowNode(rowId)?.data : null;
+    const insertGap = insertGaps?.find((gap) => gap.above_id === data?.id);
+
+    if (!insertGap || !rowElement || !container) {
+      window.clearTimeout(touchTimerRef.current);
+      setInsertOverlay(null);
+      return;
+    }
+
+    const nextOverlay = {
+      gap: insertGap,
+      date: data.transaction_date,
+      top: rowElement.getBoundingClientRect().bottom - container.getBoundingClientRect().top,
+    };
+    setInsertOverlay((current) =>
+      current?.gap.above_id === insertGap.above_id && current.top === nextOverlay.top
+        ? current
+        : nextOverlay,
+    );
+
+    window.clearTimeout(touchTimerRef.current);
+    touchTimerRef.current =
+      pointerType === "touch"
+        ? window.setTimeout(() => setInsertOverlay(null), 5000)
+        : null;
+  }
+
+  function handlePointerMove(event) {
+    if (event.target.closest?.(".explorer-insert-overlay")) return;
+    const rowElement = event.target.closest?.(".ag-row");
+    showInsertOverlayForRow(rowElement, event.pointerType);
+  }
+
+  function handlePointerLeave(event) {
+    if (event.pointerType === "touch") return;
+    if (event.relatedTarget?.closest?.(".explorer-insert-overlay")) return;
+    window.clearTimeout(touchTimerRef.current);
+    setInsertOverlay(null);
+  }
+
+  function handleInsertButtonPointerLeave(event) {
+    if (event.relatedTarget?.closest?.(".ag-row")) return;
+    window.clearTimeout(touchTimerRef.current);
+    setInsertOverlay(null);
+  }
   const moneyColumns = ["debit", "credit", "running_balance", "reported_balance"];
   const columns = [
     {
@@ -64,21 +118,20 @@ export default function ExplorerTransactionGrid({
       resizable: false,
       width: 82,
       suppressKeyboardEvent: ({ event }) => allowsNativeTab(event),
-      cellRenderer: ({ data }) => (
-        <div className="explorer-grid-row-actions">
-        <button
-          type="button"
-          className="explorer-row-detail"
-          aria-label={`Lihat detail ${data.description || "transaksi"}`}
-          onClick={() => onDetail(data.id)}
-        >
-          Lihat <ChevronRight size={13} />
-        </button>
-        {insertGaps?.find((gap) => gap.above_id === data.id) && (
-          <ExplorerInsertButton gap={insertGaps.find((gap) => gap.above_id === data.id)} date={data.transaction_date} onInsert={onInsert} />
-        )}
-        </div>
-      ),
+      cellRenderer: ({ data }) => {
+        return (
+          <div className="explorer-grid-row-actions">
+            <button
+              type="button"
+              className="explorer-row-detail"
+              aria-label={`Lihat detail ${data.description || "transaksi"}`}
+              onClick={() => onDetail(data.id)}
+            >
+              Lihat <ChevronRight size={13} />
+            </button>
+          </div>
+        );
+      },
     },
     ...EXPLORER_COLUMNS.map(({ key, label }) => ({
       colId: key,
@@ -144,7 +197,26 @@ export default function ExplorerTransactionGrid({
   }
 
   return (
-    <div className="explorer-grid">
+    <div
+      className="explorer-grid"
+      ref={gridContainerRef}
+      onPointerMove={handlePointerMove}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "touch" || event.target.closest?.(".explorer-insert-overlay")) return;
+        showInsertOverlayForRow(event.target.closest?.(".ag-row"), event.pointerType);
+      }}
+      onPointerLeave={handlePointerLeave}
+    >
+      {insertOverlay && (
+        <div className="explorer-insert-overlay" style={{ top: insertOverlay.top }}>
+          <ExplorerInsertButton
+            gap={insertOverlay.gap}
+            date={insertOverlay.date}
+            onInsert={onInsert}
+            onPointerLeave={handleInsertButtonPointerLeave}
+          />
+        </div>
+      )}
       <AgGridReact
         ref={gridRef}
         theme={theme}
@@ -155,6 +227,15 @@ export default function ExplorerTransactionGrid({
         rowClassRules={{
           "explorer-grid-opening": ({ data }) => data.record_type === "opening_balance",
           "explorer-grid-new": ({ data }) => data.id === highlightId,
+        }}
+        onCellFocused={(event) => {
+          if (!Number.isInteger(event.rowIndex)) return;
+          const row = event.api.getDisplayedRowAtIndex(event.rowIndex);
+          if (!row?.data) return;
+          const rowElement = document.querySelector(
+            `.explorer-grid .ag-row[row-id="${CSS.escape(row.data.id)}"]`,
+          );
+          if (rowElement) showInsertOverlayForRow(rowElement);
         }}
         domLayout="autoHeight"
         overlayNoRowsTemplate="<span>Tidak ada transaksi yang cocok dengan filter.</span>"

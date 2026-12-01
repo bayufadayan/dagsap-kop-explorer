@@ -1,5 +1,5 @@
 .explorer-table-panel {
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid var(--kop-line);
   border-radius: var(--kop-radius-surface);
   background: var(--kop-paper);
@@ -207,6 +207,7 @@
 }
 
 .explorer-grid {
+  position: relative;
   width: 100%;
   font-variant-numeric: tabular-nums;
 }

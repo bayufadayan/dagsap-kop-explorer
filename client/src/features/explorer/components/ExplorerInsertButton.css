@@ -1,22 +1,104 @@
 .explorer-insert-button {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 28px;
-  height: 24px;
+  height: 28px;
   padding: 0;
-  border: 1px solid #a8bcae;
-  border-radius: 4px;
-  background: #edf4ee;
-  color: #2d6541;
+  border: 1px solid #087c43;
+  border-radius: 50%;
+  background: #fff;
+  color: #087c43;
+  transform: translateY(-50%);
+  pointer-events: auto;
 }
 
-.explorer-insert-button:hover { background: #dcebe0; }
-.explorer-insert-button:focus-visible { outline: 2px solid #2d6541; outline-offset: 2px; }
+.explorer-insert-button:hover { background: #e7f1e9; }
+.explorer-insert-button:focus-visible { outline: 2px solid #087c43; outline-offset: 2px; }
 
 .explorer-grid-row-actions {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+}
+
+.explorer-insert-overlay {
+  position: absolute;
+  z-index: 8;
+  left: -28px;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.explorer-insert-overlay::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 28px;
+  border-top: 2px solid #087c43;
+  content: "";
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .explorer-insert-overlay {
+    left: -16px;
+  }
+
+  .explorer-insert-overlay::before {
+    left: 16px;
+  }
+
+  .explorer-insert-button {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  .explorer-insert-overlay {
+    left: -16px;
+  }
+
+  .explorer-insert-overlay::before {
+    left: 16px;
+  }
+
+  .explorer-insert-button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+  }
+
+  .explorer-insert-button::before {
+    position: absolute;
+    top: 14px;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    border: 1px solid #087c43;
+    border-radius: 50%;
+    background: #fff;
+    content: "";
+  }
+
+  .explorer-insert-button > svg {
+    position: absolute;
+    top: 15px;
+    left: 1px;
+  }
+
+  .explorer-insert-button:hover {
+    background: transparent;
+  }
+
+  .explorer-insert-button:hover::before {
+    background: #e7f1e9;
+  }
 }
