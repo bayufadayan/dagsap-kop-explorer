@@ -23,6 +23,27 @@
   min-width: 0;
 }
 
+.floating-home-link {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--kop-line);
+  border-radius: var(--kop-radius-control);
+  background: var(--kop-paper);
+  color: var(--kop-green-dark);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.floating-home-link:hover { background: var(--kop-green-soft); }
+.floating-home-link:focus-visible { outline: 2px solid var(--kop-green); outline-offset: 2px; }
+
 .floating-workspace-account {
   display: flex;
   align-items: center;
@@ -426,6 +447,7 @@
 }
 
 @media (max-width: 680px) {
+  .floating-workspace-tools:has(.floating-home-link) { gap: 8px; }
   .floating-workspace-header {
     height: 88px;
     padding: 16px;

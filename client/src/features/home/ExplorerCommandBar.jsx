@@ -44,9 +44,9 @@ export default function ExplorerCommandBar({
           </span>
         ))}
         {section !== "data" && permissions.includes("explorer.sandbox") && (
-          <a href="/data-sementara">
+          <a href="/mode-sementara" target="_blank" rel="noopener noreferrer">
             <FlaskConical size={18} />
-            <span>Data sementara</span>
+            <span>Mode Sementara</span>
           </a>
         )}
         {section !== "settings" && showExport && permissions.includes("explorer.export") && (

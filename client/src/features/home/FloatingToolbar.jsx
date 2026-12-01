@@ -10,6 +10,7 @@ export default function FloatingToolbar({
   accountName,
   onAccount,
   accountPanel,
+  leadingAction,
 }) {
   const prefix = useId();
   const [collapsed, setCollapsed] = useState(false);
@@ -68,6 +69,7 @@ export default function FloatingToolbar({
         className={`floating-workspace-header${scrolled ? " is-scrolled" : ""}${collapsed ? " is-collapsed" : ""}`}
       >
         <div className="floating-workspace-tools">
+          {leadingAction}
           <nav
             className={`floating-toolbar${accountName ? " floating-toolbar-with-name" : ""}`}
             aria-label="Alat eksplorasi"

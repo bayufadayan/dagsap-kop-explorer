@@ -10,6 +10,7 @@ import {
   Download,
   FileSpreadsheet,
   Grid2X2,
+  House,
   LayoutGrid,
   Plus,
   Search,
@@ -356,6 +357,11 @@ export default function TemporaryExplorerPage({
     <main className="workspace-canvas">
       <FloatingToolbar
         tools={tools}
+        leadingAction={onWorkspace && (
+          <button type="button" className="floating-home-link" onClick={onWorkspace} aria-label="Kembali ke home">
+            <House size={19} />
+          </button>
+        )}
         accountLabel={onLogin ? "Login" : "Akun dan ruang kerja"}
         accountName={accountName}
         onAccount={onLogin || (!onWorkspace ? onBack : undefined)}
@@ -393,7 +399,7 @@ export default function TemporaryExplorerPage({
                 </p>
               </div>
               <span className="workspace-source">
-                <ShieldCheck size={16} /> Data sementara
+                <ShieldCheck size={16} /> Mode Sementara
               </span>
             </div>
             <form
