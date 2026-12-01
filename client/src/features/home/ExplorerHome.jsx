@@ -611,6 +611,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     <main className="workspace-canvas">
       <FloatingToolbar
         tools={tools}
+        workspaceTitle={empty ? undefined : "KOP Explorer"}
         accountLabel="Akun"
         accountName={user?.actorLabel}
         accountPanel={
@@ -674,45 +675,44 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           />
         ) : (
           <>
-            <div className="workspace-context">
-              <div>
-                <h1 className="workspace-title">
-                  Data Explorer
-                  {canShowSummary ? ` (KOP ${filters.asal_kop} · ${selectedPeriod})` : ""}
-                </h1>
-                {canShowSummary && sourceFiles.length === 1 && (
-                  <p className="workspace-source-file">File Excel: {sourceFiles[0].filename}</p>
-                )}
-                {canShowSummary && sourceFiles.length > 1 && (
-                  <details className="workspace-source-files">
-                    <summary>{sourceFiles.length} file Excel</summary>
-                    <ul>
-                      {sourceFiles.map((file) => (
-                        <li key={file.id}>{file.filename}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {activeViewName && (
-                  <div className="kop-active-view">
-                    <Bookmark size={13} /> View aktif: {activeViewName}{" "}
-                    <button
-                      type="button"
-                      onClick={resetAppliedView}
-                      aria-label="Reset ke tampilan default"
-                      title="Reset ke tampilan default"
-                    >
-                      ×
-                    </button>
+            {(canShowSummary || activeViewName || user?.accessType === "share") && (
+              <div className="workspace-context">
+                <div>
+                  {canShowSummary && <p>KOP {filters.asal_kop} · {selectedPeriod}</p>}
+                  {canShowSummary && sourceFiles.length === 1 && (
+                    <p className="workspace-source-file">File Excel: {sourceFiles[0].filename}</p>
+                  )}
+                  {canShowSummary && sourceFiles.length > 1 && (
+                    <details className="workspace-source-files">
+                      <summary>{sourceFiles.length} file Excel</summary>
+                      <ul>
+                        {sourceFiles.map((file) => (
+                          <li key={file.id}>{file.filename}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                  {activeViewName && (
+                    <div className="kop-active-view">
+                      <Bookmark size={13} /> View aktif: {activeViewName}{" "}
+                      <button
+                        type="button"
+                        onClick={resetAppliedView}
+                        aria-label="Reset ke tampilan default"
+                        title="Reset ke tampilan default"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {user?.accessType === "share" && (
+                  <div className="workspace-source">
+                    <ShieldCheck size={15} /> Akses Tautan
                   </div>
                 )}
               </div>
-              {user?.accessType === "share" && (
-                <div className="workspace-source">
-                  <ShieldCheck size={15} /> Akses Tautan
-                </div>
-              )}
-            </div>
+            )}
             {user?.accessType === "share" && (
               <div className="alert alert-info small">
                 Akses penerima: {user.actorLabel}.{" "}

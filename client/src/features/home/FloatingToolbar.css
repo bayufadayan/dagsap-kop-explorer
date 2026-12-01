@@ -2,7 +2,12 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 40;
-  height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 116px;
+  padding: 28px;
   pointer-events: none;
   transition:
     height 140ms ease,
@@ -10,28 +15,65 @@
     border-color 140ms ease;
 }
 
+.floating-workspace-tools {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.floating-workspace-account {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: none;
+}
+
+.floating-workspace-title {
+  flex: none;
+  margin: 0 0 0 auto;
+  color: var(--kop-ink);
+  font-family: var(--kop-font-heading);
+  font-optical-sizing: auto;
+  font-size: clamp(22px, 2vw, 24px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.floating-workspace-header.is-collapsed .floating-workspace-title {
+  margin-left: 0;
+}
+
+.floating-workspace-header.is-collapsed .floating-workspace-account {
+  margin-left: auto;
+}
+
 .floating-workspace-header.is-scrolled {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 80px;
+  height: 68px;
   padding: 8px 28px;
   border-bottom: 1px solid var(--kop-line);
   background: var(--kop-paper);
   pointer-events: auto;
 }
 
+.floating-workspace-header.is-scrolled .floating-workspace-title {
+  font-size: clamp(20px, 1.8vw, 21px);
+}
+
 .floating-toolbar {
-  position: fixed;
-  top: 28px;
-  left: 28px;
+  position: relative;
   z-index: 40;
   pointer-events: auto;
   display: flex;
   gap: 8px;
   min-width: 0;
-  max-width: calc(100% - 124px);
+  max-width: 100%;
   padding: 8px;
   border: 1px solid var(--kop-line);
   border-radius: 24px;
@@ -46,7 +88,7 @@
   top: auto;
   left: auto;
   z-index: auto;
-  max-width: calc(100% - 124px);
+  max-width: 100%;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -107,9 +149,7 @@
 }
 
 .floating-account-wrap {
-  position: fixed;
-  top: 36px;
-  right: 28px;
+  position: relative;
   z-index: 40;
   pointer-events: auto;
   display: flex;
@@ -144,9 +184,6 @@
   background: var(--kop-green-soft);
 }
 
-.floating-toolbar-with-name {
-  max-width: calc(100% - 320px);
-}
 .floating-account-name {
   height: 44px;
   line-height: 44px;
@@ -374,35 +411,34 @@
 
 @media (max-width: 680px) {
   .floating-workspace-header {
+    height: 88px;
+    padding: 16px;
+    gap: 12px;
     transition-duration: 120ms;
+  }
+
+  .floating-workspace-account {
+    gap: 12px;
+  }
+
+  .floating-workspace-header:has(.floating-workspace-title) .floating-account-name {
+    display: none;
+  }
+
+  .floating-workspace-header:has(.floating-workspace-title) .floating-account-wrap.has-name {
+    padding-left: 0;
   }
 
   .floating-workspace-header.is-scrolled {
     gap: 8px;
-    height: 68px;
+    height: 60px;
     padding: 4px 16px;
   }
 
   .floating-toolbar {
-    top: 16px;
-    left: 16px;
-    max-width: calc(100% - 92px);
     gap: 6px;
     padding: 6px;
     border-radius: 20px;
-  }
-  .floating-toolbar-with-name {
-    max-width: calc(100% - 220px);
-  }
-  .floating-workspace-header.is-scrolled .floating-toolbar-with-name {
-    max-width: calc(100% - 220px);
-  }
-  .floating-workspace-header.is-scrolled .floating-toolbar {
-    max-width: calc(100% - 92px);
-  }
-  .floating-account-wrap {
-    top: 22px;
-    right: 16px;
   }
   .floating-account-name {
     max-width: 120px;

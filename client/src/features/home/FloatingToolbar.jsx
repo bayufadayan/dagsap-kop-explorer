@@ -1,10 +1,11 @@
 import "./FloatingToolbar.css";
 
 import { PanelLeftClose, PanelLeftOpen, UserRound, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 export default function FloatingToolbar({
   tools,
+  workspaceTitle,
   accountLabel = "Akun",
   accountName,
   onAccount,
@@ -14,6 +15,31 @@ export default function FloatingToolbar({
   const [collapsed, setCollapsed] = useState(false);
   const [openTarget, setOpenTarget] = useState(null);
   const [scrolled, setScrolled] = useState(false);
+  const titleRef = useRef(null);
+  const titleStart = useRef(null);
+  const titleAnimation = useRef(null);
+
+  useLayoutEffect(() => {
+    const title = titleRef.current;
+    const previousLeft = titleStart.current;
+    titleStart.current = null;
+    if (
+      !title ||
+      previousLeft === null ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+
+    const animation = title.animate(
+      [
+        { transform: `translateX(${previousLeft - title.getBoundingClientRect().left}px)` },
+        { transform: "translateX(0)" },
+      ],
+      { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    titleAnimation.current = animation;
+    return () => animation.cancel();
+  }, [collapsed]);
 
   useEffect(() => {
     function handleToggle(event) {
@@ -38,60 +64,77 @@ export default function FloatingToolbar({
 
   return (
     <>
-      <header className={`floating-workspace-header${scrolled ? " is-scrolled" : ""}`}>
-        <nav
-          className={`floating-toolbar${accountName ? " floating-toolbar-with-name" : ""}`}
-          aria-label="Alat eksplorasi"
-        >
-          <button
-            type="button"
-            className="floating-tool"
-            title={collapsed ? "Buka alat" : "Ciutkan alat"}
-            aria-label={collapsed ? "Buka alat" : "Ciutkan alat"}
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed(!collapsed)}
+      <header
+        className={`floating-workspace-header${scrolled ? " is-scrolled" : ""}${collapsed ? " is-collapsed" : ""}`}
+      >
+        <div className="floating-workspace-tools">
+          <nav
+            className={`floating-toolbar${accountName ? " floating-toolbar-with-name" : ""}`}
+            aria-label="Alat eksplorasi"
           >
-            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
-          </button>
-          {scrolled && <span className="floating-toolbar-brand">KOP Explorer</span>}
-          {!collapsed &&
-            tools.map(
-              ({ key, label, icon: Icon, panel, target, onClick, disabled, active, count }) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`floating-tool${active || openTarget === (target || `${prefix}-${key}`) ? " active" : ""}`}
-                  aria-label={label}
-                  title={label}
-                  disabled={disabled}
-                  onClick={onClick}
-                  popoverTarget={target || (panel ? `${prefix}-${key}` : undefined)}
-                  aria-expanded={
-                    panel || target ? openTarget === (target || `${prefix}-${key}`) : undefined
-                  }
-                >
-                  <Icon size={19} />
-                  {count > 0 && <span className="floating-tool-count">{count}</span>}
-                </button>
-              ),
+            <button
+              type="button"
+              className="floating-tool"
+              title={collapsed ? "Buka alat" : "Ciutkan alat"}
+              aria-label={collapsed ? "Buka alat" : "Ciutkan alat"}
+              aria-expanded={!collapsed}
+              onClick={() => {
+                titleStart.current = titleRef.current?.getBoundingClientRect().left ?? null;
+                titleAnimation.current?.cancel();
+                setCollapsed(!collapsed);
+              }}
+            >
+              {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+            </button>
+            {scrolled && !workspaceTitle && (
+              <span className="floating-toolbar-brand">KOP Explorer</span>
             )}
-        </nav>
-        <div className={`floating-account-wrap${accountName ? " has-name" : ""}`}>
-          {accountName && (
-            <span className="floating-account-name" title={accountName}>
-              {accountName}
-            </span>
-          )}
-          <button
-            type="button"
-            className="floating-account floating-tool"
-            title={accountLabel}
-            aria-label={accountLabel}
-            onClick={onAccount}
-            popoverTarget={accountPanel ? `${prefix}-account` : undefined}
-          >
-            <UserRound size={19} />
-          </button>
+            {!collapsed &&
+              tools.map(
+                ({ key, label, icon: Icon, panel, target, onClick, disabled, active, count }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`floating-tool${active || openTarget === (target || `${prefix}-${key}`) ? " active" : ""}`}
+                    aria-label={label}
+                    title={label}
+                    disabled={disabled}
+                    onClick={onClick}
+                    popoverTarget={target || (panel ? `${prefix}-${key}` : undefined)}
+                    aria-expanded={
+                      panel || target ? openTarget === (target || `${prefix}-${key}`) : undefined
+                    }
+                  >
+                    <Icon size={19} />
+                    {count > 0 && <span className="floating-tool-count">{count}</span>}
+                  </button>
+                ),
+              )}
+          </nav>
+        </div>
+        {workspaceTitle && (
+          <h1 ref={titleRef} className="floating-workspace-title">
+            {workspaceTitle}
+          </h1>
+        )}
+        <div className="floating-workspace-account">
+          <div className={`floating-account-wrap${accountName ? " has-name" : ""}`}>
+            {accountName && (
+              <span className="floating-account-name" title={accountName}>
+                {accountName}
+              </span>
+            )}
+            <button
+              type="button"
+              className="floating-account floating-tool"
+              title={accountLabel}
+              aria-label={accountLabel}
+              onClick={onAccount}
+              popoverTarget={accountPanel ? `${prefix}-account` : undefined}
+            >
+              <UserRound size={19} />
+            </button>
+          </div>
         </div>
       </header>
       {tools

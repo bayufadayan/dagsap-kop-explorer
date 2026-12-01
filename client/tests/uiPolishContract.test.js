@@ -44,13 +44,13 @@ test("responsive command bar, visible amounts and reduced motion have style guar
 test("floating tools become a navbar only after scrolling", async () => {
   const toolbar = await source("features/home/FloatingToolbar.jsx");
   const styles = await source("features/home/FloatingToolbar.css");
-  const header = toolbar.match(/<header className=\{`floating-workspace-header[\s\S]*?`\}>([\s\S]*?)<\/header>/);
+  const header = toolbar.match(/<header\s+className=\{`floating-workspace-header[\s\S]*?`\}\s*>([\s\S]*?)<\/header>/);
 
   assert.ok(header, "toolbar and account should share a header wrapper");
   assert.match(toolbar, /window\.scrollY\s*>\s*24/);
   assert.match(header[1], /<nav[\s\S]*className=\{`floating-toolbar/);
   assert.match(header[1], /className=\{`floating-account-wrap/);
-  assert.match(header[1], /scrolled && <span className="floating-toolbar-brand">KOP Explorer<\/span>/);
+  assert.match(header[1], /scrolled && !workspaceTitle &&\s*\(\s*<span className="floating-toolbar-brand">KOP Explorer<\/span>/);
   assert.match(styles, /\.floating-workspace-header\s*\{[^}]*position:\s*fixed/s);
   assert.match(styles, /\.floating-toolbar\s*\{[^}]*pointer-events:\s*auto/s);
   assert.match(styles, /\.floating-account-wrap\s*\{[^}]*pointer-events:\s*auto/s);
