@@ -84,6 +84,10 @@ test(
           'audit.view',
         ],
       };
+      for (const code of actor.permissions) {
+        const permission = await db.permissions.create({ id: randomUUID(), code, name: code, can_assign_to_share: false, created_at: now });
+        await db.user_permissions.create({ id: randomUUID(), user_id: userId, permission_id: permission.id, created_at: now });
+      }
       const account = await db.accounts.create({
         id: randomUUID(),
         code: 'RESET-TEST',

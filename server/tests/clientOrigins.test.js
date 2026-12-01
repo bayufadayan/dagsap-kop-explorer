@@ -23,7 +23,25 @@ test('CORS and CSRF use the same configured origins and reject other sites', () 
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     cwd: new URL('..', import.meta.url),
     encoding: 'utf8',
-    env: { ...process.env, NODE_ENV: 'production', DATABASE_NAME: 'test', DATABASE_USER: 'test', DATABASE_PASSWORD: '', SESSION_COOKIE_SECURE: 'true' },
+    env: { ...process.env, NODE_ENV: 'production', DATABASE_NAME: 'test', DATABASE_USER: 'test', DATABASE_PASSWORD: '', SESSION_COOKIE_SECURE: 'true', CLIENT_ORIGIN: 'https://kop.spid-dagsap.com,https://dagsap-kop-explorer.vercel.app' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('configured client origin is used by CORS and CSRF instead of default origins', () => {
+  const script = `
+    import assert from 'node:assert/strict';
+    import { clientOrigins } from './src/config/clientOrigins.js';
+    import { enforceCsrf } from './src/middlewares/csrfProtection.js';
+    assert.deepEqual(clientOrigins, ['https://client.example.com']);
+    const req = { method: 'POST', cookies: { kop_csrf: 'token' }, get(name) { return name === 'origin' ? 'https://client.example.com' : 'token'; } };
+    let result;
+    enforceCsrf(req, {}, (error) => { result = error || null; });
+    assert.equal(result, null);
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: new URL('..', import.meta.url), encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: 'production', DATABASE_NAME: 'test', DATABASE_USER: 'test', DATABASE_PASSWORD: '', SESSION_COOKIE_SECURE: 'true', CLIENT_ORIGIN: 'https://client.example.com' },
   });
   assert.equal(result.status, 0, result.stderr);
 });

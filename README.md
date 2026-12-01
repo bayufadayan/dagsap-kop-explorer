@@ -43,7 +43,7 @@ cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-Edit `server/.env`: `DATABASE_NAME`, `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, `CLIENT_ORIGIN` (default `http://localhost:5173`). Di Windows tanpa `cp`, salin file melalui File Explorer.
+Edit `server/.env`: `DATABASE_NAME`, `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, dan `CLIENT_ORIGIN` jika alamat frontend berbeda dari bawaan. Untuk beberapa origin, pisahkan dengan koma; production hanya menerima HTTPS. Di Windows tanpa `cp`, salin file melalui File Explorer.
 
 Untuk development, `SESSION_COOKIE_SECURE=false` diperbolehkan. Di production set true dan gunakan HTTPS (termasuk reverse proxy yang sesuai).
 

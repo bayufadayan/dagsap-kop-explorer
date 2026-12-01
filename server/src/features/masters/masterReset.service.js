@@ -4,6 +4,7 @@ import { Op, Transaction } from 'sequelize';
 import { z } from 'zod';
 
 import { db, sequelize } from '../../config/database.js';
+import { env } from '../../config/env.js';
 import { AppError } from '../../shared/AppError.js';
 import { normalizeOrigin } from '../../shared/originScope.js';
 import { getSessionActor } from '../access/session.service.js';
@@ -18,10 +19,15 @@ export function assertMasterResetAccess(actor, type) {
     throw new AppError('Reset memerlukan permission jenis master dan akses seluruh Asal KOP', 403, 'FORBIDDEN');
 }
 
-export function analyzeResetConflicts(type, data) {
+function isExpiredDraft(batch, cutoff) {
+  return batch.status === 'review' && cutoff && batch.updated_at && new Date(batch.updated_at) < new Date(cutoff);
+}
+
+export function analyzeResetConflicts(type, data, actor = { permissions: [] }, cutoff = null) {
   const conflicts = [];
   const ids = new Set(data.masters.map((item) => item.id));
-  const names = new Set(data.masters.flatMap((item) => [item.name, ...(item.aliases || [])]).filter(Boolean).map(normalizeMasterName));
+  const identities = [...data.masters, ...data.revisions.filter((item) => ids.has(item.entity_id)).flatMap((item) => [item.before_data, item.after_data]).filter(Boolean)];
+  const names = new Set(identities.flatMap((item) => [item.name, ...(item.aliases || [])]).filter(Boolean).map(normalizeMasterName));
   const matches = (value) => value && names.has(normalizeMasterName(value));
   const uses = (row) => type === 'accounts' ? ids.has(row.account_id)
     : type === 'departments' ? ids.has(row.department_id)
@@ -48,12 +54,15 @@ export function analyzeResetConflicts(type, data) {
   if (views) conflicts.push(`${views} Saved View masih merujuk master ini.`);
   const batchesById = new Map(data.batches.map((batch) => [batch.id, batch]));
   const rollback = new Set(data.revisions.filter((row) => row.import_batch_id && !['rolled_back', 'cancelled', 'failed'].includes(batchesById.get(row.import_batch_id)?.status)).map((row) => row.import_batch_id));
-  if (rollback.size) conflicts.push(`${rollback.size} batch import masih membutuhkan riwayat master untuk rollback: ${[...rollback].map((id) => batchesById.get(id)?.filename || id).join(', ')}.`);
-  if (data.batches.some((batch) => ['processing', 'review'].includes(batch.status))) conflicts.push('Masih ada import dalam proses atau peninjauan. Selesaikan terlebih dahulu.');
+  if (rollback.size) {
+    const filenames = actor.permissions.includes('imports.history.view') ? `: ${[...rollback].map((id) => batchesById.get(id)?.filename || id).join(', ')}` : '';
+    conflicts.push(`${rollback.size} batch import masih membutuhkan riwayat master untuk rollback${filenames}.`);
+  }
+  if (data.batches.some((batch) => ['processing', 'review'].includes(batch.status) && !isExpiredDraft(batch, cutoff))) conflicts.push('Masih ada import dalam proses atau peninjauan. Selesaikan terlebih dahulu.');
   return conflicts;
 }
 
-async function collect(type, transaction, lock) {
+async function collect(type, transaction, lock, actor, cutoff) {
   const options = { transaction, raw: true, ...(lock ? { lock: transaction.LOCK.UPDATE } : {}) };
   const mapping = MASTER_TYPES[type];
   const masters = await db[mapping.model].findAll(options);
@@ -64,8 +73,8 @@ async function collect(type, transaction, lock) {
   const jsonPath = sequelize.literal(`'$.${referenceColumn}'`);
   const revisionWhere = transactionColumn ? { [Op.or]: ['before_data', 'after_data'].map((field) => sequelize.where(sequelize.fn('JSON_UNQUOTE', sequelize.fn('JSON_EXTRACT', sequelize.col(field), jsonPath)), { [Op.in]: ids })) } : {};
   const [revisions, batches, transactions, pics, users, revisionValues, savedViews] = await Promise.all([
-    db.master_revisions.findAll({ ...options, where: { entity_type: mapping.entityType }, attributes: ['id', 'version', 'entity_id', 'import_batch_id', 'compensates_revision_id'] }),
-    db.import_batches.findAll({ ...options, attributes: ['id', 'status', 'asal_kop', 'filename'] }),
+    db.master_revisions.findAll({ ...options, where: { entity_type: mapping.entityType }, attributes: ['id', 'version', 'entity_id', 'import_batch_id', 'compensates_revision_id', 'before_data', 'after_data'] }),
+    db.import_batches.findAll({ ...options, attributes: ['id', 'status', 'asal_kop', 'filename', 'updated_at'] }),
     ids.length ? db.transactions.findAll({ ...options, where: txWhere, attributes: ['id', referenceColumn, 'deleted_at'] }) : [],
     type === 'departments' && ids.length ? db.pic_mappings.findAll({ ...options, where: { department_id: { [Op.in]: ids } }, attributes: ['id', 'department_id'] }) : [],
     type === 'kop-origins' && ids.length ? db.users.findAll({ ...options, attributes: ['id', 'origin_scope'] }) : [],
@@ -74,7 +83,7 @@ async function collect(type, transaction, lock) {
   ]);
   const transactionRevisions = revisionValues.map((row) => ({ id: row.id, before_data: { [referenceColumn]: row.before_data }, after_data: { [referenceColumn]: row.after_data } }));
   const data = { masters, revisions, batches, transactions, pics, users, transactionRevisions, savedViews };
-  return { ...data, conflicts: analyzeResetConflicts(type, data) };
+  return { ...data, conflicts: analyzeResetConflicts(type, data, actor, cutoff) };
 }
 
 function digest(data) {
@@ -84,9 +93,10 @@ function digest(data) {
 export async function previewMasterReset(actor, input) {
   const { type } = masterResetPreviewSchema.parse(input);
   assertMasterResetAccess(actor, type);
-  const data = await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ }, (transaction) => collect(type, transaction, false));
+  const cutoff = new Date(Date.now() - env.IMPORT_DRAFT_RETENTION_DAYS * 86400000).toISOString();
+  const data = await sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ }, (transaction) => collect(type, transaction, false, actor, cutoff));
   const id = randomUUID();
-  const state = { type, digest: digest(data), conflicts: data.conflicts, counts: { masters: data.masters.length, revisions: data.revisions.length }, expires_at: new Date(Date.now() + 600000).toISOString(), state: 'preview' };
+  const state = { type, cutoff, digest: digest(data), conflicts: data.conflicts, counts: { masters: data.masters.length, revisions: data.revisions.length, expired_drafts: data.batches.filter((batch) => isExpiredDraft(batch, cutoff)).length }, expires_at: new Date(Date.now() + 600000).toISOString(), state: 'preview' };
   await db.access_audit_logs.create({ id, event_type: 'masters.reset.preview', performed_by_user_id: actor.userId, access_session_id: actor.accessSessionId, actor_label_snapshot: actor.actorLabel, after_data: state, created_at: new Date() });
   return { preview_id: id, ...state };
 }
@@ -104,8 +114,10 @@ export async function executeMasterReset(actor, input, requestId) {
       if (!currentActor || currentActor.userId !== actor.userId) throw new AppError('Sesi tidak berlaku lagi.', 403, 'FORBIDDEN');
       assertMasterResetAccess(currentActor, masterResetTypeSchema.parse(state.type));
       if (Date.parse(state.expires_at) <= Date.now() || state.conflicts.length) throw new AppError('Preview kedaluwarsa atau masih memiliki konflik.', 409, 'MASTER_RESET_CONFLICT');
-      const data = await collect(state.type, transaction, true);
+      const data = await collect(state.type, transaction, true, currentActor, state.cutoff);
       if (data.conflicts.length || digest(data) !== state.digest) throw new AppError('Data berubah. Buat preview reset baru.', 409, 'MASTER_RESET_CHANGED');
+      const expiredDraftIds = data.batches.filter((batch) => isExpiredDraft(batch, state.cutoff)).map((batch) => batch.id);
+      if (expiredDraftIds.length) await db.import_batches.update({ status: 'cancelled', updated_at: new Date() }, { where: { id: { [Op.in]: expiredDraftIds }, status: 'review' }, transaction });
       const ids = data.revisions.map((item) => item.id);
       if (ids.length) {
         const external = await db.master_revisions.count({ where: { compensates_revision_id: { [Op.in]: ids }, id: { [Op.notIn]: ids } }, transaction });

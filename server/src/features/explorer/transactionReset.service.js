@@ -10,6 +10,7 @@ import {
   normalizeOrigin,
   originScopeWhere,
 } from '../../shared/originScope.js';
+import { getSessionActor } from '../access/session.service.js';
 import { collectResetTargets, deleteResetTargets } from './transactionReset.repository.js';
 import { executeResetSchema, resetScopeSchema } from './transactionReset.validation.js';
 
@@ -153,6 +154,11 @@ export async function executeTransactionReset(actor, input, requestId) {
       { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ },
       async (transaction) => {
         workTransaction = transaction;
+        const session = await db.access_sessions.findByPk(actor.accessSessionId, { transaction, lock: transaction.LOCK.UPDATE });
+        const currentActor = await getSessionActor(session, false, transaction);
+        if (!currentActor || currentActor.userId !== actor.userId)
+          throw new AppError('Sesi tidak berlaku lagi.', 403, 'FORBIDDEN');
+        assertResetScope(currentActor, previous.scope);
         const targets = await collectResetTargets(previous.scope, transaction, true);
         const current = snapshot(targets);
         if (targets.conflicts.length || current.digest !== previous.digest)

@@ -15,6 +15,12 @@ const actor = {
 function fixture(t) {
   const audit = new Map();
   const writes = [];
+  const session = { id: actor.accessSessionId, user_id: actor.userId, access_type: 'user', expires_at: new Date(Date.now() + 60000), revoked_at: null };
+  const currentPermissions = [...actor.permissions];
+  t.mock.method(db.access_sessions, 'findByPk', async () => session);
+  t.mock.method(db.users, 'findByPk', async () => ({ id: actor.userId, display_name: actor.actorLabel, is_active: true, origin_scope: null }));
+  t.mock.method(db.user_permissions, 'findAll', async () => currentPermissions.map((code) => ({ permission_id: code })));
+  t.mock.method(db.permissions, 'findAll', async () => currentPermissions.map((code) => ({ code })));
   const tables = {
     reports: [{ id: 'report', year: 2026, month: 4 }],
     import_batches: [
@@ -76,8 +82,26 @@ function fixture(t) {
     Object.assign(row, structuredClone(values));
     return [1];
   });
-  return { tables, audit, writes };
+  return { tables, audit, writes, session, currentPermissions };
 }
+
+test('reset refuses a session revoked after the request was authenticated', async (t) => {
+  const { previewTransactionReset, executeTransactionReset } = await import('../src/features/explorer/transactionReset.service.js');
+  const { tables, session } = fixture(t);
+  const preview = await previewTransactionReset(actor, { mode: 'all' });
+  session.revoked_at = new Date();
+  await assert.rejects(() => executeTransactionReset(actor, { preview_id: preview.preview_id, confirmation: 'RESET' }, 'test'), (error) => error.code === 'FORBIDDEN');
+  assert.equal(tables.transactions.length, 1);
+});
+
+test('reset refuses permission revoked after the request was authenticated', async (t) => {
+  const { previewTransactionReset, executeTransactionReset } = await import('../src/features/explorer/transactionReset.service.js');
+  const { tables, currentPermissions } = fixture(t);
+  const preview = await previewTransactionReset(actor, { mode: 'all' });
+  currentPermissions.splice(currentPermissions.indexOf('transactions.reset.all'), 1);
+  await assert.rejects(() => executeTransactionReset(actor, { preview_id: preview.preview_id, confirmation: 'RESET' }, 'test'), (error) => error.code === 'FORBIDDEN');
+  assert.equal(tables.transactions.length, 1);
+});
 
 test('reset removes targets atomically, preserves masters, and returns the same result on replay', async (t) => {
   const { previewTransactionReset, executeTransactionReset } =
