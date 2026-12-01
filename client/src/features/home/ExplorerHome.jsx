@@ -66,6 +66,7 @@ import ExplorerCommandBar from "./ExplorerCommandBar";
 import ExplorerEmptyState from "./ExplorerEmptyState";
 import FloatingToolbar from "./FloatingToolbar";
 import FloatingToolPanel from "./FloatingToolPanel";
+import { MULTI_FILTER_KEYS, selectedValues, updateMultiFilter } from "./helper/multiSelectFilters";
 import { readOriginPeriod, serializePeriodFilters, writeOriginPeriod } from "./helper/originPeriod";
 import OriginPeriodSelector from "./OriginPeriodSelector";
 import OriginTabs from "./OriginTabs";
@@ -311,11 +312,19 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function changeFilter(name, value) {
-    if (name === "asal_kop") {
-      let saved = { year: "", months: [] };
-      try { if (value) saved = readOriginPeriod(window.localStorage, periodActor, value); } catch { /* Storage unavailable. */ }
-      setFilters((previous) => ({ ...previous, asal_kop: value, year: saved.year, month: "", months: saved.months }));
-    } else if (name === "month") {
+    if (MULTI_FILTER_KEYS[name]) {
+      const values = Array.isArray(value) ? value : value ? [value] : [];
+      if (name === "asal_kop") {
+        const origin = values.length === 1 ? values[0] : "";
+        let saved = { year: "", months: [] };
+        try { if (origin) saved = readOriginPeriod(window.localStorage, periodActor, origin); } catch { /* Storage unavailable. */ }
+        setFilters((previous) => ({ ...updateMultiFilter(previous, name, values), year: saved.year, month: "", months: saved.months }));
+      } else setFilters((previous) => updateMultiFilter(previous, name, values));
+      setPage(1);
+      setActiveViewName("");
+      return;
+    }
+    if (name === "month") {
       setFilters((previous) => ({ ...previous, month: "", months: value ? [Number(value)] : [] }));
     } else {
       setFilters((previous) => ({ ...previous, [name]: value }));
@@ -409,7 +418,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function drillIntoChart(selection) {
-    const next = { ...filters, ...selection };
+    let next = { ...filters, ...selection };
+    for (const key of Object.keys(MULTI_FILTER_KEYS)) {
+      if (Object.hasOwn(selection, key)) next = updateMultiFilter(next, key, selection[key] ? [selection[key]] : []);
+    }
     if (selection.date_from) {
       next.date_from =
         filters.date_from && filters.date_from > selection.date_from
@@ -510,8 +522,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     q: "Pencarian",
   };
   const filterItems = Object.entries(filters)
-    .filter(([key, value]) => key !== "months" && value !== "" && value != null)
+    .filter(([key, value]) => key !== "months" && value !== "" && value != null && (!Array.isArray(value) || value.length))
     .map(([key, value]) => {
+      const singleKey = Object.keys(MULTI_FILTER_KEYS).find((name) => MULTI_FILTER_KEYS[name] === key);
+      if (singleKey) return { key: singleKey, label: `${filterLabels[singleKey]}: ${value.length} dipilih` };
       let text = value;
       if (key === "month") text = formatMonth(Number(value));
       if (key === "department_id")
@@ -579,9 +593,9 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       wide: true,
       disabled: !canView || empty,
       active:
-        DATA_FILTERS.some((key) => Boolean(filters[key])) || Object.keys(columnFilters).length > 0,
+        DATA_FILTERS.some((key) => Array.isArray(filters[key]) ? filters[key].length > 0 : Boolean(filters[key])) || Object.keys(columnFilters).length > 0,
       count:
-        DATA_FILTERS.filter((key) => Boolean(filters[key])).length +
+        DATA_FILTERS.filter((key) => Array.isArray(filters[key]) ? filters[key].length > 0 : Boolean(filters[key])).length +
         Object.keys(columnFilters).length,
       panel: <ExplorerFilters {...filterControls} section="filters" />,
     },
@@ -837,7 +851,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                   error={optionsQuery.isError}
                   onRetry={() => optionsQuery.refetch()}
                   onChange={(value) => {
-                    if (value !== (filters.asal_kop || "")) changeFilter("asal_kop", value);
+                    if (value !== (filters.asal_kop || "") || selectedValues(filters, "asal_kop").length > 1) changeFilter("asal_kop", value);
                   }}
                 />
                 {filters.asal_kop && (

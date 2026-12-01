@@ -25,6 +25,11 @@ const filtersSchema = z
     date_from: z.union([z.literal(''), date]),
     date_to: z.union([z.literal(''), date]),
     record_type: z.enum(['', 'transaction', 'opening_balance']),
+    department_ids: z.array(savedViewIdSchema).max(100).optional(),
+    account_ids: z.array(savedViewIdSchema).max(100).optional(),
+    asal_kops: z.array(z.string().trim().min(1).max(150)).max(100).optional(),
+    depo_cabangs: z.array(z.string().trim().min(1).max(150)).max(100).optional(),
+    record_types: z.array(z.enum(['transaction', 'opening_balance'])).max(100).optional(),
     q: z.string().max(150),
     column_filters: columnFiltersSchema.optional(),
   })

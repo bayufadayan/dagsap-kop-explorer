@@ -21,6 +21,7 @@ export default function FilterSearchSelect({
   onRetry,
   serverSearch = false,
   selectedLabel: displayLabel,
+  multiple = false,
 }) {
   const generatedId = useId();
   const id = externalId || generatedId;
@@ -30,8 +31,9 @@ export default function FilterSearchSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(-1);
-  const selected = options.find(([key]) => String(key) === String(value));
-  const selectedLabel = displayLabel || selected?.[1] || (value ? String(value) : empty || "");
+  const selectedValues = multiple ? (Array.isArray(value) ? value : []) : [];
+  const selected = options.find(([key]) => String(key) === String(multiple ? selectedValues[0] : value));
+  const selectedLabel = displayLabel || (multiple && selectedValues.length > 1 ? `${selectedValues.length} dipilih` : selected?.[1]) || (!multiple && value ? String(value) : empty || "");
   const choices = [
     ...(empty && (!serverSearch || !search.trim()) ? [["", empty]] : []),
     ...options,
@@ -105,6 +107,12 @@ export default function FilterSearchSelect({
   }
 
   function choose(key) {
+    if (multiple) {
+      const item = String(key);
+      if (item && selectedValues.length >= 100 && !selectedValues.includes(item)) return;
+      onChange(!item ? [] : selectedValues.includes(item) ? selectedValues.filter((value) => value !== item) : [...selectedValues, item]);
+      return;
+    }
     onChange(String(key));
     close();
   }
@@ -122,7 +130,7 @@ export default function FilterSearchSelect({
         type="button"
         disabled={disabled}
         aria-label={showLabel ? undefined : label}
-        className={`filter-search-control${open ? " is-open" : ""}${value ? " has-value" : ""}`}
+        className={`filter-search-control${open ? " is-open" : ""}${(multiple ? selectedValues.length : value) ? " has-value" : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-invalid={invalid}
@@ -196,7 +204,7 @@ export default function FilterSearchSelect({
               }}
             />
           </div>
-          <div id={`${id}-list`} role="listbox" aria-label={`Pilihan ${label}`}>
+          <div id={`${id}-list`} role="listbox" aria-label={`Pilihan ${label}`} aria-multiselectable={multiple || undefined}>
             {!loading &&
               !error &&
               visible.map(([key, text], index) => (
@@ -205,14 +213,15 @@ export default function FilterSearchSelect({
                   id={`${id}-option-${index}`}
                   key={String(key)}
                   role="option"
-                  aria-selected={String(key) === String(value)}
+                  aria-disabled={multiple && selectedValues.length >= 100 && key !== "" && !selectedValues.includes(String(key)) || undefined}
+                  aria-selected={multiple ? (key === "" ? selectedValues.length === 0 : selectedValues.includes(String(key))) : String(key) === String(value)}
                   className={active === index ? "is-active" : undefined}
                   tabIndex={-1}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(key)}
                 >
                   <span>{text}</span>
-                  {String(key) === String(value) && <Check size={16} aria-hidden="true" />}
+                  {multiple ? <span className={`filter-search-checkbox${(key === "" ? !selectedValues.length : selectedValues.includes(String(key))) ? " is-checked" : ""}`} aria-hidden="true">{(key === "" ? !selectedValues.length : selectedValues.includes(String(key))) && <Check size={13} />}</span> : String(key) === String(value) && <Check size={16} aria-hidden="true" />}
                 </button>
               ))}
           </div>
@@ -231,6 +240,7 @@ export default function FilterSearchSelect({
           {matches.length > visible.length && (
             <p>Menampilkan 100 pilihan. Ketik untuk mempersempit pencarian.</p>
           )}
+          {multiple && selectedValues.length >= 100 && <p role="status">Maksimal 100 pilihan per filter.</p>}
         </div>
       )}
     </div>

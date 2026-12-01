@@ -5,11 +5,13 @@ export const DATA_FILTERS = [
   "asal_kop",
   "depo_cabang",
   "record_type",
+  "department_ids", "account_ids", "asal_kops", "depo_cabangs", "record_types",
 ];
 export const TEMPORARY_DATA_FILTERS = ["department", "account", "pic", "record_type", "validity"];
 
 export function clearFilterGroup(filters, keys) {
-  return { ...filters, ...Object.fromEntries(keys.map((key) => [key, ""])) };
+  const plural = ["department_ids", "account_ids", "asal_kops", "depo_cabangs", "record_types"];
+  return { ...filters, ...Object.fromEntries(keys.map((key) => [key, plural.includes(key) ? [] : ""])) };
 }
 
 export function validDateRange(dates) {

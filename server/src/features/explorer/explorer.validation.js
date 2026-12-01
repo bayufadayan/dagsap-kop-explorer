@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 const uuid = z.string().uuid();
+const jsonList = (item) => z.string().max(20000).transform((value, ctx) => {
+  try { return z.array(item).min(1).max(100).parse(JSON.parse(value)); }
+  catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Pilihan filter tidak valid' }); return z.NEVER; }
+});
 const columnFilter = (max) =>
   z.union([
     z.string().max(max),
@@ -56,6 +60,11 @@ const baseFiltersSchema = reportQuerySchema
     asal_kop: z.string().trim().min(1).max(150).optional(),
     depo_cabang: z.string().trim().min(1).max(150).optional(),
     record_type: z.enum(['transaction', 'opening_balance']).optional(),
+    department_ids: jsonList(uuid).optional(),
+    account_ids: jsonList(uuid).optional(),
+    asal_kops: jsonList(z.string().trim().min(1).max(150)).optional(),
+    depo_cabangs: jsonList(z.string().trim().min(1).max(150)).optional(),
+    record_types: jsonList(z.enum(['transaction', 'opening_balance'])).optional(),
     q: z.string().trim().max(150).optional(),
     column_filters: z
       .string()

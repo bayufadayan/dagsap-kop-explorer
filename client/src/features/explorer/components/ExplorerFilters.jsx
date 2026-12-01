@@ -3,6 +3,7 @@ import "./ExplorerFilters.css";
 import { ChevronDown, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useId } from "react";
 
+import { MULTI_FILTER_KEYS, selectedValues } from "../../home/helper/multiSelectFilters";
 import { formatMonth } from "../helper/explorerFormat";
 import DateRangeFields from "./DateRangeFields";
 import FilterSearchSelect from "./FilterSearchSelect";
@@ -25,7 +26,7 @@ export default function ExplorerFilters({
   inlineSearch = false,
 }) {
   const fieldsId = useId();
-  const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "months" && !(key === "month" && filters.months?.length) && value !== "").length
+  const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "months" && !(key === "month" && filters.months?.length) && (Array.isArray(value) ? value.length : value !== "")).length
     + (filters.months?.length ? 1 : 0);
   const years = [...new Set(reports.map((report) => report.year))].sort((a, b) => b - a);
   const availableMonths = [...new Set(reports.map((report) => report.month))].sort((a, b) => a - b);
@@ -163,7 +164,8 @@ export default function ExplorerFilters({
                 <FilterSearchSelect
                   key={field.key}
                   label={field.label}
-                  value={filters[field.key]}
+                  value={MULTI_FILTER_KEYS[field.key] ? selectedValues(filters, field.key) : filters[field.key]}
+                  multiple={Boolean(MULTI_FILTER_KEYS[field.key])}
                   selectedLabel={field.key === "month" && filters.months?.length > 1
                     ? filters.months.map(formatMonth).join(", ")
                     : undefined}

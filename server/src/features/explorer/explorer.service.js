@@ -93,7 +93,8 @@ function hasDetailFilters(filters = {}) {
       'date_from',
       'date_to',
       'depo_cabang',
-    ].some((key) => filters[key])
+      'department_ids', 'account_ids', 'depo_cabangs', 'record_types',
+    ].some((key) => Array.isArray(filters[key]) ? filters[key].length : filters[key])
   );
 }
 
@@ -213,6 +214,21 @@ function filterConditions(filters) {
     where.depo_cabang =
       filters.depo_cabang === '__belum_diisi__' ? null : filters.depo_cabang;
   if (filters.record_type) where.record_type = filters.record_type;
+  for (const [key, column, nullable] of [
+    ['department_ids', 'department_id', false], ['account_ids', 'account_id', false],
+    ['asal_kops', 'asal_kop', true], ['depo_cabangs', 'depo_cabang', true],
+    ['record_types', 'record_type', false],
+  ]) {
+    const values = filters[key];
+    if (!values?.length) continue;
+    const hasNull = nullable && values.includes('__belum_diisi__');
+    const selected = values.filter((value) => value !== '__belum_diisi__');
+    const condition = hasNull ? { [Op.or]: [{ [Op.in]: selected }, { [Op.is]: null }] } : { [Op.in]: selected };
+    if (where[column] !== undefined) {
+      where[Op.and] ||= [];
+      where[Op.and].push({ [column]: condition });
+    } else where[column] = condition;
+  }
   if (filters.date_from || filters.date_to) {
     where.transaction_date = {};
     if (filters.date_from) where.transaction_date[Op.gte] = filters.date_from;
@@ -292,7 +308,8 @@ async function getRunningBalances(actor, pageRows, transaction) {
   const pageGroups = Map.groupBy(pageRows.filter((row) => row.asal_kop?.trim()), balanceGroupKey);
   if (pageGroups.size === 0) return balances;
 
-  const fixedOrigin = viewFilters(actor)?.asal_kop;
+  const fixedFilters = viewFilters(actor);
+  const fixedOrigin = fixedFilters?.asal_kop || (fixedFilters?.asal_kops?.length ? fixedFilters.asal_kops : null);
   if (fixedOrigin) {
     const groups = [...pageGroups.values()].map(([row]) => row);
     const scopeGaps = await explorerRepository.findRunningBalanceScopeGaps(groups, fixedOrigin, transaction);
@@ -350,7 +367,8 @@ async function insertionGapsForPage(actor, filters, rows, transaction) {
   if (!actor.permissions.includes('transactions.create') || hasDetailFilters(viewFilters(actor) || {}) || filters.sort_by !== 'transaction_date' || filters.sort_order !== 'asc' || rows.length < 2) return [];
   const groups = [...Map.groupBy(rows.filter((row) => row.asal_kop?.trim()), balanceGroupKey).values()].map(([row]) => row);
   if (!groups.length) return [];
-  const fixedOrigin = viewFilters(actor)?.asal_kop;
+  const fixedFilters = viewFilters(actor);
+  const fixedOrigin = fixedFilters?.asal_kop || (fixedFilters?.asal_kops?.length ? fixedFilters.asal_kops : null);
   const scopeGaps = fixedOrigin ? await explorerRepository.findRunningBalanceScopeGaps(groups, fixedOrigin, transaction) : [];
   const excluded = new Set(scopeGaps.map(balanceGroupKey));
   const completeGroups = groups.filter((group) => !excluded.has(balanceGroupKey(group)));

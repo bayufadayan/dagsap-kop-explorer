@@ -91,7 +91,7 @@ export function findRunningBalanceScopeGaps(groups, fixedOrigin, transaction) {
     where: {
       ...runningBalanceGroupConditions(groups),
       deleted_at: null,
-      asal_kop: { [Op.ne]: fixedOrigin },
+      asal_kop: Array.isArray(fixedOrigin) ? { [Op.notIn]: fixedOrigin } : { [Op.ne]: fixedOrigin },
     },
     attributes: ['report_id', 'asal_kop'],
     raw: true,

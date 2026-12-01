@@ -32,7 +32,9 @@ export function writeOriginPeriod(storage, actor, origin, period) {
 }
 
 export function serializePeriodFilters(filters) {
-  const params = Object.fromEntries(Object.entries(filters).filter(([key, value]) => key !== "months" && value !== ""));
+  const params = Object.fromEntries(Object.entries(filters)
+    .filter(([key, value]) => key !== "months" && value !== "" && (!Array.isArray(value) || value.length))
+    .map(([key, value]) => [key, Array.isArray(value) ? JSON.stringify(value) : value]));
   if (filters.months?.length) params.months = filters.months.join(",");
   return params;
 }

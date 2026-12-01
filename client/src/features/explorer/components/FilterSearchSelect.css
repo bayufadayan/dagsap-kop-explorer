@@ -141,6 +141,20 @@
   color: #075c30;
   font-weight: 700;
 }
+.filter-search-checkbox {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #738c7b;
+  border-radius: 4px;
+}
+.filter-search-checkbox.is-checked {
+  border-color: #08773e;
+  background: #08773e;
+  color: #fff;
+}
 .filter-search-results p {
   margin: 0;
   padding: 10px 11px;
