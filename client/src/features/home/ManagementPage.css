@@ -1,0 +1,33 @@
+.management-page {
+  min-height: 100dvh;
+  padding: 32px 24px;
+}
+
+.management-page-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.management-page-back {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: var(--kop-green-dark);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.management-page-back:hover { text-decoration: underline; }
+
+.management-page-content > .explorer-modal-card,
+.management-page-content > .master-panel {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  box-shadow: none;
+}
+
+.management-page-content .explorer-modal-body,
+.management-page-content .master-panel {
+  overflow: visible;
+}

@@ -20,6 +20,7 @@
 }
 
 .kop-command-bar button,
+.kop-command-bar a,
 .kop-command-disabled {
   min-height: 44px;
   flex: none;
@@ -35,6 +36,7 @@
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .kop-command-bar button {
@@ -42,6 +44,7 @@
 }
 
 .kop-command-bar button:hover,
+.kop-command-bar a:hover,
 .kop-command-bar button:active,
 .kop-command-bar button.kop-command-active {
   border-color: #a8c9b3;

@@ -17,15 +17,9 @@ import { getResetModes } from "../explorer/helper/resetState";
 export default function ExplorerCommandBar({
   user,
   onImport,
-  onSandbox,
   onExport,
-  onTrash,
-  onRollback,
-  onReset,
   onShares,
   onViews,
-  onSettings,
-  onAccess,
   showExport = true,
   section = "all",
 }) {
@@ -50,10 +44,10 @@ export default function ExplorerCommandBar({
           </span>
         ))}
         {section !== "data" && permissions.includes("explorer.sandbox") && (
-          <button type="button" onClick={onSandbox}>
+          <a href="/data-sementara">
             <FlaskConical size={18} />
             <span>Data sementara</span>
-          </button>
+          </a>
         )}
         {section !== "settings" && showExport && permissions.includes("explorer.export") && (
           <button type="button" onClick={onExport}>
@@ -74,45 +68,33 @@ export default function ExplorerCommandBar({
             <span>Bagikan</span>
           </button>
         )}
+        {section !== "data" && (permissions.includes("masters.manage") ? (
+          <a href="/master-data"><Settings2 size={18} /><span>Master data</span></a>
+        ) : (
+          <span className="kop-command-disabled" title="Membutuhkan permission masters.manage" aria-disabled="true"><Settings2 size={18} /><span>Master data</span></span>
+        ))}
+        {section !== "data" && user?.accessType === "user" && permissions.includes("users.permissions.manage") && (
+          <a href="/kelola-akses"><ShieldCheck size={18} /><span>Kelola akun dan akses</span></a>
+        )}
+        {section !== "data" && <span className="kop-command-divider" role="separator" />}
         {section !== "data" && permissions.includes("transactions.restore") && (
-          <button type="button" onClick={onTrash}>
+          <a href="/transaksi-terhapus">
             <Trash2 size={18} />
             <span>Terhapus</span>
-          </button>
+          </a>
         )}
         {section !== "data" && permissions.includes("imports.rollback") && (
-          <button type="button" onClick={onRollback}>
+          <a href="/rollback">
             <RotateCcw size={18} />
             <span>Rollback</span>
-          </button>
+          </a>
         )}
         {section !== "data" && getResetModes(user).length > 0 && (
-          <button type="button" onClick={onReset}>
+          <a href="/reset-transaksi">
             <Trash2 size={18} />
             <span>Reset transaksi</span>
-          </button>
+          </a>
         )}
-        {section !== "data" && user?.accessType === "user" && permissions.includes("users.permissions.manage") && (
-          <button type="button" onClick={onAccess}>
-            <ShieldCheck size={18} />
-            <span>Kelola akun dan akses</span>
-          </button>
-        )}
-        {section !== "data" && (permissions.includes("masters.manage") ? (
-          <button type="button" onClick={onSettings}>
-            <Settings2 size={18} />
-            <span>Master data</span>
-          </button>
-        ) : (
-          <span
-            className="kop-command-disabled"
-            title="Membutuhkan permission masters.manage"
-            aria-disabled="true"
-          >
-            <Settings2 size={18} />
-            <span>Master data</span>
-          </span>
-        ))}
       </nav>
     </div>
   );

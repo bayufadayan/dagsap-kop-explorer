@@ -15,7 +15,7 @@ import {
 } from "../helper/resetState";
 import ExplorerResetAudit from "./ExplorerResetAudit";
 
-export default function ExplorerResetPanel({ onClose, onReset }) {
+export default function ExplorerResetPanel({ onClose, onReset, page = false }) {
   const user = useAuthStore((state) => state.user);
   const modes = getResetModes(user);
   const [mode, setMode] = useState(modes[0] ?? "period");
@@ -59,6 +59,7 @@ export default function ExplorerResetPanel({ onClose, onReset }) {
     const previous = document.activeElement;
     dialogRef.current?.focus();
     function handleKey(event) {
+      if (page) return;
       if (event.key === "Escape" && !inFlight.current) closeRef.current();
       if (event.key !== "Tab") return;
       const controls = Array.from(
@@ -83,7 +84,7 @@ export default function ExplorerResetPanel({ onClose, onReset }) {
       document.removeEventListener("keydown", handleKey);
       previous?.focus();
     };
-  }, []);
+  }, [page]);
 
   function changeScope(setter, value) {
     requestSequence.current += 1;
@@ -148,13 +149,13 @@ export default function ExplorerResetPanel({ onClose, onReset }) {
   }
 
   return (
-    <div className="explorer-modal-backdrop">
+    <div className={page ? "management-page-content" : "explorer-modal-backdrop"}>
       <section
         className="explorer-modal-card explorer-reset-card"
         ref={dialogRef}
         tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
+        role={page ? undefined : "dialog"}
+        aria-modal={page ? undefined : "true"}
         aria-labelledby="reset-title"
         aria-busy={pending}
       >

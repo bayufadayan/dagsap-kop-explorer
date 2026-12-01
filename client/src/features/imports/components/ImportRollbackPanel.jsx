@@ -7,7 +7,7 @@ import { useState } from "react";
 import { getApiErrorMessage } from "../../explorer/helper/explorerFormat";
 import { getRollbackBatches, getRollbackPreview, performBatchRollback } from "../api/rollbackApi";
 
-export default function ImportRollbackPanel({ onClose }) {
+export default function ImportRollbackPanel({ onClose, page = false }) {
   const [batchId, setBatchId] = useState("");
   const [reason, setReason] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
@@ -61,15 +61,15 @@ export default function ImportRollbackPanel({ onClose }) {
 
   return (
     <div
-      className="explorer-modal-backdrop"
+      className={page ? "management-page-content" : "explorer-modal-backdrop"}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!page && event.target === event.currentTarget) onClose();
       }}
     >
       <section
         className="explorer-modal-card import-rollback-card"
-        role="dialog"
-        aria-modal="true"
+        role={page ? undefined : "dialog"}
+        aria-modal={page ? undefined : "true"}
         aria-labelledby="rollback-title"
       >
         <header className="explorer-modal-header">

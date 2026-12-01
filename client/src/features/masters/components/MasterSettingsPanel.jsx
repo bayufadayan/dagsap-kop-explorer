@@ -19,7 +19,7 @@ import { getMasterData } from "../api/mastersApi";
 import MasterEditorForm from "./MasterEditorForm";
 import MasterHistory from "./MasterHistory";
 
-export default function MasterSettingsPanel({ onClose }) {
+export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
   const user = useAuthStore((state) => state.user);
   const canManage = Boolean(user?.permissions?.includes("masters.manage"));
   const canAudit = Boolean(user?.permissions?.includes("audit.view"));
@@ -51,11 +51,11 @@ export default function MasterSettingsPanel({ onClose }) {
 
   useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape") onClose();
+      if (!isPage && event.key === "Escape") onClose();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, isPage]);
 
   function switchType(next) {
     setType(next);
@@ -84,16 +84,16 @@ export default function MasterSettingsPanel({ onClose }) {
 
   return (
     <div
-      className="master-overlay"
+      className={isPage ? "management-page-content" : "master-overlay"}
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!isPage && event.target === event.currentTarget) onClose();
       }}
     >
       <section
         className="master-panel"
-        role="dialog"
-        aria-modal="true"
+        role={isPage ? undefined : "dialog"}
+        aria-modal={isPage ? undefined : "true"}
         aria-labelledby="master-panel-title"
       >
         <header className="master-panel-top">
