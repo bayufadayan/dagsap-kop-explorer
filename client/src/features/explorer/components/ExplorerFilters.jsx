@@ -22,6 +22,7 @@ export default function ExplorerFilters({
   onToggleAdvanced,
   loading,
   section = "all",
+  inlineSearch = false,
 }) {
   const fieldsId = useId();
   const activeFilterCount = Object.values(filters).filter((value) => value !== "").length;
@@ -95,7 +96,10 @@ export default function ExplorerFilters({
     },
   ];
   return (
-    <section className="explorer-filter-panel" aria-label="Pencarian dan filter">
+    <section
+      className={`explorer-filter-panel${inlineSearch ? " explorer-filter-panel-inline-search" : ""}`}
+      aria-label="Pencarian dan filter"
+    >
       {(section === "all" || section === "search") && (
         <div className="explorer-filter-top">
           <form className="explorer-search" onSubmit={onSearch}>

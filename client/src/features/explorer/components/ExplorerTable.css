@@ -1,4 +1,5 @@
 .explorer-table-panel {
+  --explorer-sticky-nav-height: 68px;
   overflow: visible;
   border: 1px solid var(--kop-line);
   border-radius: var(--kop-radius-surface);
@@ -6,12 +7,54 @@
 }
 
 .explorer-table-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  position: sticky;
+  top: var(--explorer-sticky-nav-height);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title actions" "search search";
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 12px;
   padding: 20px 22px 17px;
   border-bottom: 1px solid var(--kop-line);
+  background: var(--kop-paper);
+}
+
+.explorer-table-heading-title {
+  grid-area: title;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.explorer-table-collapse-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--kop-line);
+  border-radius: 7px;
+  background: var(--kop-paper);
+  color: var(--kop-ink-soft);
+}
+
+.explorer-table-collapse-button:hover {
+  border-color: var(--kop-line-strong);
+  background: var(--kop-sage);
+  color: var(--kop-ink);
+}
+
+.explorer-table-collapse-button:focus-visible {
+  outline: 2px solid var(--kop-green);
+  outline-offset: 2px;
+}
+
+.explorer-table-heading-copy {
+  min-width: 0;
 }
 
 .explorer-table-heading h2 {
@@ -28,12 +71,75 @@
   font-size: 12px;
 }
 
+.explorer-table-heading .explorer-table-count {
+  color: var(--kop-ink-soft);
+  font-size: 13px;
+}
+
 .explorer-table-heading-actions {
+  grid-area: actions;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.explorer-table-heading > .explorer-filter-panel-inline-search {
+  grid-area: search;
+  width: 100%;
+  max-width: none;
+  flex: none;
+}
+
+.explorer-table-heading.is-compact {
+  grid-template-columns: max-content minmax(180px, 1fr) auto;
+  grid-template-areas: "title search actions";
+  column-gap: 12px;
+  row-gap: 0;
+  padding-block: 8px;
+}
+
+.explorer-table-heading.is-compact .explorer-table-heading-title {
+  gap: 8px;
+}
+
+.explorer-table-heading.is-compact h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.explorer-table-heading.is-compact .explorer-table-count,
+.explorer-table-heading.is-compact .explorer-table-heading-copy > p[role="status"] {
+  display: none;
+}
+
+.explorer-table-heading.is-compact .explorer-table-heading-actions {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.explorer-table-heading.is-compact .explorer-table-heading-actions .btn {
+  min-height: 36px;
+  padding-block: 5px;
+  white-space: nowrap;
+}
+
+.explorer-table-heading.is-compact > .explorer-filter-panel-inline-search {
+  min-width: 0;
+}
+
+.explorer-table-heading.is-compact .explorer-filter-panel-inline-search .explorer-search {
+  min-height: 36px;
+}
+
+.explorer-table-heading.is-compact .explorer-filter-panel-inline-search .explorer-search .btn-kop {
+  min-height: 28px;
+  padding-inline: 9px;
+}
+
+.explorer-table-panel.is-compact {
+  border-radius: 10px;
 }
 
 .explorer-table-notice {
@@ -205,8 +311,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.explorer-grid .ag-grid-pinned-top-rows {
+  position: sticky;
+  top: 0;
+  z-index: 24;
+  translate: 0 var(--explorer-sticky-offset, 0px);
+}
+
 .explorer-grid .ag-header-cell {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
 }
 
@@ -223,7 +336,12 @@
   display: flex;
   align-items: center;
   overflow: hidden;
-  line-height: normal;
+  line-height: 1.4;
+  font-size: 13px;
+}
+
+.explorer-grid .ag-row:not(.ag-row-pinned) {
+  border-bottom: 1px solid var(--kop-line);
 }
 
 .explorer-grid .ag-cell-value {
@@ -237,6 +355,32 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  width: 100%;
+}
+
+.explorer-grid .explorer-cell-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-grid .ag-cell.explorer-cell-expanded {
+  z-index: 2;
+  align-items: flex-start;
+  overflow: visible;
+  padding-block: 10px;
+}
+
+.explorer-grid .ag-cell.explorer-cell-expanded .explorer-cell-content,
+.explorer-grid .ag-cell.explorer-cell-expanded .ag-react-container {
+  align-items: flex-start;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .explorer-grid .explorer-period-badge {
@@ -627,17 +771,48 @@
 
 @media (max-width: 680px) {
   .explorer-table-panel {
+    --explorer-sticky-nav-height: 60px;
+  }
+
+  .explorer-table-panel {
     border-radius: 14px;
   }
 
   .explorer-table-heading {
     padding: 16px 14px 14px;
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "search search";
+    row-gap: 10px;
   }
 
-  .explorer-table-heading-actions {
-    flex: none;
-    max-width: 100%;
+  .explorer-table-heading.is-compact {
+    grid-template-columns: max-content 190px max-content;
+    grid-template-areas: "title search actions";
+    gap: 10px;
+    padding-block: 7px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .explorer-table-heading.is-compact > .explorer-filter-panel-inline-search {
+    min-width: 190px;
+  }
+
+  .explorer-table-heading.is-compact .explorer-table-heading-actions .btn-kop {
+    min-height: 36px;
+    width: 38px;
+    padding-inline: 9px;
+    justify-content: center;
+  }
+
+  .explorer-table-heading.is-compact .explorer-table-heading-actions .btn-kop span {
+    display: none;
+  }
+
+  .explorer-table-heading.is-compact .explorer-date-switch {
+    gap: 4px;
+    font-size: 11px;
   }
 
   .explorer-order-tooltip {
@@ -662,6 +837,17 @@
 
   .explorer-paging {
     padding-inline: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .explorer-table-heading:not(.is-compact) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "actions" "search";
+  }
+
+  .explorer-table-heading:not(.is-compact) .explorer-table-heading-actions {
+    justify-content: flex-start;
   }
 }
 @keyframes explorer-new-row-fade {

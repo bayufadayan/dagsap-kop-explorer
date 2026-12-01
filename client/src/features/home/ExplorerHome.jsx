@@ -788,7 +788,9 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                     if (value !== (filters.asal_kop || "")) changeFilter("asal_kop", value);
                   }}
                 />
-                <ExplorerFilters {...filterControls} section="search" />
+                {viewMode !== "table" && (
+                  <ExplorerFilters {...filterControls} section="search" />
+                )}
                 <ActiveFilters
                   items={filterItems}
                   onRemove={removeActiveFilter}
@@ -818,6 +820,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                 )}
                 {viewMode === "table" ? (
                   <ExplorerTable
+                    searchControls={filterControls}
                     insertGaps={transactionsQuery.data?.pagination?.insert_gaps || []}
                     onInsert={(gap) => {
                       const row = transactionsQuery.data?.rows.find((item) => item.id === gap.above_id);

@@ -1,7 +1,7 @@
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from "ag-grid-community";
 import { AgGridReact } from "ag-grid-react";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EXPLORER_COLUMNS } from "../../views/helper/viewsColumns";
 import { formatDate, formatMoney, formatRunningBalance } from "../helper/explorerFormat";
@@ -13,15 +13,15 @@ ModuleRegistry.registerModules([AllCommunityModule]);
 
 const theme = themeQuartz.withParams({
   fontFamily: "inherit",
-  fontSize: 12,
+  fontSize: 13,
   backgroundColor: "#ffffff",
   foregroundColor: "#26382f",
   headerBackgroundColor: "#e7ece8",
-  headerTextColor: "#34473b",
-  borderColor: "#b0bdb4",
+  headerTextColor: "#26382f",
+  borderColor: "#d9e0da",
   rowHoverColor: "#eef4ef",
   headerHeight: 46,
-  rowHeight: 69,
+  rowHeight: 52,
   wrapperBorder: false,
   wrapperBorderRadius: 0,
 });
@@ -47,6 +47,9 @@ export default function ExplorerTransactionGrid({
   const hideTimerRef = useRef(null);
   const touchTimerRef = useRef(null);
   const [insertOverlay, setInsertOverlay] = useState(null);
+  const [expandedCell, setExpandedCell] = useState(null);
+  const [gridReady, setGridReady] = useState(false);
+  const expandedCellRef = useRef(null);
   const overlayHideDelayMs = 700;
   useEffect(() => {
     if (!highlightId) return;
@@ -64,6 +67,52 @@ export default function ExplorerTransactionGrid({
     window.clearTimeout(hideTimerRef.current);
     window.clearTimeout(touchTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    const grid = gridContainerRef.current;
+    const toolbar = grid?.closest(".explorer-table-panel")?.querySelector(".explorer-table-heading");
+    if (!gridReady || !grid || !toolbar) return undefined;
+
+    let frame = null;
+    const updateHeaderOffset = () => {
+      const viewport = grid.querySelector(".ag-grid-viewport");
+      const pinnedTop = viewport?.querySelector(".ag-grid-pinned-top-rows");
+      if (!viewport || !pinnedTop) return;
+      const viewportRect = viewport.getBoundingClientRect();
+      const headerHeight = pinnedTop.getBoundingClientRect().height;
+      const offset = Math.max(
+        0,
+        Math.min(
+          toolbar.getBoundingClientRect().bottom - viewportRect.top,
+          viewportRect.height - headerHeight,
+        ),
+      );
+      pinnedTop.style.setProperty("--explorer-sticky-offset", `${offset}px`);
+    };
+    const scheduleUpdate = () => {
+      if (frame === null) frame = window.requestAnimationFrame(() => {
+        frame = null;
+        updateHeaderOffset();
+      });
+    };
+
+    updateHeaderOffset();
+    window.addEventListener("scroll", updateHeaderOffset, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
+    resizeObserver.observe(toolbar);
+    resizeObserver.observe(grid);
+    const mutationObserver = new MutationObserver(scheduleUpdate);
+    mutationObserver.observe(grid, { childList: true, subtree: true });
+
+    return () => {
+      window.removeEventListener("scroll", updateHeaderOffset);
+      window.removeEventListener("resize", scheduleUpdate);
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, [gridReady]);
 
   function cancelInsertOverlayHide() {
     window.clearTimeout(hideTimerRef.current);
@@ -139,6 +188,64 @@ export default function ExplorerTransactionGrid({
     }
     delayInsertOverlayHide();
   }
+
+  const measureExpandedRow = useCallback((rowId, columnId) => {
+    const api = gridRef.current?.api;
+    const row = api?.getRowNode(rowId);
+    const cell = gridContainerRef.current?.querySelector(
+      `.ag-row[row-id="${CSS.escape(rowId)}"] [col-id="${CSS.escape(columnId)}"] .explorer-cell-content`,
+    );
+    if (!row || !cell) return;
+    row.setRowHeight(Math.max(52, Math.ceil(cell.scrollHeight + 24)));
+    api.onRowHeightChanged();
+  }, []);
+
+  function toggleCellExpansion(rowId, columnId, target) {
+    if (!rowId || !columnId || columnId === "detail" || target?.closest?.("button")) return;
+    if (expandedCell?.rowId === rowId && expandedCell?.columnId === columnId) {
+      setExpandedCell(null);
+      return;
+    }
+    const value = target?.closest?.(".ag-cell")?.querySelector(".explorer-cell-content");
+    if (value && value.scrollWidth > value.clientWidth)
+      setExpandedCell({ rowId, columnId });
+  }
+
+  function clearUnavailableExpansion(api) {
+    if (!expandedCell) return;
+    const row = api.getRowNode(expandedCell.rowId);
+    const column = api.getColumn(expandedCell.columnId);
+    if (row?.rowIndex != null && column?.isVisible()) return;
+    api.getRowNode(expandedCell.rowId)?.setRowHeight(52);
+    api.onRowHeightChanged();
+    expandedCellRef.current = null;
+    setExpandedCell(null);
+  }
+
+  useEffect(() => {
+    const api = gridRef.current?.api;
+    if (!api) return undefined;
+    const previousExpandedCell = expandedCellRef.current;
+
+    if (
+      previousExpandedCell &&
+      (!expandedCell ||
+        previousExpandedCell.rowId !== expandedCell.rowId ||
+        previousExpandedCell.columnId !== expandedCell.columnId)
+    ) {
+      api.getRowNode(previousExpandedCell.rowId)?.setRowHeight(52);
+      api.onRowHeightChanged();
+    }
+    expandedCellRef.current = expandedCell;
+
+    if (!expandedCell) return undefined;
+
+    const frame = window.requestAnimationFrame(() =>
+      measureExpandedRow(expandedCell.rowId, expandedCell.columnId),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [expandedCell, rows, measureExpandedRow]);
+
   const moneyColumns = ["debit", "credit", "running_balance", "reported_balance"];
   const columns = [
     {
@@ -187,17 +294,23 @@ export default function ExplorerTransactionGrid({
         key === "credit" ? "explorer-credit" : "",
         key === "transaction_date" ? "explorer-cell-date" : "",
       ],
+      cellClassRules: {
+        "explorer-cell-expanded": ({ data, column }) =>
+          expandedCell?.rowId === data.id && expandedCell?.columnId === column.getColId(),
+      },
       cellStyle: ({ data }) =>
         key === "transaction_date" && data.origin_import_batch?.color
           ? { borderLeft: `3px solid ${data.origin_import_batch.color}` }
           : undefined,
       cellRenderer: ({ data }) => {
-        if (key === "transaction_date") return formatDate(data.transaction_date);
-        if (key === "period") return <span className="explorer-period-badge">{data.period}</span>;
-        if (key === "department") return data.department?.name || "-";
-        if (key === "account") return data.account?.code || "-";
-        if (key === "description")
-          return (
+        let content;
+        if (key === "transaction_date") content = formatDate(data.transaction_date);
+        else if (key === "period")
+          content = <span className="explorer-period-badge">{data.period}</span>;
+        else if (key === "department") content = data.department?.name || "-";
+        else if (key === "account") content = data.account?.code || "-";
+        else if (key === "description")
+          content = (
             <>
               {data.record_type === "opening_balance" && (
                 <span className="explorer-opening-tag">Saldo Awal</span>
@@ -205,18 +318,19 @@ export default function ExplorerTransactionGrid({
               {data.description || "-"}
             </>
           );
-        if (key === "running_balance") {
+        else if (key === "running_balance") {
           const { text, reason } = formatRunningBalance(data);
-          if (!reason) return text;
-          return (
-            <div className="d-flex flex-column justify-content-center h-100 text-end lh-sm">
+          content = reason ? (
+            <div className="d-flex flex-column justify-content-center text-end lh-sm">
               <span>{text}</span>
               <span className="small text-body-secondary text-wrap">{reason}</span>
             </div>
+          ) : (
+            text
           );
-        }
-        if (moneyColumns.includes(key)) return formatMoney(data[key]);
-        return data[key] || "-";
+        } else if (moneyColumns.includes(key)) content = formatMoney(data[key]);
+        else content = data[key] || "-";
+        return <div className="explorer-cell-content">{content}</div>;
       },
     })),
   ];
@@ -272,12 +386,28 @@ export default function ExplorerTransactionGrid({
           );
           if (rowElement) showInsertOverlayForRow(rowElement);
         }}
+        onCellDoubleClicked={({ event, data, column }) =>
+          toggleCellExpansion(data?.id, column.getColId(), event.target)
+        }
+        onCellKeyDown={({ event, data, column }) => {
+          if (!data || event.target.closest?.("button")) return;
+          if (!["Enter", " "].includes(event.key)) return;
+          const isExpanded =
+            expandedCell?.rowId === data.id && expandedCell?.columnId === column.getColId();
+          const cell = event.target.closest?.(".ag-cell")?.querySelector(".explorer-cell-content");
+          if (isExpanded || (cell && cell.scrollWidth > cell.clientWidth)) {
+            event.preventDefault();
+            event.stopPropagation();
+            toggleCellExpansion(data.id, column.getColId(), event.target);
+          }
+        }}
         domLayout="autoHeight"
         overlayNoRowsTemplate="<span>Tidak ada transaksi yang cocok dengan filter.</span>"
         maintainColumnOrder
         onGridReady={(event) => {
           if (columnStateRef.current)
             event.api.applyColumnState({ state: columnStateRef.current, applyOrder: true });
+          setGridReady(true);
           if (highlightId) requestAnimationFrame(() => {
             const node = event.api.getRowNode(highlightId);
             if (node) {
@@ -290,7 +420,21 @@ export default function ExplorerTransactionGrid({
           if (event.finished && event.source === "uiColumnMoved") rememberColumns(event);
         }}
         onColumnResized={(event) => {
-          if (event.finished && event.source === "uiColumnResized") rememberColumns(event);
+          if (event.finished && event.source === "uiColumnResized") {
+            rememberColumns(event);
+            if (expandedCell)
+              window.requestAnimationFrame(() =>
+                measureExpandedRow(expandedCell.rowId, expandedCell.columnId),
+              );
+          }
+        }}
+        onRowDataUpdated={(event) => clearUnavailableExpansion(event.api)}
+        onDisplayedColumnsChanged={(event) => clearUnavailableExpansion(event.api)}
+        onGridSizeChanged={() => {
+          if (expandedCell)
+            window.requestAnimationFrame(() =>
+              measureExpandedRow(expandedCell.rowId, expandedCell.columnId),
+            );
         }}
       />
     </div>

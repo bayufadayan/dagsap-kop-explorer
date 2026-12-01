@@ -36,7 +36,7 @@ export default function ExplorerCommandBar({
         {permissions.includes("imports.create") ? (
           <button type="button" className="kop-command-primary" onClick={onImport}>
             <FileSpreadsheet size={18} />
-            <span>Periksa Excel</span>
+            <span>Import KOP via Excel</span>
           </button>
         ) : (
           <span
@@ -45,7 +45,7 @@ export default function ExplorerCommandBar({
             aria-disabled="true"
           >
             <FileSpreadsheet size={18} />
-            <span>Periksa Excel</span>
+            <span>Import KOP via Excel</span>
           </span>
         )}
         {permissions.includes("explorer.sandbox") && (

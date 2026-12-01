@@ -429,7 +429,7 @@ export default function ImportInspectorModal({ onClose }) {
         <header className="kop-import-header">
           <div>
             <span className="kop-import-eyebrow">Excel inspector</span>
-            <h2 id="kop-import-heading">Periksa File Excel</h2>
+            <h2 id="kop-import-heading">Import KOP via Excel</h2>
             <p>Pastikan sheet, header, dan kolom terbaca sebelum data masuk ke proses validasi.</p>
           </div>
           <button
