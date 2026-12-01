@@ -66,6 +66,8 @@ import ExplorerCommandBar from "./ExplorerCommandBar";
 import ExplorerEmptyState from "./ExplorerEmptyState";
 import FloatingToolbar from "./FloatingToolbar";
 import FloatingToolPanel from "./FloatingToolPanel";
+import { readOriginPeriod, serializePeriodFilters, writeOriginPeriod } from "./helper/originPeriod";
+import OriginPeriodSelector from "./OriginPeriodSelector";
 import OriginTabs from "./OriginTabs";
 
 export default function ExplorerHome({ onTemporary, onAccess }) {
@@ -76,6 +78,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [filters, setFilters] = useState({
     year: "",
     month: "",
+    months: [],
     period: "",
     department_id: "",
     account_id: "",
@@ -121,9 +124,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [visibleColumns, setVisibleColumns] = useState(DEFAULT_EXPLORER_COLUMN_KEYS);
   const [activeViewName, setActiveViewName] = useState("");
   const canView = Boolean(user?.permissions?.includes("explorer.view"));
-  const filterParams = Object.fromEntries(
-    Object.entries(filters).filter(([, value]) => value !== ""),
-  );
+  const periodActor = user?.userId ? `user:${user.userId}` : `share:${user?.shareLinkId || user?.accessSessionId}`;
+  const filterParams = serializePeriodFilters(filters);
   if (Object.keys(columnFilters).length)
     filterParams.column_filters = JSON.stringify(columnFilters);
   const navigationState = useRef(null);
@@ -146,9 +148,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     queryFn: () => getExplorerOptions(optionsParams),
     enabled: canView,
   });
-  const summaryFilters = { year: filters.year, month: filters.month, asal_kop: filters.asal_kop };
+  const singleMonth = filters.months?.length === 1 ? String(filters.months[0]) : filters.month;
+  const summaryFilters = { year: filters.year, month: singleMonth, asal_kop: filters.asal_kop };
   const canShowSummary = Boolean(
-    filters.year && filters.month && filters.asal_kop && filters.asal_kop !== "__belum_diisi__",
+    filters.year && singleMonth && filters.asal_kop && filters.asal_kop !== "__belum_diisi__",
   );
   const summaryQuery = useQuery({
     queryKey: ["explorer-summary", summaryFilters],
@@ -158,7 +161,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const sourceFiles = summaryQuery.data?.source_files || [];
   const selectedPeriod = canShowSummary
     ? new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(
-        new Date(Number(filters.year), Number(filters.month) - 1, 1),
+        new Date(Number(filters.year), Number(singleMonth) - 1, 1),
       )
     : "";
   const chartQuery = useQuery({
@@ -254,7 +257,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         setSavedNotice({ id, retry: true, message: "Filter berubah saat pencarian. Coba lagi." });
         return;
       }
-      const params = Object.fromEntries(Object.entries(nextFilters).filter(([, value]) => value !== ""));
+      const params = serializePeriodFilters(nextFilters);
       if (Object.keys(nextColumns).length) params.column_filters = JSON.stringify(nextColumns);
       const { page: targetPage } = await getTransactionPosition(id, { ...params, ...base });
       if (navigationState.current !== originalState || navigationLocation.current !== originalLocation) {
@@ -308,7 +311,21 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function changeFilter(name, value) {
-    setFilters((previous) => ({ ...previous, [name]: value }));
+    if (name === "asal_kop") {
+      let saved = { year: "", months: [] };
+      try { if (value) saved = readOriginPeriod(window.localStorage, periodActor, value); } catch { /* Storage unavailable. */ }
+      setFilters((previous) => ({ ...previous, asal_kop: value, year: saved.year, month: "", months: saved.months }));
+    } else if (name === "month") {
+      setFilters((previous) => ({ ...previous, month: "", months: value ? [Number(value)] : [] }));
+    } else {
+      setFilters((previous) => ({ ...previous, [name]: value }));
+    }
+    if (filters.asal_kop && (name === "year" || name === "month")) {
+      try { writeOriginPeriod(window.localStorage, periodActor, filters.asal_kop, {
+        year: name === "year" ? value : filters.year,
+        months: name === "month" ? (value ? [Number(value)] : []) : filters.months,
+      }); } catch { /* Storage unavailable. */ }
+    }
     setPage(1);
     setActiveViewName("");
   }
@@ -329,6 +346,9 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   }
 
   function resetFilters(group = "all") {
+    if ((group === "all" || group === "period") && filters.asal_kop) {
+      try { writeOriginPeriod(window.localStorage, periodActor, filters.asal_kop, { year: "", months: [] }); } catch { /* Storage unavailable. */ }
+    }
     if (group !== "period") setColumnFilters({});
     const keys =
       group === "period"
@@ -336,7 +356,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
         : group === "filters"
           ? DATA_FILTERS
           : [...PERIOD_FILTERS, ...DATA_FILTERS, "q"];
-    setFilters((previous) => clearFilterGroup(previous, keys));
+    setFilters((previous) => ({
+      ...clearFilterGroup(previous, keys),
+      ...(group !== "filters" ? { months: [] } : previous.asal_kop ? { year: "", month: "", months: [] } : {}),
+    }));
     if (group !== "filters") setDateDraft({ date_from: "", date_to: "" });
     if (group === "all") setDraftSearch("");
     setPage(1);
@@ -368,7 +391,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   function applySavedView(config, name) {
     const { column_filters: savedColumnFilters, ...savedFilters } = config.filters;
     setColumnFilters(savedColumnFilters || {});
-    setFilters({ asal_kop: "", depo_cabang: "", ...savedFilters });
+    setFilters({ asal_kop: "", depo_cabang: "", ...savedFilters, month: "", months: savedFilters.months?.length ? savedFilters.months : savedFilters.month ? [Number(savedFilters.month)] : [] });
     setDateDraft({ date_from: savedFilters.date_from || "", date_to: savedFilters.date_to || "" });
     setDraftSearch(config.filters.q || "");
     setSortBy(config.sort_by);
@@ -455,7 +478,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     activeTransactionsQuery.isSuccess &&
     activeTransactionsQuery.data?.pagination?.total === 0;
   const filterControls = {
-    filters,
+    filters: { ...filters, month: singleMonth || "" },
     draftSearch,
     onDraftSearch: setDraftSearch,
     onSearch: handleSearch,
@@ -487,7 +510,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     q: "Pencarian",
   };
   const filterItems = Object.entries(filters)
-    .filter(([, value]) => value !== "" && value != null)
+    .filter(([key, value]) => key !== "months" && value !== "" && value != null)
     .map(([key, value]) => {
       let text = value;
       if (key === "month") text = formatMonth(Number(value));
@@ -508,7 +531,16 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       label: `Kolom ${label}: ${typeof filter === "string" ? filter : filter.value}`,
     });
   }
+  if (!filters.asal_kop && filters.months?.length) {
+    filterItems.push({ key: "months", label: `Bulan laporan: ${filters.months.map(formatMonth).join(", ")}` });
+  }
   function removeActiveFilter(key) {
+    if (key === "months") {
+      setFilters((previous) => ({ ...previous, month: "", months: [] }));
+      setPage(1);
+      setActiveViewName("");
+      return;
+    }
     if (key.startsWith("column:")) {
       setColumnFilters((previous) => {
         const next = { ...previous };
@@ -536,8 +568,8 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       icon: CalendarDays,
       wide: true,
       disabled: !canView || empty,
-      active: PERIOD_FILTERS.some((key) => Boolean(filters[key])),
-      count: PERIOD_FILTERS.filter((key) => Boolean(filters[key])).length,
+      active: PERIOD_FILTERS.some((key) => Boolean(filters[key])) || Boolean(filters.months?.length),
+      count: PERIOD_FILTERS.filter((key) => Boolean(filters[key])).length + (filters.months?.length ? 1 : 0),
       panel: <ExplorerFilters {...filterControls} section="period" />,
     },
     {
@@ -808,14 +840,28 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                     if (value !== (filters.asal_kop || "")) changeFilter("asal_kop", value);
                   }}
                 />
+                {filters.asal_kop && (
+                  <OriginPeriodSelector
+                    year={filters.year}
+                    months={filters.months || []}
+                    years={[...new Set((reportsQuery.data || []).map((report) => report.year))].sort((a, b) => b - a)}
+                    onChange={(year, months) => {
+                      setFilters((previous) => ({ ...previous, year, month: "", months }));
+                      try { writeOriginPeriod(window.localStorage, periodActor, filters.asal_kop, { year, months }); } catch { /* Storage unavailable. */ }
+                      setPage(1);
+                      setActiveViewName("");
+                    }}
+                  />
+                )}
                 {viewMode !== "table" && (
                   <ExplorerFilters {...filterControls} section="search" />
                 )}
-                <ActiveFilters
-                  items={filterItems}
+                {viewMode !== "table" && <ActiveFilters
+                  items={filters.asal_kop ? filterItems.filter((item) => !["asal_kop", "year", "month"].includes(item.key)) : filterItems}
+                  showReset={Boolean(filters.asal_kop || filters.months?.length)}
                   onRemove={removeActiveFilter}
                   onReset={() => resetFilters("all")}
-                />
+                />}
                 {!transactionsQuery.isFetching &&
                   !transactionsQuery.isError &&
                   transactionsQuery.data?.pagination?.total === 0 &&
@@ -840,6 +886,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                 )}
                 {viewMode === "table" ? (
                   <ExplorerTable
+                    activeFilters={<ActiveFilters items={filters.asal_kop ? filterItems.filter((item) => !["asal_kop", "year", "month"].includes(item.key)) : filterItems} showReset={Boolean(filters.asal_kop || filters.months?.length)} onRemove={removeActiveFilter} onReset={() => resetFilters("all")} />}
                     searchControls={filterControls}
                     insertGaps={transactionsQuery.data?.pagination?.insert_gaps || []}
                     onInsert={(gap) => {
@@ -886,7 +933,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                     canManageMasters={Boolean(user?.permissions?.includes("masters.manage"))}
                     canOverwrite={Boolean(user?.permissions?.includes("transactions.overwrite"))}
                     defaultYear={Number(filters.year) || new Date().getFullYear()}
-                    defaultMonth={Number(filters.month) || new Date().getMonth() + 1}
+                    defaultMonth={Number(singleMonth) || new Date().getMonth() + 1}
                     onCreate={handleCreateTransactions}
                     onValidate={handleValidateManualTransactions}
                     onManageMasters={() => setShowSettings(true)}
@@ -942,7 +989,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
       {showManualEntry && (
         <ExplorerManualEntry
           defaultYear={Number(filters.year) || new Date().getFullYear()}
-          defaultMonth={Number(filters.month) || new Date().getMonth() + 1}
+          defaultMonth={Number(singleMonth) || new Date().getMonth() + 1}
           onSave={handleCreateTransactions}
           onValidate={handleValidateManualTransactions}
           canManageMasters={Boolean(user?.permissions?.includes("masters.manage"))}

@@ -2,8 +2,8 @@ import "./ActiveFilters.css";
 
 import { X } from "lucide-react";
 
-export default function ActiveFilters({ items, onRemove, onReset }) {
-  if (!items.length) return null;
+export default function ActiveFilters({ items, onRemove, onReset, showReset = false }) {
+  if (!items.length && !showReset) return null;
   return (
     <section className="active-filters" aria-label="Filter aktif">
       <strong>Filter aktif</strong>

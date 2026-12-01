@@ -25,7 +25,8 @@ export default function ExplorerFilters({
   inlineSearch = false,
 }) {
   const fieldsId = useId();
-  const activeFilterCount = Object.values(filters).filter((value) => value !== "").length;
+  const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "months" && !(key === "month" && filters.months?.length) && value !== "").length
+    + (filters.months?.length ? 1 : 0);
   const years = [...new Set(reports.map((report) => report.year))].sort((a, b) => b - a);
   const availableMonths = [...new Set(reports.map((report) => report.month))].sort((a, b) => a - b);
   const fields = [
@@ -163,6 +164,9 @@ export default function ExplorerFilters({
                   key={field.key}
                   label={field.label}
                   value={filters[field.key]}
+                  selectedLabel={field.key === "month" && filters.months?.length > 1
+                    ? filters.months.map(formatMonth).join(", ")
+                    : undefined}
                   empty={field.empty}
                   options={field.options}
                   onChange={(value) => onChange(field.key, value)}

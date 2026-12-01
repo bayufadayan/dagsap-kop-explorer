@@ -5,6 +5,7 @@ import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
+import { intersectReportMonths } from './reportMonths.js';
 import { findInsertionGaps } from './transactionInsertion.service.js';
 import { compareTransactionOrder, getSourceDateOrderMismatches } from './transactionOrder.js';
 
@@ -98,12 +99,13 @@ function hasDetailFilters(filters = {}) {
 
 async function getReportBalanceSummary(actor, filters) {
   const fixed = viewFilters(actor);
+  if (filters.months?.length > 1) return null;
   if (!filters.asal_kop || filters.asal_kop === '__belum_diisi__') return null;
   if (hasDetailFilters(filters) || hasDetailFilters(fixed || {})) return null;
 
   const reports = filters.report_id
     ? [await getReport(actor, filters.report_id)]
-    : await getReports(actor, { year: filters.year, month: filters.month });
+    : await getReports(actor, { year: filters.year, month: filters.month, months: filters.months });
   if (reports.length !== 1) return null;
 
   const report = reports[0];
@@ -152,18 +154,12 @@ async function resolveReportWhere(actor, filters, transaction) {
     reportWhere.id = filters.report_id;
   }
   if (filters.year) reportWhere.year = filters.year;
-  if (filters.month) reportWhere.month = filters.month;
   const fixed = viewFilters(actor);
   if (fixed?.year && reportWhere.year && Number(fixed.year) !== Number(reportWhere.year))
     return { report_id: { [Op.in]: [] } };
-  if (
-    fixed?.month &&
-    reportWhere.month &&
-    Number(fixed.month) !== Number(reportWhere.month)
-  )
-    return { report_id: { [Op.in]: [] } };
   if (fixed?.year) reportWhere.year = Number(fixed.year);
-  if (fixed?.month) reportWhere.month = Number(fixed.month);
+  const months = intersectReportMonths(filters, fixed || {});
+  if (months) reportWhere.month = { [Op.in]: months };
   if (Object.keys(reportWhere).length === 0) return {};
   const reports = await explorerRepository.findReports(reportWhere, transaction);
   return { report_id: { [Op.in]: reports.map((item) => item.id) } };
@@ -257,11 +253,10 @@ export async function getReports(actor, filters) {
   const where = {};
   if (actor.scopeType === 'report') where.id = actor.scopeReportId;
   if (filters.year) where.year = filters.year;
-  if (filters.month) where.month = filters.month;
   if (fixed?.year && where.year && Number(fixed.year) !== Number(where.year)) return [];
-  if (fixed?.month && where.month && Number(fixed.month) !== Number(where.month)) return [];
   if (fixed?.year) where.year = Number(fixed.year);
-  if (fixed?.month) where.month = Number(fixed.month);
+  const months = intersectReportMonths(filters, fixed || {});
+  if (months) where.month = { [Op.in]: months };
   const visibleReports = await getSharedViewReportIds(actor);
   if (visibleReports) {
     if (where.id && !visibleReports.has(where.id)) return [];
@@ -278,6 +273,7 @@ export async function getReport(actor, reportId) {
   if (
     (fixed?.year && Number(fixed.year) !== report.year) ||
     (fixed?.month && Number(fixed.month) !== report.month)
+    || (fixed?.months?.length && !fixed.months.map(Number).includes(report.month))
   ) {
     throw new AppError('Laporan tidak ditemukan', 404, 'REPORT_NOT_FOUND');
   }

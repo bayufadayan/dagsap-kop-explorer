@@ -330,7 +330,22 @@ export default function ExplorerTransactionGrid({
           );
         } else if (moneyColumns.includes(key)) content = formatMoney(data[key]);
         else content = data[key] || "-";
-        return <div className="explorer-cell-content">{content}</div>;
+        return (
+          <div
+            className="explorer-cell-content"
+            onPointerEnter={(event) => {
+              const element = event.currentTarget;
+              if (!element.closest(".explorer-cell-expanded") && element.scrollWidth > element.clientWidth) {
+                element.title = "Klik dua kali untuk melihat selengkapnya";
+              } else {
+                element.removeAttribute("title");
+              }
+            }}
+            onDoubleClick={(event) => event.currentTarget.removeAttribute("title")}
+          >
+            {content}
+          </div>
+        );
       },
     })),
   ];

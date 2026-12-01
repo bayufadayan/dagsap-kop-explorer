@@ -4,11 +4,38 @@
 }
 
 .origin-tabs-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 6px;
   color: #30483a;
   font-size: 13px;
   font-weight: 700;
 }
+
+.origin-tabs-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.origin-tabs-controls button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--kop-line);
+  border-radius: 7px;
+  background: var(--kop-paper);
+  color: var(--kop-ink);
+}
+
+.origin-tabs-controls button:hover:not(:disabled) {
+  background: var(--kop-green-soft);
+}
+
+.origin-tabs-controls button:disabled { opacity: 0.4; }
+.origin-tabs-controls button:focus-visible { outline: 2px solid var(--kop-green); outline-offset: 2px; }
 
 .origin-tabs-list {
   display: flex;
@@ -17,6 +44,7 @@
   overflow-x: auto;
   border-bottom: 1px solid #a8b9ac;
   scrollbar-width: thin;
+  scrollbar-color: #a8b9ac transparent;
 }
 
 .origin-tabs-item {

@@ -1,10 +1,12 @@
+import { serializePeriodFilters } from "../../home/helper/originPeriod.js";
+
 export async function findHiddenFilters(filters, columnFilters, matches) {
   const nextFilters = { ...filters };
   const nextColumns = { ...columnFilters };
   const removed = [];
   for (const [key, value] of Object.entries(filters)) {
-    if (value && !(await matches({ [key]: value }))) {
-      nextFilters[key] = "";
+    if ((Array.isArray(value) ? value.length > 0 : Boolean(value)) && !(await matches(serializePeriodFilters({ [key]: value })))) {
+      nextFilters[key] = Array.isArray(value) ? [] : "";
       removed.push(key);
     }
   }

@@ -26,7 +26,7 @@ test("the default table shows Sisa Saldo after Kredit and offers Saldo Excel sep
 test("Applying a Saved View restores search, filters, sort and columns", async () => {
   const home = await file("features/home/ExplorerHome.jsx");
   assert.match(home, /column_filters: savedColumnFilters, \.\.\.savedFilters/);
-  assert.match(home, /setFilters\(\{ asal_kop: "", depo_cabang: "", \.\.\.savedFilters \}\)/);
+  assert.match(home, /setFilters\(\{ asal_kop: "", depo_cabang: "", \.\.\.savedFilters, month: "", months:/);
   assert.match(home, /setDraftSearch\(config\.filters\.q/);
   assert.match(home, /setSortBy\(config\.sort_by\)/);
   assert.match(home, /setSortOrder\(config\.sort_order\)/);

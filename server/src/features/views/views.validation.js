@@ -16,6 +16,7 @@ const filtersSchema = z
   .object({
     year: z.union([z.literal(''), z.string().regex(/^\d{4}$/)]),
     month: z.union([z.literal(''), z.string().regex(/^(?:[1-9]|1[0-2])$/)]),
+    months: z.array(z.number().int().min(1).max(12)).max(12).refine((items) => new Set(items).size === items.length).optional(),
     period: z.string().max(20),
     department_id: z.union([z.literal(''), savedViewIdSchema]),
     account_id: z.union([z.literal(''), savedViewIdSchema]),
@@ -34,7 +35,10 @@ const filtersSchema = z
       message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
       path: ['date_to'],
     }
-  );
+  ).refine((value) => !(value.month && value.months?.length), {
+    message: 'Pilih satu format filter bulan',
+    path: ['months'],
+  });
 
 export const VIEW_COLUMNS = [
   'transaction_date',

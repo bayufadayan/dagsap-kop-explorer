@@ -6,6 +6,13 @@
   background: var(--kop-paper);
 }
 
+.explorer-table-panel > .active-filters {
+  margin: 0;
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--kop-line);
+  font-size: 12px;
+}
+
 .explorer-table-heading {
   position: sticky;
   top: var(--explorer-sticky-nav-height);

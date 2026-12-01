@@ -42,6 +42,7 @@ export default function ExplorerTable({
   onManageMasters,
   columnFilters,
   searchControls,
+  activeFilters,
   onColumnFilter,
   onClearColumnFilters,
   filtering,
@@ -240,6 +241,7 @@ export default function ExplorerTable({
         </div>
         <ExplorerFilters {...searchControls} section="search" inlineSearch />
       </div>
+      {activeFilters}
       {orderNotice && !loading && !error && (
         <p className="explorer-order-notice" role="status">
           <Info size={15} aria-hidden="true" />
