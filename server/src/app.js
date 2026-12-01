@@ -28,6 +28,8 @@ app.post('/api/v1/imports/:id/commit', express.json({ limit: '8mb' }));
 app.post('/api/v1/imports/:id/preview', express.json({ limit: '8mb' }));
 app.post('/api/v1/masters/accounts/import/preview', express.json({ limit: '4mb' }));
 app.post('/api/v1/masters/accounts/import/commit', express.json({ limit: '4mb' }));
+app.post('/api/v1/masters/depo-cabang/import/preview', express.json({ limit: '4mb' }));
+app.post('/api/v1/masters/depo-cabang/import/commit', express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 app.use((req, res, next) => {

@@ -68,7 +68,7 @@ export default function ExplorerCommandBar({
             <span>Bagikan</span>
           </button>
         )}
-        {section !== "data" && (permissions.includes("masters.manage") ? (
+        {section !== "data" && (permissions.includes("masters.manage") || permissions.some((permission) => permission.startsWith("masters.reset.")) ? (
           <a href="/master-data"><Settings2 size={18} /><span>Master data</span></a>
         ) : (
           <span className="kop-command-disabled" title="Membutuhkan permission masters.manage" aria-disabled="true"><Settings2 size={18} /><span>Master data</span></span>

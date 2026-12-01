@@ -20,10 +20,12 @@ import { getMasterData } from "../api/mastersApi";
 import CoaImport from "./CoaImport";
 import MasterEditorForm from "./MasterEditorForm";
 import MasterHistory from "./MasterHistory";
+import MasterReset from "./MasterReset";
 
 export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
   const user = useAuthStore((state) => state.user);
   const canManage = Boolean(user?.permissions?.includes("masters.manage"));
+  const canResetAny = Boolean(user?.permissions?.some((permission) => permission.startsWith("masters.reset.")));
   const canAudit = Boolean(user?.permissions?.includes("audit.view"));
   const [type, setType] = useState("accounts");
   const [q, setQ] = useState("");
@@ -35,6 +37,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
   const [historyRecord, setHistoryRecord] = useState(null);
   const [notice, setNotice] = useState("");
   const [importOpen, setImportOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const query = useQuery({
     queryKey: ["master-data", type, search, includeInactive, page],
     queryFn: () =>
@@ -70,6 +73,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
     setHistoryRecord(null);
     setNotice("");
     setImportOpen(false);
+    setResetOpen(false);
   }
 
   function openEditor(record) {
@@ -115,7 +119,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
             <X size={20} />
           </button>
         </header>
-        {!canManage ? (
+        {!canManage && !canResetAny ? (
           <div className="alert alert-warning mx-3">
             Akun tidak memiliki permission masters.manage.
           </div>
@@ -203,17 +207,19 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                       />{" "}
                       Tampilkan nonaktif
                     </label>
-                    {type === "accounts" && <button type="button" className="btn btn-outline-secondary btn-sm master-add" onClick={() => { setImportOpen(true); setEditorOpen(false); setNotice(""); }}><Upload size={16} /> Import Excel</button>}
+                    {user?.permissions?.includes(`masters.reset.${type}`) && user?.originScope === null && <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => { setResetOpen(true); setImportOpen(false); setEditorOpen(false); }}>Reset {type === "accounts" ? "COA" : type === "departments" ? "Divisi" : type === "pic-mappings" ? "PIC Mapping" : type === "depo-cabang" ? "Departemen" : "Asal KOP"}</button>}
+                    {canManage && ["accounts", "depo-cabang"].includes(type) && <button type="button" className="btn btn-outline-secondary btn-sm master-add" onClick={() => { setImportOpen(true); setResetOpen(false); setEditorOpen(false); setNotice(""); }}><Upload size={16} /> Import Excel</button>}
                     <button
                       type="button"
                       className="btn btn-kop btn-sm master-add"
-                      disabled={type === "kop-origins" && user?.originScope !== null}
+                      disabled={!canManage || (type === "kop-origins" && user?.originScope !== null)}
                       onClick={() => openEditor(null)}
                     >
                       <Plus size={17} /> Tambah
                     </button>
                   </div>
-                  {type === "accounts" && importOpen && <CoaImport onClose={() => setImportOpen(false)} onImported={() => query.refetch()} />}
+                  {importOpen && ["accounts", "depo-cabang"].includes(type) && <CoaImport department={type === "depo-cabang"} onClose={() => setImportOpen(false)} onImported={() => query.refetch()} />}
+                  {resetOpen && <MasterReset key={type} type={type} label={type === "accounts" ? "COA" : type === "departments" ? "Divisi" : type === "pic-mappings" ? "PIC Mapping" : type === "depo-cabang" ? "Departemen" : "Asal KOP"} onClose={() => setResetOpen(false)} onReset={async () => { if (canManage) await query.refetch(); setNotice("Reset master berhasil."); }} />}
                   <div className="master-workspace">
                     <div className="master-table-area">
                       {query.isLoading && (
@@ -244,6 +250,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                                 {type === "accounts" && <th scope="col">No. Akun</th>}
                                 <th scope="col">Nama</th>
                                 {type === "accounts" && <><th scope="col">Tipe</th><th scope="col">Dr/Cr</th><th scope="col">Catatan</th></>}
+                                {type === "depo-cabang" && <><th scope="col">Kode FINA</th><th scope="col">Kode induk</th><th scope="col">Nama induk</th></>}
                                 {type === "pic-mappings" && <th scope="col">Divisi</th>}
                                 <th scope="col">Status</th>
                                 <th scope="col">Versi</th>
@@ -262,6 +269,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                                   )}
                                   <td className="master-row-name">{row.name}</td>
                                   {type === "accounts" && <><td>{row.type || "-"}</td><td>{row.dr_cr || "-"}</td><td className="master-account-notes" title={row.notes || undefined}>{row.notes || "-"}</td></>}
+                                  {type === "depo-cabang" && <><td>{row.fina_department_code || "-"}</td><td>{row.fina_parent_department_code || "-"}</td><td>{row.parent_department_name || "-"}</td></>}
                                   {type === "pic-mappings" && (
                                     <td>{row.department?.name || "-"}</td>
                                   )}

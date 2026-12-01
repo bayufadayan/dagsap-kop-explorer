@@ -38,6 +38,11 @@ function shapeData(type, input) {
     result.department_id = input.department_id;
   if (type === 'depo-cabang' && input.aliases !== undefined)
     result.aliases = [...new Set(input.aliases.map(cleanMasterName))];
+  if (type === 'depo-cabang') {
+    for (const field of ['fina_department_code', 'fina_parent_department_code', 'parent_department_name']) {
+      if (input[field] !== undefined) result[field] = input[field]?.trim() || null;
+    }
+  }
   if (input.is_active !== undefined) result.is_active = input.is_active;
   return result;
 }

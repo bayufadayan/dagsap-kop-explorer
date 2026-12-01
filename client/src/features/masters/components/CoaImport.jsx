@@ -2,10 +2,13 @@ import './CoaImport.css';
 
 import { useState } from 'react';
 
-import { commitCoaImport, previewCoaImport } from '../api/mastersApi';
+import { commitCoaImport, commitDepartmentImport, previewCoaImport, previewDepartmentImport } from '../api/mastersApi';
 import { parseCoaWorkbook } from '../helper/coaImport';
+import { parseDepartmentWorkbook } from '../helper/departmentImport';
 
-export default function CoaImport({ onClose, onImported }) {
+export default function CoaImport({ onClose, onImported, department = false }) {
+  const label = department ? 'Departemen' : 'COA';
+  const unit = department ? 'Departemen' : 'akun';
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState([]);
   const [preview, setPreview] = useState(null);
@@ -25,10 +28,10 @@ export default function CoaImport({ onClose, onImported }) {
       const importedXlsx = await import('xlsx');
       const XLSX = importedXlsx.default || importedXlsx;
       const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellText: true });
-      const parsed = parseCoaWorkbook(book, XLSX);
+      const parsed = department ? parseDepartmentWorkbook(book, XLSX) : parseCoaWorkbook(book, XLSX);
       if (new TextEncoder().encode(JSON.stringify({ rows: parsed })).length > 4 * 1024 * 1024)
         throw new Error('Isi data terlalu besar. Batas data yang dikirim adalah 4 MB.');
-      const result = await previewCoaImport(parsed);
+      const result = await (department ? previewDepartmentImport(parsed) : previewCoaImport(parsed));
       setRows(parsed); setPreview(result);
     } catch (err) {
       setError(err.response?.data?.error?.message || err.message || 'File tidak dapat dibaca.');
@@ -38,7 +41,7 @@ export default function CoaImport({ onClose, onImported }) {
   async function commit() {
     setWorking(true); setError('');
     try {
-      const result = await commitCoaImport(rows);
+      const result = await (department ? commitDepartmentImport(rows) : commitCoaImport(rows));
       setImported(result.imported); setPreview(null); setRows([]);
       await onImported();
     } catch (err) {
@@ -48,32 +51,32 @@ export default function CoaImport({ onClose, onImported }) {
   }
 
   return (
-    <section className="coa-import" aria-label="Import COA via Excel">
+    <section className="coa-import" aria-label={`Import ${label} via Excel`}>
       <div className="coa-import-heading">
-        <div><h3>Import COA via Excel</h3><p>Tambah akun baru dari sheet pertama. Nomor akun yang sudah ada akan ditolak.</p></div>
-        <button type="button" className="master-plain-icon" onClick={onClose} disabled={working} aria-label="Tutup import COA">×</button>
+        <div><h3>Import {label} via Excel</h3><p>Tambah {unit} baru dari sheet pertama. {department ? 'Nama Departemen' : 'Nomor akun'} yang sudah ada akan ditolak.</p></div>
+        <button type="button" className="master-plain-icon" onClick={onClose} disabled={working} aria-label={`Tutup import ${label}`}>×</button>
       </div>
       <label className="coa-import-file">Pilih file Excel
         <input type="file" accept=".xlsx,.xls" disabled={working} onChange={chooseFile} />
       </label>
-      <p className="coa-import-hint">Header: account_number, account_name, type, dr_cr, notes · Maksimal 8 MB dan 1000 baris</p>
+      <p className="coa-import-hint">Header: {department ? 'fina_department_code, department_name, fina_parent_department_code, parent_department_name' : 'account_number, account_name, type, dr_cr, notes'} · Maksimal 8 MB dan 1000 baris</p>
       {working && <p role="status">Memproses {fileName}...</p>}
       {error && <div className="alert alert-danger small" role="alert">{error}</div>}
-      {imported > 0 && <div className="alert alert-success small" role="status">{imported} akun berhasil diimport.</div>}
+      {imported > 0 && <div className="alert alert-success small" role="status">{imported} {unit} berhasil diimport.</div>}
       {preview && (
         <>
-          <p className="coa-import-summary"><strong>{rows.length} akun diperiksa</strong> · {preview.issues.length ? `${preview.issues.length} masalah ditemukan` : 'Siap diimport'}</p>
+          <p className="coa-import-summary"><strong>{rows.length} {unit} diperiksa</strong> · {preview.issues.length ? `${preview.issues.length} masalah ditemukan` : 'Siap diimport'}</p>
           {preview.issues.length > 0 ? (
             <div className="coa-import-issues" role="alert">
               <strong>File ditolak. Perbaiki masalah berikut lalu pilih kembali file.</strong>
               <ul>{preview.issues.map((issue, index) => <li key={`${issue.row_number}-${index}`}>Baris {issue.row_number}{issue.code ? ` · ${issue.code}` : ''}: {issue.message}</li>)}</ul>
             </div>
           ) : (
-            <div className="coa-import-table table-responsive"><table className="table table-sm"><thead><tr><th>Baris</th><th>No. akun</th><th>Nama akun</th><th>Tipe</th><th>Dr/Cr</th><th>Catatan</th></tr></thead><tbody>
-              {preview.rows.slice(0, 20).map((row) => <tr key={row.row_number}><td>{row.row_number}</td><td>{row.code}</td><td>{row.name}</td><td>{row.type || '–'}</td><td>{row.dr_cr || '–'}</td><td>{row.notes || '–'}</td></tr>)}
-            </tbody></table>{preview.rows.length > 20 && <p>Menampilkan 20 dari {preview.rows.length} akun.</p>}</div>
+            <div className="coa-import-table table-responsive"><table className="table table-sm"><thead><tr><th>Baris</th>{department ? <><th>Kode FINA</th><th>Nama</th><th>Kode induk</th><th>Nama induk</th></> : <><th>No. akun</th><th>Nama akun</th><th>Tipe</th><th>Dr/Cr</th><th>Catatan</th></>}</tr></thead><tbody>
+              {preview.rows.slice(0, 20).map((row) => <tr key={row.row_number}><td>{row.row_number}</td>{department ? <><td>{row.fina_department_code || '–'}</td><td>{row.name}</td><td>{row.fina_parent_department_code || '–'}</td><td>{row.parent_department_name || '–'}</td></> : <><td>{row.code}</td><td>{row.name}</td><td>{row.type || '–'}</td><td>{row.dr_cr || '–'}</td><td>{row.notes || '–'}</td></>}</tr>)}
+            </tbody></table>{preview.rows.length > 20 && <p>Menampilkan 20 dari {preview.rows.length} {unit}.</p>}</div>
           )}
-          <div className="coa-import-actions"><button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose} disabled={working}>Batal</button><button type="button" className="btn btn-kop btn-sm" onClick={commit} disabled={working || preview.issues.length > 0}>Import {rows.length} akun</button></div>
+          <div className="coa-import-actions"><button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose} disabled={working}>Batal</button><button type="button" className="btn btn-kop btn-sm" onClick={commit} disabled={working || preview.issues.length > 0}>Import {rows.length} {unit}</button></div>
         </>
       )}
     </section>

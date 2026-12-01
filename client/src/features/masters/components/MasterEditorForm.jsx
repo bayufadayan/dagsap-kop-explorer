@@ -12,6 +12,9 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
   const [accountType, setAccountType] = useState(initial?.type || "");
   const [drCr, setDrCr] = useState(initial?.dr_cr || "");
   const [notes, setNotes] = useState(initial?.notes || "");
+  const [finaCode, setFinaCode] = useState(initial?.fina_department_code || "");
+  const [finaParentCode, setFinaParentCode] = useState(initial?.fina_parent_department_code || "");
+  const [finaParentName, setFinaParentName] = useState(initial?.parent_department_name || "");
   const [departmentId, setDepartmentId] = useState(initial?.department_id || "");
   const [active, setActive] = useState(initial ? Boolean(initial.is_active) : true);
   const [reason, setReason] = useState("");
@@ -36,11 +39,15 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
     event.preventDefault();
     setError("");
     const payload = { name: name.trim() };
-    if (type === "depo-cabang")
+    if (type === "depo-cabang") {
       payload.aliases = aliases
         .split(",")
         .map((value) => value.trim())
         .filter(Boolean);
+      payload.fina_department_code = finaCode.trim() || null;
+      payload.fina_parent_department_code = finaParentCode.trim() || null;
+      payload.parent_department_name = finaParentName.trim() || null;
+    }
     if (type === "accounts") {
       payload.code = code.trim();
       payload.type = accountType.trim() || null;
@@ -145,6 +152,7 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
           </>
         )}
         {type === "depo-cabang" && (
+          <>
           <div>
             <label className="form-label" htmlFor="master-aliases">
               Nama lain (pisahkan dengan koma)
@@ -157,6 +165,10 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
               placeholder="Contoh: BDG, Bandung Kota"
             />
           </div>
+          <div><label className="form-label" htmlFor="fina-code">Kode FINA (opsional)</label><input id="fina-code" className="form-control form-control-sm" maxLength={150} value={finaCode} onChange={(event) => setFinaCode(event.target.value)} /></div>
+          <div><label className="form-label" htmlFor="fina-parent-code">Kode induk FINA (opsional)</label><input id="fina-parent-code" className="form-control form-control-sm" maxLength={150} value={finaParentCode} onChange={(event) => setFinaParentCode(event.target.value)} /></div>
+          <div><label className="form-label" htmlFor="fina-parent-name">Nama induk (opsional)</label><input id="fina-parent-name" className="form-control form-control-sm" maxLength={150} value={finaParentName} onChange={(event) => setFinaParentName(event.target.value)} /></div>
+          </>
         )}
         {type === "pic-mappings" && (
           <div>

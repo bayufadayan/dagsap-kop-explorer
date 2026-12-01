@@ -5,6 +5,8 @@ import { authenticate, authorize } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
 import { coaImportSchema, commitCoaImport, previewCoaImport } from './coaImport.service.js';
+import { commitDepartmentImport, departmentImportSchema, previewDepartmentImport } from './departmentImport.service.js';
+import { executeMasterReset, previewMasterReset } from './masterReset.service.js';
 import {
   createMaster,
   listMasterRevisions,
@@ -20,6 +22,20 @@ import {
 
 export const mastersRoutes = Router();
 mastersRoutes.use(authenticate);
+
+mastersRoutes.post('/reset/preview', async (req, res) =>
+  success(res, await previewMasterReset(req.actor, req.body), 'Preview reset master selesai')
+);
+mastersRoutes.post('/reset/execute', async (req, res) =>
+  success(res, await executeMasterReset(req.actor, req.body, res.locals.requestId), 'Reset master selesai')
+);
+
+mastersRoutes.post('/depo-cabang/import/preview', authorize('masters.manage'), async (req, res) =>
+  success(res, await previewDepartmentImport(req.actor, departmentImportSchema.parse(req.body)), 'Pemeriksaan Departemen selesai')
+);
+mastersRoutes.post('/depo-cabang/import/commit', authorize('masters.manage'), async (req, res) =>
+  success(res, await commitDepartmentImport(req.actor, departmentImportSchema.parse(req.body)), 'Import Departemen selesai')
+);
 
 mastersRoutes.post('/accounts/import/preview', authorize('masters.manage'), async (req, res) =>
   success(res, await previewCoaImport(req.actor, coaImportSchema.parse(req.body)), 'Pemeriksaan COA selesai')

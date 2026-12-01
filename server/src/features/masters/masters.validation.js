@@ -7,6 +7,11 @@ const accountDetails = {
   dr_cr: z.string().trim().max(20).nullable().optional(),
   notes: z.string().trim().refine((value) => Buffer.byteLength(value, 'utf8') <= 65535, 'Catatan terlalu panjang').nullable().optional(),
 };
+const finaDetails = {
+  fina_department_code: z.string().trim().max(150).nullable().optional(),
+  fina_parent_department_code: z.string().trim().max(150).nullable().optional(),
+  parent_department_name: z.string().trim().max(150).nullable().optional(),
+};
 const code = z
   .string()
   .trim()
@@ -49,12 +54,13 @@ const schemas = {
       .strict(),
   },
   'depo-cabang': {
-    create: z.object({ name, aliases: z.array(name).max(50).default([]) }).strict(),
+    create: z.object({ name, aliases: z.array(name).max(50).default([]), ...finaDetails }).strict(),
     update: z
       .object({
         expected_version: z.number().int().positive(),
         name: name.optional(),
         aliases: z.array(name).max(50).optional(),
+        ...finaDetails,
         is_active: z.boolean().optional(),
         reason,
       })

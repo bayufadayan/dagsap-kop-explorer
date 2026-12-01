@@ -57,6 +57,7 @@ export default function MasterHistory({ type, record, onBack }) {
                   {item.before_data.code ? `${item.before_data.code}: ` : ""}
                   {item.before_data.name} ({item.before_data.is_active ? "Aktif" : "Nonaktif"})
                   {type === "accounts" && ` · Tipe: ${item.before_data.type || "-"} · Dr/Cr: ${item.before_data.dr_cr || "-"} · Catatan: ${item.before_data.notes || "-"}`}
+                  {type === "depo-cabang" && ` · Kode FINA: ${item.before_data.fina_department_code || "-"} · Kode induk: ${item.before_data.fina_parent_department_code || "-"} · Nama induk: ${item.before_data.parent_department_name || "-"}`}
                 </code>
               </div>
             )}
@@ -66,6 +67,7 @@ export default function MasterHistory({ type, record, onBack }) {
                 {item.after_data?.code ? `${item.after_data.code}: ` : ""}
                 {item.after_data?.name} ({item.after_data?.is_active ? "Aktif" : "Nonaktif"})
                 {type === "accounts" && ` · Tipe: ${item.after_data?.type || "-"} · Dr/Cr: ${item.after_data?.dr_cr || "-"} · Catatan: ${item.after_data?.notes || "-"}`}
+                {type === "depo-cabang" && ` · Kode FINA: ${item.after_data?.fina_department_code || "-"} · Kode induk: ${item.after_data?.fina_parent_department_code || "-"} · Nama induk: ${item.after_data?.parent_department_name || "-"}`}
               </code>
             </div>
             {item.reason && <p className="master-history-reason">Alasan: {item.reason}</p>}

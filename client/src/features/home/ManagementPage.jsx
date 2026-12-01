@@ -12,7 +12,7 @@ export default function ManagementPage({ path, user, onBack }) {
   const queryClient = useQueryClient();
   const permissions = user?.permissions || [];
   const allowed = {
-    "/master-data": permissions.includes("masters.manage"),
+    "/master-data": permissions.includes("masters.manage") || permissions.some((permission) => permission.startsWith("masters.reset.")),
     "/transaksi-terhapus": permissions.includes("transactions.restore"),
     "/rollback": permissions.includes("imports.rollback"),
     "/reset-transaksi": getResetModes(user).length > 0,
