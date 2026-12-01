@@ -159,7 +159,6 @@ export default function ExplorerTable({
               <Plus size={15} /> Tambah transaksi
             </button>
           )}
-          <span className="explorer-data-status">Sumber: database</span>
         </div>
       </div>
       {orderNotice && !loading && !error && (

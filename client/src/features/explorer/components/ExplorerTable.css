@@ -28,13 +28,6 @@
   font-size: 12px;
 }
 
-.explorer-data-status {
-  padding-top: 2px;
-  color: var(--kop-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
 .explorer-table-heading-actions {
   display: flex;
   align-items: center;
@@ -640,10 +633,6 @@
   .explorer-table-heading {
     padding: 16px 14px 14px;
     flex-wrap: wrap;
-  }
-
-  .explorer-data-status {
-    display: none;
   }
 
   .explorer-table-heading-actions {

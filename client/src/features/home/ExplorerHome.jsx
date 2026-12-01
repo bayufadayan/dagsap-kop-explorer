@@ -8,7 +8,6 @@ import {
   Columns3,
   Download,
   LayoutGrid,
-  LockKeyhole,
   LogOut,
   Plus,
   ShieldCheck,
@@ -681,7 +680,6 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                   Data Explorer
                   {canShowSummary ? ` (KOP ${filters.asal_kop} · ${selectedPeriod})` : ""}
                 </h1>
-                <p>{reportsQuery.data?.length || 0} laporan · Kas Operasional Pusat</p>
                 {canShowSummary && sourceFiles.length === 1 && (
                   <p className="workspace-source-file">File Excel: {sourceFiles[0].filename}</p>
                 )}
@@ -709,10 +707,11 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                   </div>
                 )}
               </div>
-              <div className="workspace-source">
-                <ShieldCheck size={15} />{" "}
-                {user?.accessType === "share" ? "Akses Tautan" : "Data tersimpan"}
-              </div>
+              {user?.accessType === "share" && (
+                <div className="workspace-source">
+                  <ShieldCheck size={15} /> Akses Tautan
+                </div>
+              )}
             </div>
             {user?.accessType === "share" && (
               <div className="alert alert-info small">
@@ -805,16 +804,12 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
                       filter lain yang dipilih.
                     </p>
                   )}
-                {canShowSummary ? (
+                {canShowSummary && (
                   <ExplorerSummary
                     summary={summaryQuery.data}
                     balanceSummary={summaryQuery.data?.balance_summary}
                     loading={summaryQuery.isPending}
                   />
-                ) : (
-                  <p className="text-secondary small">
-                    Pilih tahun, bulan, dan satu Asal KOP untuk melihat ringkasan.
-                  </p>
                 )}
                 {summaryQuery.isError && (
                   <div className="alert alert-warning small">
@@ -917,11 +912,6 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           </>
         )}
       </div>
-      {!empty && (
-        <footer className="kop-footnote">
-          <LockKeyhole size={13} /> Data tersimpan · KOP Explorer
-        </footer>
-      )}
       {detailId && (
         <ExplorerDetailModal transactionId={detailId} onClose={() => setDetailId(null)} />
       )}
