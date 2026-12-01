@@ -9,6 +9,9 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
   const [name, setName] = useState(initial?.name || "");
   const [aliases, setAliases] = useState((initial?.aliases || []).join(", "));
   const [code, setCode] = useState(initial?.code || "");
+  const [accountType, setAccountType] = useState(initial?.type || "");
+  const [drCr, setDrCr] = useState(initial?.dr_cr || "");
+  const [notes, setNotes] = useState(initial?.notes || "");
   const [departmentId, setDepartmentId] = useState(initial?.department_id || "");
   const [active, setActive] = useState(initial ? Boolean(initial.is_active) : true);
   const [reason, setReason] = useState("");
@@ -38,7 +41,12 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
         .split(",")
         .map((value) => value.trim())
         .filter(Boolean);
-    if (type === "accounts") payload.code = code.trim();
+    if (type === "accounts") {
+      payload.code = code.trim();
+      payload.type = accountType.trim() || null;
+      payload.dr_cr = drCr.trim() || null;
+      payload.notes = notes.trim() || null;
+    }
     if (type === "pic-mappings") payload.department_id = departmentId;
     if (editing) {
       payload.expected_version = initial.version;
@@ -120,6 +128,22 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
             </p>
           )}
         </div>
+        {type === "accounts" && (
+          <>
+            <div>
+              <label className="form-label" htmlFor="account-type">Tipe akun (opsional)</label>
+              <input id="account-type" className="form-control form-control-sm" maxLength={100} value={accountType} onChange={(event) => setAccountType(event.target.value)} placeholder="Contoh: Kas/Bank" />
+            </div>
+            <div>
+              <label className="form-label" htmlFor="account-dr-cr">Dr/Cr (opsional)</label>
+              <input id="account-dr-cr" className="form-control form-control-sm" maxLength={20} value={drCr} onChange={(event) => setDrCr(event.target.value)} placeholder="Contoh: Dr" />
+            </div>
+            <div>
+              <label className="form-label" htmlFor="account-notes">Catatan (opsional)</label>
+              <textarea id="account-notes" className="form-control form-control-sm" rows={3} maxLength={65535} value={notes} onChange={(event) => setNotes(event.target.value)} />
+            </div>
+          </>
+        )}
         {type === "depo-cabang" && (
           <div>
             <label className="form-label" htmlFor="master-aliases">

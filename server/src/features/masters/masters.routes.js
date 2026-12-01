@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { authenticate, authorize } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
+import { coaImportSchema, commitCoaImport, previewCoaImport } from './coaImport.service.js';
 import {
   createMaster,
   listMasterRevisions,
@@ -19,6 +20,13 @@ import {
 
 export const mastersRoutes = Router();
 mastersRoutes.use(authenticate);
+
+mastersRoutes.post('/accounts/import/preview', authorize('masters.manage'), async (req, res) =>
+  success(res, await previewCoaImport(req.actor, coaImportSchema.parse(req.body)), 'Pemeriksaan COA selesai')
+);
+mastersRoutes.post('/accounts/import/commit', authorize('masters.manage'), async (req, res) =>
+  success(res, await commitCoaImport(req.actor, coaImportSchema.parse(req.body)), 'Import COA selesai')
+);
 
 const revisionsQuerySchema = z
   .object({

@@ -11,6 +11,14 @@ export function normalizeAccountCode(code) {
   return code.normalize('NFKC').trim().toUpperCase();
 }
 
+export function matchesMasterSnapshot(entityType, current, previous) {
+  return Object.keys(current).every((key) => {
+    const oldValue = entityType === 'account' && ['type', 'dr_cr', 'notes'].includes(key)
+      ? previous?.[key] ?? null : previous?.[key];
+    return JSON.stringify(current[key]) === JSON.stringify(oldValue);
+  });
+}
+
 export const MASTER_TYPES = {
   departments: { model: 'departments', entityType: 'department' },
   accounts: { model: 'accounts', entityType: 'account' },
@@ -26,6 +34,9 @@ export function snapshotMaster(type, record) {
       id: data.id,
       code: data.code,
       name: data.name,
+      type: data.type ?? null,
+      dr_cr: data.dr_cr ?? null,
+      notes: data.notes ?? null,
       is_active: Boolean(data.is_active),
       version: data.version,
     };

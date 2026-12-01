@@ -56,6 +56,7 @@ export default function MasterHistory({ type, record, onBack }) {
                 <code>
                   {item.before_data.code ? `${item.before_data.code}: ` : ""}
                   {item.before_data.name} ({item.before_data.is_active ? "Aktif" : "Nonaktif"})
+                  {type === "accounts" && ` · Tipe: ${item.before_data.type || "-"} · Dr/Cr: ${item.before_data.dr_cr || "-"} · Catatan: ${item.before_data.notes || "-"}`}
                 </code>
               </div>
             )}
@@ -64,6 +65,7 @@ export default function MasterHistory({ type, record, onBack }) {
               <code>
                 {item.after_data?.code ? `${item.after_data.code}: ` : ""}
                 {item.after_data?.name} ({item.after_data?.is_active ? "Aktif" : "Nonaktif"})
+                {type === "accounts" && ` · Tipe: ${item.after_data?.type || "-"} · Dr/Cr: ${item.after_data?.dr_cr || "-"} · Catatan: ${item.after_data?.notes || "-"}`}
               </code>
             </div>
             {item.reason && <p className="master-history-reason">Alasan: {item.reason}</p>}

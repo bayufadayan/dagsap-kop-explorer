@@ -9,6 +9,7 @@ import {
   History,
   Plus,
   Search,
+  Upload,
   Wallet,
   X,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { useEffect, useState } from "react";
 
 import { useAuthStore } from "../../../stores/useAuthStore";
 import { getMasterData } from "../api/mastersApi";
+import CoaImport from "./CoaImport";
 import MasterEditorForm from "./MasterEditorForm";
 import MasterHistory from "./MasterHistory";
 
@@ -32,6 +34,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
   const [editing, setEditing] = useState(null);
   const [historyRecord, setHistoryRecord] = useState(null);
   const [notice, setNotice] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const query = useQuery({
     queryKey: ["master-data", type, search, includeInactive, page],
     queryFn: () =>
@@ -66,6 +69,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
     setEditorOpen(false);
     setHistoryRecord(null);
     setNotice("");
+    setImportOpen(false);
   }
 
   function openEditor(record) {
@@ -100,7 +104,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
           <div>
             <span className="master-panel-eyebrow">Settings / Referensi Data</span>
             <h2 id="master-panel-title">Master Data</h2>
-            <p>Kelola akun, divisi, PIC, Departemen, dan Asal KOP.</p>
+            <p>Kelola COA, divisi, PIC, Departemen, dan Asal KOP.</p>
           </div>
           <button
             type="button"
@@ -123,7 +127,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                 className={type === "accounts" ? "active" : ""}
                 onClick={() => switchType("accounts")}
               >
-                <Wallet size={17} /> Akun
+                <Wallet size={17} /> COA
               </button>
               <button
                 type="button"
@@ -199,6 +203,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                       />{" "}
                       Tampilkan nonaktif
                     </label>
+                    {type === "accounts" && <button type="button" className="btn btn-outline-secondary btn-sm master-add" onClick={() => { setImportOpen(true); setEditorOpen(false); setNotice(""); }}><Upload size={16} /> Import Excel</button>}
                     <button
                       type="button"
                       className="btn btn-kop btn-sm master-add"
@@ -208,6 +213,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                       <Plus size={17} /> Tambah
                     </button>
                   </div>
+                  {type === "accounts" && importOpen && <CoaImport onClose={() => setImportOpen(false)} onImported={() => query.refetch()} />}
                   <div className="master-workspace">
                     <div className="master-table-area">
                       {query.isLoading && (
@@ -237,6 +243,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                               <tr>
                                 {type === "accounts" && <th scope="col">No. Akun</th>}
                                 <th scope="col">Nama</th>
+                                {type === "accounts" && <><th scope="col">Tipe</th><th scope="col">Dr/Cr</th><th scope="col">Catatan</th></>}
                                 {type === "pic-mappings" && <th scope="col">Divisi</th>}
                                 <th scope="col">Status</th>
                                 <th scope="col">Versi</th>
@@ -254,6 +261,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                                     </td>
                                   )}
                                   <td className="master-row-name">{row.name}</td>
+                                  {type === "accounts" && <><td>{row.type || "-"}</td><td>{row.dr_cr || "-"}</td><td className="master-account-notes" title={row.notes || undefined}>{row.notes || "-"}</td></>}
                                   {type === "pic-mappings" && (
                                     <td>{row.department?.name || "-"}</td>
                                   )}

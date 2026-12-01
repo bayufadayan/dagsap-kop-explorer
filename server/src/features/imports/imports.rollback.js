@@ -7,7 +7,7 @@ import { AppError } from '../../shared/AppError.js';
 import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import { snapshotTransaction } from '../explorer/transactionEdit.service.js';
 import { allocateAppendPosition } from '../explorer/transactionPosition.service.js';
-import { normalizeMasterName, snapshotMaster } from '../masters/masters.helper.js';
+import { matchesMasterSnapshot, normalizeMasterName, snapshotMaster } from '../masters/masters.helper.js';
 import { assessTransactionRollback } from './imports.rollbackPolicy.js';
 
 const MAX_ROLLBACK_ROWS = 2000;
@@ -65,11 +65,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
   if (!record || record.version !== revision.version)
     return { state: 'blocked', reason: 'Master telah diedit atau tidak ditemukan' };
   const after = snapshotMaster(masterSnapshotType(revision.entity_type), record);
-  if (
-    !Object.keys(after).every(
-      (key) => JSON.stringify(after[key]) === JSON.stringify(revision.after_data?.[key])
-    )
-  )
+  if (!matchesMasterSnapshot(revision.entity_type, after, revision.after_data))
     return { state: 'blocked', reason: 'Isi master berbeda dari snapshot import' };
   if (revision.action === 'create' && !record.is_active)
     return { state: 'blocked', reason: 'Master sudah nonaktif' };

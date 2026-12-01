@@ -203,6 +203,13 @@
   text-overflow: ellipsis;
 }
 
+.master-account-notes {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .master-active,
 .master-inactive {
   font-size: 11px;

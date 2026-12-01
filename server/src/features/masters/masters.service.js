@@ -29,6 +29,11 @@ function shapeData(type, input) {
   }
   if (type === 'accounts' && input.code !== undefined)
     result.code = normalizeAccountCode(input.code);
+  if (type === 'accounts') {
+    for (const field of ['type', 'dr_cr', 'notes']) {
+      if (input[field] !== undefined) result[field] = input[field]?.trim() || null;
+    }
+  }
   if (type === 'pic-mappings' && input.department_id !== undefined)
     result.department_id = input.department_id;
   if (type === 'depo-cabang' && input.aliases !== undefined)

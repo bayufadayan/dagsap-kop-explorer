@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 const name = z.string().trim().min(1).max(150);
 const reason = z.string().trim().max(1000).optional();
+const accountDetails = {
+  type: z.string().trim().max(100).nullable().optional(),
+  dr_cr: z.string().trim().max(20).nullable().optional(),
+  notes: z.string().trim().refine((value) => Buffer.byteLength(value, 'utf8') <= 65535, 'Catatan terlalu panjang').nullable().optional(),
+};
 const code = z
   .string()
   .trim()
@@ -67,12 +72,13 @@ const schemas = {
       .strict(),
   },
   accounts: {
-    create: z.object({ code, name: z.string().trim().min(1).max(180) }).strict(),
+    create: z.object({ code, name: z.string().trim().min(1).max(180), ...accountDetails }).strict(),
     update: z
       .object({
         expected_version: z.number().int().positive(),
         code: code.optional(),
         name: z.string().trim().min(1).max(180).optional(),
+        ...accountDetails,
         is_active: z.boolean().optional(),
         reason,
       })
