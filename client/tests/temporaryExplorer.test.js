@@ -201,7 +201,7 @@ test("temporary table offers pagination and keeps its header inside the scroll a
   assert.match(page, /<option value="all">Semua<\/option>/);
   assert.match(styles, /\.kop-temporary-table-scroll\s*\{[^}]*overflow:\s*auto/s);
   assert.match(styles, /\.kop-temporary-table-scroll th\s*\{[^}]*position:\s*sticky/s);
-  assert.match(toolbarStyles, /\.floating-toolbar\s*\{[^}]*position:\s*fixed/s);
+  assert.match(toolbarStyles, /\.floating-workspace-header\s*\{[^}]*position:\s*fixed/s);
 });
 
 test("sort by credit or debit keeps totals and row identities", () => {
