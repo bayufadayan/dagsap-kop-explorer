@@ -23,7 +23,11 @@ export async function downloadTemplateExcel() {
   info.getColumn(1).font = { bold: true };
   info.getColumn(2).alignment = { wrapText: true, vertical: "top" };
   const kop = workbook.addWorksheet("KOP");
-  kop.columns = IMPORT_FIELDS.map((field) => ({
+  const columnOrder = [
+    "transaction_date", "depo_cabang", "pic_name", "department_name", "account_code",
+    "account_name", "description", "reference_no", "debit", "credit", "reported_balance", "period",
+  ];
+  kop.columns = columnOrder.map((key) => IMPORT_FIELDS.find((field) => field.key === key)).map((field) => ({
     header: field.label,
     key: field.key,
     width: field.key === "description" ? 42 : 20,
