@@ -73,6 +73,15 @@
   font-size: 13px;
 }
 
+.explorer-search input:focus-visible {
+  outline: 0 !important;
+  outline-offset: 0;
+}
+
+.explorer-search:focus-within .explorer-search-icon {
+  color: var(--kop-green);
+}
+
 .explorer-search input::placeholder {
   color: #87938c;
 }
