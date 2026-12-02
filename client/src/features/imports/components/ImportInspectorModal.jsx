@@ -1034,7 +1034,7 @@ export default function ImportInspectorModal({ onClose }) {
               disabled={!result?.ready || serverLoading || Boolean(serverDraft)}
               onClick={handleOfficialPrepare}
             >
-              {serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}
+              {serverLoading ? "Memeriksa data..." : "Validasi Data"}
             </button>
           </div>
         </footer>

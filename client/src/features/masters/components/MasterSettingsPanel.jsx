@@ -208,7 +208,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                       Tampilkan nonaktif
                     </label>
                     {user?.permissions?.includes(`masters.reset.${type}`) && user?.originScope === null && <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => { setResetOpen(true); setImportOpen(false); setEditorOpen(false); }}>Reset {type === "accounts" ? "COA" : type === "departments" ? "Divisi" : type === "pic-mappings" ? "PIC Mapping" : type === "depo-cabang" ? "Departemen" : "Asal KOP"}</button>}
-                    {canManage && ["accounts", "depo-cabang"].includes(type) && <button type="button" className="btn btn-outline-secondary btn-sm master-add" onClick={() => { setImportOpen(true); setResetOpen(false); setEditorOpen(false); setNotice(""); }}><Upload size={16} /> Import Excel</button>}
+                    {canManage && (type !== "kop-origins" || user?.originScope === null) && ["accounts", "depo-cabang", "departments", "kop-origins"].includes(type) && <button type="button" className="btn btn-outline-secondary btn-sm master-add" onClick={() => { setImportOpen(true); setResetOpen(false); setEditorOpen(false); setNotice(""); }}><Upload size={16} /> Import Excel</button>}
                     <button
                       type="button"
                       className="btn btn-kop btn-sm master-add"
@@ -218,7 +218,7 @@ export default function MasterSettingsPanel({ onClose, page: isPage = false }) {
                       <Plus size={17} /> Tambah
                     </button>
                   </div>
-                  {importOpen && ["accounts", "depo-cabang"].includes(type) && <CoaImport department={type === "depo-cabang"} onClose={() => setImportOpen(false)} onImported={() => query.refetch()} />}
+                  {importOpen && ["accounts", "depo-cabang", "departments", "kop-origins"].includes(type) && <CoaImport type={type} onClose={() => setImportOpen(false)} onImported={() => query.refetch()} />}
                   {resetOpen && <MasterReset key={type} type={type} label={type === "accounts" ? "COA" : type === "departments" ? "Divisi" : type === "pic-mappings" ? "PIC Mapping" : type === "depo-cabang" ? "Departemen" : "Asal KOP"} onClose={() => setResetOpen(false)} onReset={async () => { if (canManage) await query.refetch(); setNotice("Reset master berhasil."); }} />}
                   <div className="master-workspace">
                     <div className="master-table-area">

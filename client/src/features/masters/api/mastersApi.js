@@ -39,6 +39,24 @@ export async function commitDepartmentImport(rows) {
   return response.data.data;
 }
 
+export async function previewDivisionImport(rows) {
+  const response = await api.post('/masters/departments/import/preview', { rows });
+  return response.data.data;
+}
+export async function commitDivisionImport(rows) {
+  const response = await api.post('/masters/departments/import/commit', { rows });
+  return response.data.data;
+}
+
+export async function previewOriginImport(rows) {
+  const response = await api.post('/masters/kop-origins/import/preview', { rows });
+  return response.data.data;
+}
+export async function commitOriginImport(rows) {
+  const response = await api.post('/masters/kop-origins/import/commit', { rows });
+  return response.data.data;
+}
+
 export async function previewMasterReset(type) {
   const response = await api.post('/masters/reset/preview', { type });
   return response.data.data;

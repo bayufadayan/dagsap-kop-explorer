@@ -718,7 +718,7 @@ export default function ImportCommitReviewPanel({
           ? "Memproses commit..."
           : busy
             ? "Memuat baris..."
-            : "Konfirmasi & Simpan ke MySQL"}
+            : "Konfirmasi dan Simpan Data"}
       </button>
       {!currentPreview?.ready && (
         <p className="small text-danger" role="status">

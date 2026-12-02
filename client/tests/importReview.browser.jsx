@@ -248,8 +248,7 @@ export default function ImportReviewBrowserTest() {
       select(document.querySelector('[aria-label="Keputusan baris 206"]'), "skip");
       await wait(
         () =>
-          button("Konfirmasi & Simpan ke MySQL") &&
-          !button("Konfirmasi & Simpan ke MySQL").disabled,
+          button("Konfirmasi dan Simpan Data") && !button("Konfirmasi dan Simpan Data").disabled,
       );
       check(
         !document.querySelector(".kop-review-checklist"),

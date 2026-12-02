@@ -30,6 +30,10 @@ app.post('/api/v1/masters/accounts/import/preview', express.json({ limit: '4mb' 
 app.post('/api/v1/masters/accounts/import/commit', express.json({ limit: '4mb' }));
 app.post('/api/v1/masters/depo-cabang/import/preview', express.json({ limit: '4mb' }));
 app.post('/api/v1/masters/depo-cabang/import/commit', express.json({ limit: '4mb' }));
+app.post('/api/v1/masters/departments/import/preview', express.json({ limit: '4mb' }));
+app.post('/api/v1/masters/departments/import/commit', express.json({ limit: '4mb' }));
+app.post('/api/v1/masters/kop-origins/import/preview', express.json({ limit: '4mb' }));
+app.post('/api/v1/masters/kop-origins/import/commit', express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 app.use((req, res, next) => {
