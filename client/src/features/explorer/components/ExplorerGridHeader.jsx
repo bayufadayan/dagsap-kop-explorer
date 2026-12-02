@@ -181,6 +181,8 @@ export default function ExplorerGridHeader({
                     columnKey,
                   )
                     ? 50
+                    : columnKey === "account_name"
+                      ? 180
                     : 150
                 }
                 placeholder={columnKey === "transaction_date" ? "YYYY-MM-DD" : "Masukkan nilai"}

@@ -309,6 +309,7 @@ export default function ExplorerTransactionGrid({
           content = <span className="explorer-period-badge">{data.period}</span>;
         else if (key === "department") content = data.department?.name || "-";
         else if (key === "account") content = data.account?.code || "-";
+        else if (key === "account_name") content = data.account?.name || "-";
         else if (key === "description")
           content = (
             <>

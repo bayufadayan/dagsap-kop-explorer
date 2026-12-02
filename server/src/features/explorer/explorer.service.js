@@ -174,6 +174,7 @@ function filterConditions(filters) {
     pic_name: 'pic_name',
     department: 'department_name_snapshot',
     account: 'account_code_snapshot',
+    account_name: 'account_name_snapshot',
     description: 'description',
     reference_no: 'reference_no',
     debit: 'debit',

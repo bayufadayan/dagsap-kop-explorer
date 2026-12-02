@@ -51,6 +51,7 @@ export const VIEW_COLUMNS = [
   'pic_name',
   'department',
   'account',
+  'account_name',
   'description',
   'reference_no',
   'debit',

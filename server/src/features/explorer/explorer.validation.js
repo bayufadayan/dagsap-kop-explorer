@@ -22,6 +22,7 @@ export const columnFiltersSchema = z
     pic_name: columnFilter(150).optional(),
     department: columnFilter(150).optional(),
     account: columnFilter(150).optional(),
+    account_name: columnFilter(180).optional(),
     description: columnFilter(150).optional(),
     reference_no: columnFilter(150).optional(),
     debit: columnFilter(50).optional(),
