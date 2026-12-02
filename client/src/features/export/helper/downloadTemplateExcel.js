@@ -1,4 +1,4 @@
-import { IMPORT_FIELDS } from "../../imports/helper/excelInspector";
+import { IMPORT_FIELDS } from "../../imports/helper/excelInspector.js";
 
 export async function downloadTemplateExcel() {
   const imported = await import("exceljs");
