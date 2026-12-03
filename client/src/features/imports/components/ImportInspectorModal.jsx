@@ -638,6 +638,7 @@ export default function ImportInspectorModal({ onClose }) {
                     </button>
                   </div>
                 )}
+                <div hidden>
                 {user?.permissions?.includes("masters.manage") && (
                   <form className="kop-import-controls" onSubmit={addBranch}>
                     <label>
@@ -664,6 +665,7 @@ export default function ImportInspectorModal({ onClose }) {
                     {branchError}
                   </div>
                 )}
+                </div>
                 <div className="kop-import-controls">
                   <FilterSearchSelect
                     label="Isi Departemen kosong"
@@ -966,12 +968,14 @@ export default function ImportInspectorModal({ onClose }) {
                     </button>
                   </div>
                 )}
-                <ImportManualRows
-                  rows={manualRows}
-                  onChange={setManualRows}
-                  onServerDraftChange={() => setServerDraft(null)}
-                  disabled={serverLoading}
-                />
+                <div hidden>
+                  <ImportManualRows
+                    rows={manualRows}
+                    onChange={setManualRows}
+                    onServerDraftChange={() => setServerDraft(null)}
+                    disabled={serverLoading}
+                  />
+                </div>
                 {result?.ready && (
                   <div className="kop-import-ready">
                     <CheckCircle2 size={18} /> Format lokal terbaca. Gunakan validasi backend untuk

@@ -183,7 +183,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const transactionsQuery = useQuery({
     queryKey: ["transactions", filterParams, page, sortBy, sortOrder],
     queryFn: () =>
-      getTransactions({ ...filterParams, page, limit: 20, sort_by: sortBy, sort_order: sortOrder }),
+      getTransactions({ ...filterParams, page, limit: 50, sort_by: sortBy, sort_order: sortOrder }),
     enabled: canView,
     placeholderData: (previous) => previous,
   });
