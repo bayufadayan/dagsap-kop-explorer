@@ -14,6 +14,7 @@ import {
   getReports,
   getSummary,
   getTransaction,
+  getTransactionPosition,
   getTransactions,
 } from './explorer.service.js';
 import {
@@ -87,8 +88,13 @@ explorerRoutes.get('/transactions', async (req, res) => {
     success: true,
     message: 'Berhasil',
     data: result.data,
-    meta: { request_id: res.locals.requestId, ...result.pagination },
+    meta: { request_id: res.locals.requestId, ...result.pagination, insert_gaps: result.insert_gaps },
   });
+});
+
+explorerRoutes.get('/transactions/:id/position', async (req, res) => {
+  const result = await getTransactionPosition(req.actor, reportIdSchema.parse(req.params.id), transactionsQuerySchema.parse(req.query));
+  return success(res, result);
 });
 
 explorerRoutes.get('/transactions/:id', async (req, res) => {

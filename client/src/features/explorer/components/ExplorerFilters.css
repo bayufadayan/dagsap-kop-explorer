@@ -6,6 +6,16 @@
   background: var(--kop-paper);
 }
 
+.explorer-filter-panel-inline-search {
+  min-width: 220px;
+  flex: 0 1 320px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .explorer-filter-top {
   display: flex;
   align-items: center;
@@ -14,6 +24,11 @@
 
 .explorer-filter-fields {
   margin-top: 16px;
+}
+.filter-period-hint {
+  margin: 12px 0;
+  color: #40584a;
+  font-size: 13px;
 }
 
 .explorer-filter-btn[aria-expanded="true"] .explorer-filter-chevron {
@@ -31,6 +46,11 @@
   border: 1px solid var(--kop-line-strong);
   border-radius: var(--kop-radius-control);
   background: #fbfcfa;
+}
+
+.explorer-filter-panel-inline-search .explorer-search {
+  min-height: 42px;
+  background: var(--kop-paper);
 }
 
 .explorer-search:focus-within {
@@ -53,6 +73,15 @@
   font-size: 13px;
 }
 
+.explorer-search input:focus-visible {
+  outline: 0 !important;
+  outline-offset: 0;
+}
+
+.explorer-search:focus-within .explorer-search-icon {
+  color: var(--kop-green);
+}
+
 .explorer-search input::placeholder {
   color: #87938c;
 }
@@ -61,6 +90,10 @@
   min-height: 44px;
   padding: 7px 14px;
   font-size: 12px;
+}
+
+.explorer-filter-panel-inline-search .explorer-search .btn-kop {
+  min-height: 34px;
 }
 
 .explorer-filter-btn {
@@ -126,8 +159,8 @@
 }
 
 .explorer-filter-panel label > span {
-  color: var(--kop-muted);
-  font-size: 11px;
+  color: #233d30;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -136,12 +169,12 @@
   width: 100%;
   height: 44px;
   padding: 7px 10px;
-  border: 1px solid var(--kop-line);
+  border: 1px solid #738c7b;
   border-radius: var(--kop-radius-control);
   outline: 0;
-  background: #fbfcfa;
-  color: var(--kop-ink-soft);
-  font-size: 12px;
+  background: #fff;
+  color: #172d20;
+  font-size: 14px;
 }
 
 .explorer-filter-panel select:focus,
@@ -169,6 +202,13 @@
 
   .explorer-search {
     flex-basis: 100%;
+  }
+
+  .explorer-filter-panel-inline-search {
+    min-width: 0;
+    flex-basis: 100%;
+    padding: 0;
+    border-radius: 0;
   }
 
   .explorer-filter-btn {

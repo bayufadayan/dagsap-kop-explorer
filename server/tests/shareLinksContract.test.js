@@ -83,7 +83,7 @@ test('Shared view filter is server-side and intersected with query filters', asy
     /getTransaction\(actor, transactionId\)[\s\S]*buildTransactionWhere\(actor, \{\}\)/
   );
   assert.match(code, /if \(fixed\?\.year\)/);
-  assert.match(code, /if \(fixed\?\.month\)/);
+  assert.match(code, /intersectReportMonths\(filters, fixed \|\| \{\}\)/);
 });
 
 test('Shared reading and redemptions append access audit records', async () => {

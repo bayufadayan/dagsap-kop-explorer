@@ -43,18 +43,30 @@ cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-Edit `server/.env`: `DATABASE_NAME`, `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, `CLIENT_ORIGIN` (default `http://localhost:5173`). Di Windows tanpa `cp`, salin file melalui File Explorer.
+Edit `server/.env`: `DATABASE_NAME`, `DATABASE_HOST`, `DATABASE_USER`, `DATABASE_PASSWORD`, dan `CLIENT_ORIGIN` jika alamat frontend berbeda dari bawaan. Untuk beberapa origin, pisahkan dengan koma; production hanya menerima HTTPS. Di Windows tanpa `cp`, salin file melalui File Explorer.
 
 Untuk development, `SESSION_COOKIE_SECURE=false` diperbolehkan. Di production set true dan gunakan HTTPS (termasuk reverse proxy yang sesuai).
 
-## 3. Install, migration dan permission
+## 3. Install dependency, migration dan permission
+
+Install dependency backend dan siapkan database dari folder `server`:
 
 ```bash
+cd server
 npm install
 npm run db:migrate
 npm run db:seed
-npm run db:verify -w server
+npm run db:verify
 ```
+
+Install dependency frontend secara terpisah dari root project:
+
+```bash
+cd client
+npm install
+```
+
+Perintah database berikutnya dijalankan dari folder `server`.
 
 Perintah `db:migrate` memakai Sequelize CLI dengan konfigurasi `server/.sequelizerc` dan `server/src/config/sequelize-cli.cjs`. File migration memakai timestamp UTC dan CommonJS, sedangkan aplikasi tetap ESM. `SequelizeMeta` mencatat migration yang sudah dijalankan dan **bukan** tabel bisnis ke-18. Tidak ada `sequelize.sync({ alter: true })`.
 
@@ -84,7 +96,17 @@ Seeder CLI membuat admin jika **belum ada user**, memberikan seluruh permission 
 
 ## 5. Jalankan project
 
+Jalankan backend dari root project di terminal pertama:
+
 ```bash
+cd server
+npm run dev
+```
+
+Jalankan frontend dari root project di terminal kedua:
+
+```bash
+cd client
 npm run dev
 ```
 
@@ -130,13 +152,25 @@ Hanya akun dengan `users.permissions.manage` yang boleh mengubah izin. Backend m
 
 ## 7. Quality checks
 
+Jalankan pemeriksaan backend dari root project:
+
 ```bash
+cd server
 npm run test
-npm run check -w server
-npm run build -w client
+npm run check
+npm run lint
 ```
 
-`npm run test` menjalankan `node:test`, menguji daftar permission, 17 migrations, urutan FK, dan invariant opening balance secara **static/mock**, **bukan** menjalankan MySQL. Setelah MySQL tersedia, jalankan migration pada **database dummy** lalu `db:verify -w server`, dan pastikan login/logout/permission update. Pengujian transaksi SQL sungguhan serta browser perlu dilakukan setelah dependency terpasang.
+Jalankan pemeriksaan frontend dari root project:
+
+```bash
+cd client
+npm run test
+npm run lint
+npm run build
+```
+
+Test backend menjalankan `node:test`, menguji daftar permission, 17 migrations, urutan FK, dan invariant opening balance secara **static/mock**, **bukan** menjalankan MySQL. Setelah MySQL tersedia, jalankan migration pada **database dummy** lalu `npm run db:verify` dari `server`, dan pastikan login/logout/permission update. Pengujian transaksi SQL sungguhan serta browser perlu dilakukan setelah dependency terpasang.
 
 ## 8. Struktur proyek (bagian yang sudah diimplementasi)
 
@@ -148,7 +182,7 @@ kop-explorer-foundation/
 │   ├── src/features/home/ExplorerHome.jsx (+ CSS)
 │   ├── src/stores/useAuthStore.js
 │   ├── src/App.jsx, main.jsx, styles/global.css
-│   └── package.json, vite.config.js, .env.example
+│   └── package.json, package-lock.json, vite.config.js, .env.example
 ├── server/
 │   ├── src/config/{env,database}.js
 │   ├── src/database/models/                 # 17 models + index
@@ -160,10 +194,9 @@ kop-explorer-foundation/
 │   ├── src/middlewares/                    # auth/CSRF/error handler
 │   ├── src/scripts/                        # migrate/verify/seed/bootstrap
 │   ├── tests/                              # node:test
-│   └── package.json, .env.example
+│   └── package.json, package-lock.json, .env.example
 ├── docs/                                   # Technical Design v1.1 asli
-├── .gitignore
-└── package.json
+└── .gitignore
 ```
 
 ## 9. Tahap pengembangan setelah Foundation

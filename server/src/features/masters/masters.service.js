@@ -29,10 +29,20 @@ function shapeData(type, input) {
   }
   if (type === 'accounts' && input.code !== undefined)
     result.code = normalizeAccountCode(input.code);
+  if (type === 'accounts') {
+    for (const field of ['type', 'dr_cr', 'notes']) {
+      if (input[field] !== undefined) result[field] = input[field]?.trim() || null;
+    }
+  }
   if (type === 'pic-mappings' && input.department_id !== undefined)
     result.department_id = input.department_id;
   if (type === 'depo-cabang' && input.aliases !== undefined)
     result.aliases = [...new Set(input.aliases.map(cleanMasterName))];
+  if (type === 'depo-cabang') {
+    for (const field of ['fina_department_code', 'fina_parent_department_code', 'parent_department_name']) {
+      if (input[field] !== undefined) result[field] = input[field]?.trim() || null;
+    }
+  }
   if (input.is_active !== undefined) result.is_active = input.is_active;
   return result;
 }
@@ -42,7 +52,7 @@ async function checkDepartment(type, departmentId, transaction) {
   const department = await db.departments.findByPk(departmentId, { transaction });
   if (!department || !department.is_active) {
     throw new AppError(
-      'Departemen tidak ditemukan atau sedang nonaktif',
+      'Divisi tidak ditemukan atau sedang nonaktif',
       422,
       'INACTIVE_DEPARTMENT'
     );

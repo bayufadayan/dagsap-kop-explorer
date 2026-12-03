@@ -13,10 +13,20 @@ test("Saved View columns have unique stable keys", () => {
   assert(EXPLORER_COLUMNS.some((column) => column.key === "reported_balance"));
 });
 
+test("the default table shows Sisa Saldo after Kredit and offers Saldo Excel separately", async () => {
+  const { DEFAULT_EXPLORER_COLUMN_KEYS } = await import("../src/features/views/helper/viewsColumns.js");
+  assert.ok(Array.isArray(DEFAULT_EXPLORER_COLUMN_KEYS));
+  const creditIndex = DEFAULT_EXPLORER_COLUMN_KEYS.indexOf("credit");
+  assert.equal(DEFAULT_EXPLORER_COLUMN_KEYS[creditIndex + 1], "running_balance");
+  assert(!DEFAULT_EXPLORER_COLUMN_KEYS.includes("reported_balance"));
+  assert.equal(EXPLORER_COLUMNS.find(({ key }) => key === "running_balance")?.label, "Sisa Saldo");
+  assert.equal(EXPLORER_COLUMNS.find(({ key }) => key === "reported_balance")?.label, "Saldo Excel");
+});
+
 test("Applying a Saved View restores search, filters, sort and columns", async () => {
   const home = await file("features/home/ExplorerHome.jsx");
   assert.match(home, /column_filters: savedColumnFilters, \.\.\.savedFilters/);
-  assert.match(home, /setFilters\(\{ asal_kop: "", depo_cabang: "", \.\.\.savedFilters \}\)/);
+  assert.match(home, /setFilters\(\{ asal_kop: "", depo_cabang: "", \.\.\.savedFilters, month: "", months:/);
   assert.match(home, /setDraftSearch\(config\.filters\.q/);
   assert.match(home, /setSortBy\(config\.sort_by\)/);
   assert.match(home, /setSortOrder\(config\.sort_order\)/);

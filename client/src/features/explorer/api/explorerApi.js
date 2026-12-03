@@ -40,6 +40,11 @@ export async function getTransactionDetail(id) {
   return response.data.data;
 }
 
+export async function getTransactionPosition(id, params = {}) {
+  const response = await api.get(`/transactions/${id}/position`, { params });
+  return response.data.data;
+}
+
 export async function updateTransaction(id, payload) {
   const response = await api.patch(`/transactions/${id}`, payload);
   return response.data.data;

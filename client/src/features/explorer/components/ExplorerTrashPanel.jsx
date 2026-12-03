@@ -7,7 +7,7 @@ import { useState } from "react";
 import { getDeletedTransactions, restoreDeletedTransaction } from "../api/explorerApi";
 import { formatDate, formatMoney, getApiErrorMessage } from "../helper/explorerFormat";
 
-export default function ExplorerTrashPanel({ onClose }) {
+export default function ExplorerTrashPanel({ onClose, page: isPage = false }) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
@@ -47,15 +47,15 @@ export default function ExplorerTrashPanel({ onClose }) {
 
   return (
     <div
-      className="explorer-modal-backdrop"
+      className={isPage ? "management-page-content" : "explorer-modal-backdrop"}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!isPage && event.target === event.currentTarget) onClose();
       }}
     >
       <section
         className="explorer-modal-card explorer-trash-card"
-        role="dialog"
-        aria-modal="true"
+        role={isPage ? undefined : "dialog"}
+        aria-modal={isPage ? undefined : "true"}
         aria-labelledby="trash-title"
       >
         <header className="explorer-modal-header">

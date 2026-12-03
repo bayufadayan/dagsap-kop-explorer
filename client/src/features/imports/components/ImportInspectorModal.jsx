@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FileSpreadsheet, LoaderCircle, X } from "l
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuthStore } from "../../../stores/useAuthStore";
+import FilterSearchSelect from "../../explorer/components/FilterSearchSelect";
 import TransactionMasterSelect from "../../explorer/components/TransactionMasterSelect";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
 import { createMasterData, getMasterData } from "../../masters/api/mastersApi";
@@ -57,6 +58,8 @@ export default function ImportInspectorModal({ onClose }) {
   const [showAll, setShowAll] = useState(false);
   const [serverDraft, setServerDraft] = useState(null);
   const [serverLoading, setServerLoading] = useState(false);
+  const [commitBusy, setCommitBusy] = useState(false);
+  const [importSaved, setImportSaved] = useState(false);
   const [manualRows, setManualRows] = useState([]);
   const [asalKop, setAsalKop] = useState("");
   const [branchOverrides, setBranchOverrides] = useState({});
@@ -169,15 +172,12 @@ export default function ImportInspectorModal({ onClose }) {
     closeButtonRef.current?.focus();
 
     function handleKey(event) {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-
       if (event.key !== "Tab") return;
-      const focusable = dialogRef.current?.querySelectorAll(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ) || [],
+      ).filter((element) => element.getClientRects().length > 0);
       if (!focusable?.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -197,7 +197,53 @@ export default function ImportInspectorModal({ onClose }) {
     };
   }, [onClose]);
 
+  function requestClose() {
+    if (serverLoading || commitBusy) return;
+    if (
+      !importSaved &&
+      workbook &&
+      !window.confirm(
+        "Tutup pemeriksaan? Pengaturan file dan pilihan review yang belum disimpan akan hilang. Draft belum bisa dibuka kembali dari aplikasi.",
+      )
+    )
+      return;
+    onClose();
+  }
+
+  useEffect(() => {
+    function confirmLeave(event) {
+      if (!workbook || importSaved) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    function escape(event) {
+      if (event.key !== "Escape" || serverLoading || commitBusy) return;
+      if (
+        !importSaved &&
+        workbook &&
+        !window.confirm(
+          "Tutup pemeriksaan? Pengaturan file dan pilihan review yang belum disimpan akan hilang. Draft belum bisa dibuka kembali dari aplikasi.",
+        )
+      )
+        return;
+      onClose();
+    }
+    window.addEventListener("beforeunload", confirmLeave);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("beforeunload", confirmLeave);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [workbook, importSaved, serverLoading, commitBusy, onClose]);
+
   async function handleFile(event) {
+    if (
+      workbook &&
+      !window.confirm("Ganti file? Pengaturan dan perubahan baris yang belum disimpan akan hilang.")
+    ) {
+      event.target.value = "";
+      return;
+    }
     setRowEdits({});
     setSkippedRows([]);
     setOpeningRow(null);
@@ -352,7 +398,7 @@ export default function ImportInspectorModal({ onClose }) {
       await branchesQuery.refetch();
       queryClient.invalidateQueries({ queryKey: ["master-data", "depo-cabang"] });
     } catch (err) {
-      setBranchError(err.response?.data?.error?.message || "Gagal menambah Depo/Cabang.");
+      setBranchError(err.response?.data?.error?.message || "Gagal menambah Departemen.");
     } finally {
       setBranchSaving(false);
     }
@@ -370,7 +416,7 @@ export default function ImportInspectorModal({ onClose }) {
       className="kop-import-overlay"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <section
@@ -383,14 +429,15 @@ export default function ImportInspectorModal({ onClose }) {
         <header className="kop-import-header">
           <div>
             <span className="kop-import-eyebrow">Excel inspector</span>
-            <h2 id="kop-import-heading">Periksa File Excel</h2>
+            <h2 id="kop-import-heading">Import KOP via Excel</h2>
             <p>Pastikan sheet, header, dan kolom terbaca sebelum data masuk ke proses validasi.</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             className="kop-import-close"
-            onClick={onClose}
+            onClick={requestClose}
+            disabled={serverLoading || commitBusy}
             aria-label="Tutup inspector"
           >
             <X size={20} />
@@ -411,6 +458,7 @@ export default function ImportInspectorModal({ onClose }) {
               <span className="kop-import-browse">{file ? "Ganti file" : "Pilih file"}</span>
             </label>
             <input
+              disabled={Boolean(serverDraft) || serverLoading}
               id="kop-import-file"
               className="kop-import-file-input"
               type="file"
@@ -445,99 +493,93 @@ export default function ImportInspectorModal({ onClose }) {
           )}
           {workbook && (
             <>
-              <div className="kop-import-file-status">
-                <CheckCircle2 size={17} />
-                <span>
-                  <strong>File berhasil dibaca.</strong> Periksa hasil deteksi sebelum melanjutkan.
-                </span>
-              </div>
-              <div className="kop-import-controls">
-                <div className="kop-import-origin">
-                  <label htmlFor="import-origin">
-                    Asal KOP <span className="text-danger">*</span>
-                  </label>
-                  <TransactionMasterSelect
-                    id="import-origin"
-                    type="kop-origins"
-                    label="Asal KOP"
-                    value={asalKop}
-                    canCreate={false}
-                    suggestionOnly
-                    popupLayer={2005}
-                    disabled={serverLoading}
-                    onSelect={(item) => {
-                      setAsalKop(item.name || "");
-                      setServerDraft(null);
-                    }}
-                  />
-                  {suggestedOrigin && !asalKop && (
-                    <button
-                      type="button"
-                      className="btn btn-link btn-sm p-0"
-                      onClick={() => {
-                        setAsalKop(suggestedOrigin);
+              <fieldset
+                className="kop-import-local-fields"
+                disabled={Boolean(serverDraft) || serverLoading}
+              >
+                <div className="kop-import-file-status">
+                  <CheckCircle2 size={17} />
+                  <span>
+                    <strong>File berhasil dibaca.</strong> Periksa hasil deteksi sebelum
+                    melanjutkan.
+                  </span>
+                </div>
+                <div className="kop-import-controls kop-import-settings">
+                  <div className="kop-import-origin">
+                    <label htmlFor="import-origin">
+                      Asal KOP <span className="text-danger">*</span>
+                    </label>
+                    <TransactionMasterSelect
+                      id="import-origin"
+                      type="kop-origins"
+                      label="Asal KOP"
+                      value={asalKop}
+                      canCreate={false}
+                      suggestionOnly
+                      popupLayer={2005}
+                      disabled={serverLoading}
+                      onSelect={(item) => {
+                        setAsalKop(item.name || "");
                         setServerDraft(null);
                       }}
-                    >
-                      Gunakan saran: {suggestedOrigin}
-                    </button>
-                  )}
-                </div>
-                <label>
-                  Sheet
-                  <select
-                    className="form-select form-select-sm"
+                    />
+                    {suggestedOrigin && !asalKop && (
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0"
+                        onClick={() => {
+                          setAsalKop(suggestedOrigin);
+                          setServerDraft(null);
+                        }}
+                      >
+                        Gunakan saran: {suggestedOrigin}
+                      </button>
+                    )}
+                  </div>
+                  <FilterSearchSelect
+                    label="Sheet"
                     value={sheetName}
-                    onChange={(event) => selectSheet(event.target.value)}
-                  >
-                    {workbook.worksheets.map((item) => (
-                      <option key={item.name} value={item.name}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Baris header
-                  <input
-                    className="form-control form-control-sm"
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={headerRow}
-                    onChange={(event) =>
-                      changeHeader(Math.min(100, Math.max(1, Number(event.target.value) || 1)))
-                    }
+                    options={workbook.worksheets.map((item) => [item.name, item.name])}
+                    onChange={selectSheet}
                   />
-                </label>
-                <label>
-                  Tahun laporan
-                  <input
-                    className="form-control form-control-sm"
-                    type="number"
-                    min="2000"
-                    max="2100"
-                    value={year}
-                    onChange={(event) => {
-                      setServerDraft(null);
-                      periodManuallySelected.current = true;
-                      setYear(event.target.value ? Number(event.target.value) : "");
-                    }}
-                  />
-                </label>
-                <label>
-                  Bulan laporan
-                  <select
-                    className="form-select form-select-sm"
+                  <label>
+                    Baris header
+                    <input
+                      className="form-control form-control-sm"
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={headerRow}
+                      onChange={(event) =>
+                        changeHeader(Math.min(100, Math.max(1, Number(event.target.value) || 1)))
+                      }
+                    />
+                  </label>
+                  <label>
+                    Tahun laporan
+                    <input
+                      className="form-control form-control-sm"
+                      type="number"
+                      min="2000"
+                      max="2100"
+                      value={year}
+                      onChange={(event) => {
+                        setServerDraft(null);
+                        periodManuallySelected.current = true;
+                        setYear(event.target.value ? Number(event.target.value) : "");
+                      }}
+                    />
+                  </label>
+                  <FilterSearchSelect
+                    label="Bulan laporan"
                     value={month}
-                    onChange={(event) => {
+                    empty="Pilih bulan"
+                    onChange={(value) => {
                       setServerDraft(null);
                       periodManuallySelected.current = true;
-                      setMonth(event.target.value ? Number(event.target.value) : "");
+                      setMonth(value ? Number(value) : "");
                     }}
-                  >
-                    <option value="">Pilih bulan</option>
-                    {[
+                    options={[
                       "Januari",
                       "Februari",
                       "Maret",
@@ -550,29 +592,24 @@ export default function ImportInspectorModal({ onClose }) {
                       "Oktober",
                       "November",
                       "Desember",
-                    ].map((name, i) => (
-                      <option value={i + 1} key={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div className="kop-import-map-header">
-                <h3>Mapping Kolom</h3>
-                <span>Otomatis terisi dari header; Depo/Cabang boleh kosong</span>
-              </div>
-              <div className="kop-import-mapping">
-                {IMPORT_FIELDS.map((field) => (
-                  <label key={field.key}>
-                    {field.label}
-                    {field.required && <span className="text-danger"> *</span>}
-                    <select
-                      className="form-select form-select-sm"
+                    ].map((name, i) => [i + 1, name])}
+                  />
+                </div>
+                <div className="kop-import-map-header">
+                  <h3>Mapping Kolom</h3>
+                  <span>Otomatis terisi dari header; Departemen boleh kosong</span>
+                </div>
+                <div className="kop-import-mapping">
+                  {IMPORT_FIELDS.map((field) => (
+                    <FilterSearchSelect
+                      key={field.key}
+                      label={`${field.label}${field.required ? " *" : ""}`}
                       value={mapping[field.key] || ""}
-                      onChange={(event) => {
+                      empty="Tidak dipetakan"
+                      options={columns.map((col) => [col.value, col.label])}
+                      onChange={(value) => {
                         setServerDraft(null);
-                        const nextMapping = { ...mapping, [field.key]: event.target.value };
+                        const nextMapping = { ...mapping, [field.key]: value };
                         setMapping(nextMapping);
                         setBranchOverrides({});
                         setPreviewPage(1);
@@ -582,122 +619,108 @@ export default function ImportInspectorModal({ onClose }) {
                           setMonth(period?.month || "");
                         }
                       }}
+                    />
+                  ))}
+                </div>
+                <div className="kop-import-map-header">
+                  <h3>Preview Hasil</h3>
+                  <span>Belum dibandingkan dengan master / transaksi database</span>
+                </div>
+                {branchesQuery.isError && (
+                  <div className="alert alert-danger" role="alert">
+                    Master Departemen gagal dimuat.{" "}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger"
+                      onClick={() => branchesQuery.refetch()}
                     >
-                      <option value="">Tidak dipetakan</option>
-                      {columns.map((col) => (
-                        <option key={col.value} value={col.value}>
-                          {col.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              <div className="kop-import-map-header">
-                <h3>Preview Hasil</h3>
-                <span>Belum dibandingkan dengan master / transaksi database</span>
-              </div>
-              {branchesQuery.isError && (
-                <div className="alert alert-danger" role="alert">
-                  Master Depo/Cabang gagal dimuat.{" "}
+                      Coba lagi
+                    </button>
+                  </div>
+                )}
+                <div hidden>
+                {user?.permissions?.includes("masters.manage") && (
+                  <form className="kop-import-controls" onSubmit={addBranch}>
+                    <label>
+                      Tambah Departemen ke master
+                      <input
+                        className="form-control form-control-sm"
+                        maxLength={150}
+                        value={newBranch}
+                        onChange={(event) => setNewBranch(event.target.value)}
+                        placeholder="Nama Departemen"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="btn btn-outline-success btn-sm"
+                      disabled={!newBranch.trim() || branchSaving}
+                    >
+                      {branchSaving ? "Menyimpan..." : "Tambah master"}
+                    </button>
+                  </form>
+                )}
+                {branchError && (
+                  <div className="alert alert-danger" role="alert">
+                    {branchError}
+                  </div>
+                )}
+                </div>
+                <div className="kop-import-controls">
+                  <FilterSearchSelect
+                    label="Isi Departemen kosong"
+                    value={bulkBranch}
+                    empty="Pilih Departemen"
+                    options={branches.map((branch) => [branch.name, branch.name])}
+                    onChange={setBulkBranch}
+                  />
                   <button
                     type="button"
-                    className="btn btn-sm btn-outline-danger"
-                    onClick={() => branchesQuery.refetch()}
-                  >
-                    Coba lagi
-                  </button>
-                </div>
-              )}
-              {user?.permissions?.includes("masters.manage") && (
-                <form className="kop-import-controls" onSubmit={addBranch}>
-                  <label>
-                    Tambah Depo/Cabang ke master
-                    <input
-                      className="form-control form-control-sm"
-                      maxLength={150}
-                      value={newBranch}
-                      onChange={(event) => setNewBranch(event.target.value)}
-                      placeholder="Nama Depo/Cabang"
-                    />
-                  </label>
-                  <button
-                    type="submit"
                     className="btn btn-outline-success btn-sm"
-                    disabled={!newBranch.trim() || branchSaving}
+                    disabled={!bulkBranch}
+                    onClick={() => {
+                      setBranchOverrides((current) => {
+                        const next = { ...current };
+                        for (const row of result?.rows || [])
+                          if (!row.depo_cabang) next[row.row_number] = bulkBranch;
+                        return next;
+                      });
+                      setManualRows((rows) =>
+                        rows.map((row) =>
+                          row.depo_cabang ? row : { ...row, depo_cabang: bulkBranch },
+                        ),
+                      );
+                      setServerDraft(null);
+                    }}
                   >
-                    {branchSaving ? "Menyimpan..." : "Tambah master"}
+                    Isi baris yang kosong
                   </button>
-                </form>
-              )}
-              {branchError && (
-                <div className="alert alert-danger" role="alert">
-                  {branchError}
                 </div>
-              )}
-              <div className="kop-import-controls">
-                <label>
-                  Isi Depo/Cabang kosong
-                  <select
-                    className="form-select form-select-sm"
-                    value={bulkBranch}
-                    onChange={(event) => setBulkBranch(event.target.value)}
-                  >
-                    <option value="">Pilih Depo/Cabang</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.name}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="btn btn-outline-success btn-sm"
-                  disabled={!bulkBranch}
-                  onClick={() => {
-                    setBranchOverrides((current) => {
-                      const next = { ...current };
-                      for (const row of result?.rows || [])
-                        if (!row.depo_cabang) next[row.row_number] = bulkBranch;
-                      return next;
-                    });
-                    setManualRows((rows) =>
-                      rows.map((row) =>
-                        row.depo_cabang ? row : { ...row, depo_cabang: bulkBranch },
-                      ),
-                    );
-                    setServerDraft(null);
-                  }}
-                >
-                  Isi baris yang kosong
-                </button>
-              </div>
-              {result?.unresolved > 0 && (
-                <div className="alert alert-warning" role="alert">
-                  {result.unresolved} baris memiliki Depo/Cabang yang belum dikenal atau ambigu.
-                  Pilih nama master pada baris tersebut.
-                </div>
-              )}
-              {result?.rows.some((row) => !row.skipped && row.branch_new) && (
-                <p className="text-secondary small">
-                  Nama Depo/Cabang baru dari Excel akan diajukan untuk disetujui saat review impor.
-                </p>
-              )}
-              {[
-                ...new Set(
-                  (result?.rows || [])
-                    .filter((row) => row.branch_unresolved)
-                    .map((row) => row.source_depo_cabang),
-                ),
-              ].map((name) => (
-                <label key={name} className="d-block mb-2">
-                  Samakan “{name}” untuk semua baris
-                  <select
-                    className="form-select form-select-sm"
+                {result?.unresolved > 0 && (
+                  <div className="alert alert-warning" role="alert">
+                    {result.unresolved} baris memiliki Departemen yang belum dikenal atau ambigu.
+                    Pilih nama master pada baris tersebut.
+                  </div>
+                )}
+                {result?.rows.some((row) => !row.skipped && row.branch_new) && (
+                  <p className="text-secondary small">
+                    Nama Departemen baru dari Excel akan diajukan untuk disetujui saat review impor.
+                  </p>
+                )}
+                {[
+                  ...new Set(
+                    (result?.rows || [])
+                      .filter((row) => row.branch_unresolved)
+                      .map((row) => row.source_depo_cabang),
+                  ),
+                ].map((name) => (
+                  <FilterSearchSelect
+                    key={name}
+                    label={`Samakan “${name}” untuk semua baris`}
                     value=""
-                    onChange={(event) => {
-                      const value = event.target.value;
+                    empty="Pilih nama master"
+                    options={branches.map((branch) => [branch.name, branch.name])}
+                    onChange={(value) => {
                       if (!value) return;
                       setBranchOverrides((current) => {
                         const next = { ...current };
@@ -711,272 +734,277 @@ export default function ImportInspectorModal({ onClose }) {
                       });
                       setServerDraft(null);
                     }}
-                  >
-                    <option value="">Pilih nama master</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.name}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-              {!asalKop.trim() && (
-                <p className="text-secondary small">
-                  Isi Asal KOP untuk melanjutkan validasi server.
-                </p>
-              )}
-              {result?.counts && (
-                <div className="kop-import-stats">
-                  <span>{result.counts.total} baris data</span>
-                  <span>{result.counts.transactions} transaksi</span>
-                  <span>{result.counts.opening} saldo awal</span>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    aria-pressed={problemOnly}
-                    onClick={() => {
-                      setProblemOnly(!problemOnly);
-                      setPreviewPage(1);
+                  />
+                ))}
+                {!asalKop.trim() && (
+                  <p className="text-secondary small">
+                    Isi Asal KOP untuk melanjutkan validasi server.
+                  </p>
+                )}
+                {result?.counts && (
+                  <div className="kop-import-stats">
+                    <span>{result.counts.total} baris data</span>
+                    <span>{result.counts.transactions} transaksi</span>
+                    <span>{result.counts.opening} saldo awal</span>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      aria-pressed={problemOnly}
+                      onClick={() => {
+                        setProblemOnly(!problemOnly);
+                        setPreviewPage(1);
+                      }}
+                    >
+                      {
+                        result.rows.filter(
+                          (row) => !row.skipped && (row.issues.length || row.branch_unresolved),
+                        ).length
+                      }{" "}
+                      baris bermasalah {problemOnly ? "(tampilkan semua)" : "(lihat)"}
+                    </button>
+                    {skippedRows.length > 0 && <span>{skippedRows.length} baris dilewati</span>}
+                  </div>
+                )}
+                {result?.warnings?.map((warning, index) => (
+                  <div className="kop-import-warning" key={index}>
+                    <AlertTriangle size={15} />
+                    {warning}
+                  </div>
+                ))}
+                {editingRow && (
+                  <ImportRowEditor
+                    key={editingRow.row_number}
+                    row={editingRow}
+                    onCancel={() => setEditingRow(null)}
+                    onSave={(values) => {
+                      setRowEdits((previous) => ({ ...previous, [editingRow.row_number]: values }));
+                      setServerDraft(null);
+                      setEditingRow(null);
                     }}
-                  >
-                    {
-                      result.rows.filter(
-                        (row) => !row.skipped && (row.issues.length || row.branch_unresolved),
-                      ).length
-                    }{" "}
-                    baris bermasalah {problemOnly ? "(tampilkan semua)" : "(lihat)"}
-                  </button>
-                  {skippedRows.length > 0 && <span>{skippedRows.length} baris dilewati</span>}
-                </div>
-              )}
-              {result?.warnings?.map((warning, index) => (
-                <div className="kop-import-warning" key={index}>
-                  <AlertTriangle size={15} />
-                  {warning}
-                </div>
-              ))}
-              {editingRow && (
-                <ImportRowEditor
-                  key={editingRow.row_number}
-                  row={editingRow}
-                  onCancel={() => setEditingRow(null)}
-                  onSave={(values) => {
-                    setRowEdits((previous) => ({ ...previous, [editingRow.row_number]: values }));
-                    setServerDraft(null);
-                    setEditingRow(null);
-                  }}
-                />
-              )}
-              {previews.length > 0 && (
-                <div className="kop-import-table-wrap">
-                  <table className="table table-sm table-hover align-middle">
-                    <thead>
-                      <tr>
-                        <th>Baris</th>
-                        <th>Tanggal</th>
-                        <th>PIC</th>
-                        <th>Akun</th>
-                        <th>Keterangan</th>
-                        <th>Debet</th>
-                        <th>Kredit</th>
-                        <th>Saldo</th>
-                        <th>Periode</th>
-                        <th>Depo/Cabang</th>
-                        <th>Validasi</th>
-                        <th>Tindakan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {previews.map((row) => (
-                        <tr key={row.row_number}>
-                          <td>{row.row_number}</td>
-                          <td>{row.transaction_date || "-"}</td>
-                          <td>{row.pic_name || "-"}</td>
-                          <td>{row.account_code || "-"}</td>
-                          <td className="kop-import-description">{row.description}</td>
-                          <td>{formatMoney(row.debit)}</td>
-                          <td>{formatMoney(row.credit)}</td>
-                          <td>
-                            {row.reported_balance === null
-                              ? "-"
-                              : formatMoney(row.reported_balance)}
-                          </td>
-                          <td>{row.period || "-"}</td>
-                          <td>
-                            <select
-                              className="form-select form-select-sm"
-                              aria-label={`Depo/Cabang baris ${row.row_number}`}
-                              value={row.branch_unresolved ? "__unknown__" : row.depo_cabang || ""}
-                              onChange={(event) => {
-                                setBranchOverrides((previous) => ({
-                                  ...previous,
-                                  [row.row_number]: event.target.value,
-                                }));
-                                setServerDraft(null);
-                              }}
-                            >
-                              <option value="">Belum diisi</option>
-                              {row.branch_unresolved && (
-                                <option value="__unknown__" disabled>
-                                  Belum dikenali: {row.source_depo_cabang}
-                                </option>
-                              )}
-                              {row.branch_new && (
-                                <option value={row.depo_cabang}>
-                                  {row.depo_cabang} (master baru)
-                                </option>
-                              )}
-                              {branches.map((branch) => (
-                                <option key={branch.id} value={branch.name}>
-                                  {branch.name}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            {row.skipped ? (
-                              <span>Dilewati</span>
-                            ) : row.issues.length ? (
-                              <span className="text-danger" title={row.issues.join("; ")}>
-                                <AlertTriangle size={15} /> {row.issues[0]}
-                              </span>
-                            ) : (
-                              <span className="text-success">
-                                <CheckCircle2 size={15} /> OK
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <div className="d-flex gap-1">
-                              <button
-                                type="button"
-                                className="btn btn-outline-secondary btn-sm"
-                                onClick={() => setEditingRow(row)}
-                              >
-                                Perbaiki
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-outline-secondary btn-sm"
-                                onClick={() => {
-                                  if (
-                                    !row.skipped &&
-                                    !window.confirm(
-                                      `Lewati baris ${row.row_number}? Baris ini tidak akan diimpor.`,
-                                    )
-                                  )
-                                    return;
-                                  setSkippedRows((previous) =>
-                                    row.skipped
-                                      ? previous.filter((n) => n !== row.row_number)
-                                      : [...previous, row.row_number],
-                                  );
-                                  if (!row.skipped && openingRow === row.row_number)
-                                    setOpeningRow(null);
+                  />
+                )}
+                {previews.length > 0 && (
+                  <div className="kop-import-table-wrap">
+                    <table className="table table-sm table-hover align-middle">
+                      <thead>
+                        <tr>
+                          <th>Baris</th>
+                          <th>Tanggal</th>
+                          <th>PIC</th>
+                          <th>Akun</th>
+                          <th>Keterangan</th>
+                          <th>Debet</th>
+                          <th>Kredit</th>
+                          <th>Saldo</th>
+                          <th>Periode</th>
+                          <th>Departemen</th>
+                          <th>Validasi</th>
+                          <th>Tindakan</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {previews.map((row) => (
+                          <tr key={row.row_number}>
+                            <td>{row.row_number}</td>
+                            <td>{row.transaction_date || "-"}</td>
+                            <td>{row.pic_name || "-"}</td>
+                            <td>{row.account_code || "-"}</td>
+                            <td className="kop-import-description">{row.description}</td>
+                            <td>{formatMoney(row.debit)}</td>
+                            <td>{formatMoney(row.credit)}</td>
+                            <td>
+                              {row.reported_balance === null
+                                ? "-"
+                                : formatMoney(row.reported_balance)}
+                            </td>
+                            <td>{row.period || "-"}</td>
+                            <td>
+                              <FilterSearchSelect
+                                showLabel={false}
+                                label={`Departemen baris ${row.row_number}`}
+                                value={
+                                  row.branch_unresolved ? "__unknown__" : row.depo_cabang || ""
+                                }
+                                selectedLabel={
+                                  row.branch_unresolved
+                                    ? `Belum dikenali: ${row.source_depo_cabang}`
+                                    : undefined
+                                }
+                                empty="Belum diisi"
+                                options={[
+                                  ...(row.branch_new
+                                    ? [[row.depo_cabang, `${row.depo_cabang} (master baru)`]]
+                                    : []),
+                                  ...branches.map((branch) => [branch.name, branch.name]),
+                                ]}
+                                onChange={(value) => {
+                                  setBranchOverrides((previous) => ({
+                                    ...previous,
+                                    [row.row_number]: value,
+                                  }));
                                   setServerDraft(null);
                                 }}
-                              >
-                                {row.skipped ? "Batalkan lewati" : "Lewati"}
-                              </button>
-                              {!row.skipped && row.record_type !== "opening_balance" && (
+                              />
+                            </td>
+                            <td>
+                              {row.skipped ? (
+                                <span>Dilewati</span>
+                              ) : row.issues.length ? (
+                                <span className="text-danger" title={row.issues.join("; ")}>
+                                  <AlertTriangle size={15} /> {row.issues[0]}
+                                </span>
+                              ) : (
+                                <span className="text-success">
+                                  <CheckCircle2 size={15} /> OK
+                                </span>
+                              )}
+                            </td>
+                            <td>
+                              <div className="d-flex gap-1">
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-secondary btn-sm"
+                                  onClick={() => setEditingRow(row)}
+                                >
+                                  Perbaiki
+                                </button>
                                 <button
                                   type="button"
                                   className="btn btn-outline-secondary btn-sm"
                                   onClick={() => {
-                                    if (row.reported_balance === null) {
-                                      setError(
-                                        "Isi saldo yang valid pada baris tersebut terlebih dahulu.",
-                                      );
-                                      return;
-                                    }
                                     if (
-                                      window.confirm(
-                                        `Jadikan baris ${row.row_number} sebagai saldo awal file ini? Tanggal: ${row.transaction_date}, saldo: ${formatMoney(row.reported_balance)}.`,
+                                      !row.skipped &&
+                                      !window.confirm(
+                                        `Lewati baris ${row.row_number}? Baris ini tidak akan diimpor.`,
                                       )
-                                    ) {
-                                      setOpeningRow(row.row_number);
-                                      setServerDraft(null);
-                                      setError("");
-                                    }
+                                    )
+                                      return;
+                                    setSkippedRows((previous) =>
+                                      row.skipped
+                                        ? previous.filter((n) => n !== row.row_number)
+                                        : [...previous, row.row_number],
+                                    );
+                                    if (!row.skipped && openingRow === row.row_number)
+                                      setOpeningRow(null);
+                                    setServerDraft(null);
                                   }}
                                 >
-                                  Jadikan saldo awal
+                                  {row.skipped ? "Batalkan lewati" : "Lewati"}
                                 </button>
-                              )}
-                              {row.record_type === "opening_balance" && !row.skipped && (
-                                <span>Saldo awal</span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {problemOnly && visibleRows.length === 0 && (
-                <p className="small text-secondary">
-                  Tidak ada baris bermasalah. Tekan tombol baris bermasalah untuk menampilkan semua.
-                </p>
-              )}
-              {(result?.rows?.length || 0) > 15 && (
-                <button
-                  className="btn btn-link btn-sm ps-0"
-                  type="button"
-                  onClick={() => {
-                    setShowAll(!showAll);
-                    setPreviewPage(1);
-                  }}
-                >
-                  {showAll ? "Tampilkan 15 baris per halaman" : "Tampilkan 50 baris per halaman"}
-                </button>
-              )}
-              {previewPages > 1 && (
-                <div className="d-flex align-items-center gap-2">
+                                {!row.skipped && row.record_type !== "opening_balance" && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-secondary btn-sm"
+                                    onClick={() => {
+                                      if (row.reported_balance === null) {
+                                        setError(
+                                          "Isi saldo yang valid pada baris tersebut terlebih dahulu.",
+                                        );
+                                        return;
+                                      }
+                                      if (
+                                        window.confirm(
+                                          `Jadikan baris ${row.row_number} sebagai saldo awal file ini? Tanggal: ${row.transaction_date}, saldo: ${formatMoney(row.reported_balance)}.`,
+                                        )
+                                      ) {
+                                        setOpeningRow(row.row_number);
+                                        setServerDraft(null);
+                                        setError("");
+                                      }
+                                    }}
+                                  >
+                                    Jadikan saldo awal
+                                  </button>
+                                )}
+                                {row.record_type === "opening_balance" && !row.skipped && (
+                                  <span>Saldo awal</span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {problemOnly && visibleRows.length === 0 && (
+                  <p className="small text-secondary">
+                    Tidak ada baris bermasalah. Tekan tombol baris bermasalah untuk menampilkan
+                    semua.
+                  </p>
+                )}
+                {(result?.rows?.length || 0) > 15 && (
                   <button
+                    className="btn btn-link btn-sm ps-0"
                     type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    disabled={previewPage <= 1}
-                    onClick={() => setPreviewPage(previewPage - 1)}
+                    onClick={() => {
+                      setShowAll(!showAll);
+                      setPreviewPage(1);
+                    }}
                   >
-                    Sebelumnya
+                    {showAll ? "Tampilkan 15 baris per halaman" : "Tampilkan 50 baris per halaman"}
                   </button>
-                  <span>
-                    Halaman {previewPage} dari {previewPages}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    disabled={previewPage >= previewPages}
-                    onClick={() => setPreviewPage(previewPage + 1)}
-                  >
-                    Berikutnya
-                  </button>
+                )}
+                {previewPages > 1 && (
+                  <div className="kop-import-pagination">
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={previewPage <= 1}
+                      onClick={() => setPreviewPage(previewPage - 1)}
+                    >
+                      Sebelumnya
+                    </button>
+                    <span>
+                      Halaman {previewPage} dari {previewPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={previewPage >= previewPages}
+                      onClick={() => setPreviewPage(previewPage + 1)}
+                    >
+                      Berikutnya
+                    </button>
+                  </div>
+                )}
+                <div hidden>
+                  <ImportManualRows
+                    rows={manualRows}
+                    onChange={setManualRows}
+                    onServerDraftChange={() => setServerDraft(null)}
+                    disabled={serverLoading}
+                  />
                 </div>
-              )}
-              <ImportManualRows
-                rows={manualRows}
-                onChange={setManualRows}
-                onServerDraftChange={() => setServerDraft(null)}
-                disabled={serverLoading}
-              />
-              {result?.ready && (
-                <div className="kop-import-ready">
-                  <CheckCircle2 size={18} /> Format lokal terbaca. Gunakan validasi backend untuk
-                  pemeriksaan resmi.
-                </div>
-              )}
+                {result?.ready && (
+                  <div className="kop-import-ready">
+                    <CheckCircle2 size={18} /> Format lokal terbaca. Gunakan validasi backend untuk
+                    pemeriksaan resmi.
+                  </div>
+                )}
+              </fieldset>
               {serverDraft && (
                 <OfficialImportDraftResults
+                  key={serverDraft.batch_id}
                   draft={serverDraft}
+                  onCommitBusyChange={setCommitBusy}
                   onCommitted={() => {
+                    setImportSaved(true);
                     queryClient.invalidateQueries({ queryKey: ["reports"] });
                     queryClient.invalidateQueries({ queryKey: ["explorer-options"] });
                     queryClient.invalidateQueries({ queryKey: ["explorer-summary"] });
                     queryClient.invalidateQueries({ queryKey: ["transactions"] });
                   }}
                   onReset={() => {
+                    if (
+                      commitBusy ||
+                      (!importSaved &&
+                        !window.confirm(
+                          "Kembali mengatur file? Pilihan review akan hilang. Draft ini belum bisa dibuka kembali dari aplikasi.",
+                        ))
+                    )
+                      return;
+                    setImportSaved(false);
                     setServerDraft(null);
                     setError("");
                   }}
@@ -995,17 +1023,24 @@ export default function ImportInspectorModal({ onClose }) {
                   ? "Lengkapi Asal KOP dan mapping, lalu perbaiki atau lewati baris bermasalah sebelum validasi."
                   : "Validasi membuat draft di server."}
           </span>
-          <button
-            type="button"
-            className="btn btn-kop"
-            disabled={!result?.ready || serverLoading || Boolean(serverDraft)}
-            onClick={handleOfficialPrepare}
-          >
-            {serverLoading ? "Memeriksa di backend..." : "Validasi Resmi di Server"}
-          </button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onClose}>
-            Tutup
-          </button>
+          <div className="kop-import-footer-actions">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={requestClose}
+              disabled={serverLoading || commitBusy}
+            >
+              Tutup
+            </button>
+            <button
+              type="button"
+              className="btn btn-kop"
+              disabled={!result?.ready || serverLoading || Boolean(serverDraft)}
+              onClick={handleOfficialPrepare}
+            >
+              {serverLoading ? "Memeriksa data..." : "Validasi Data"}
+            </button>
+          </div>
         </footer>
       </section>
     </div>

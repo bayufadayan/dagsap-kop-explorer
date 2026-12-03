@@ -65,3 +65,39 @@ test("posisi caret tetap mengikuti digit yang sedang diedit", () => {
   assert.equal(getMoneyInputCaretPosition("10000", 3, "10.000"), 4);
   assert.equal(getMoneyInputCaretPosition("1000,", 5, "1.000,"), 6);
 });
+
+test("saldo berjalan memakai nominal hasil hitung per baris, termasuk nol", async () => {
+  const { formatRunningBalance } = await import("../src/features/explorer/helper/explorerFormat.js");
+  assert.equal(typeof formatRunningBalance, "function");
+  const row = { reported_balance: "14218469.00", running_balance_status: "calculated" };
+  assert.deepEqual(formatRunningBalance({ ...row, running_balance: "24276500.00" }), {
+    text: "Rp24.276.500", reason: null,
+  });
+  assert.deepEqual(formatRunningBalance({ ...row, running_balance: "24295000.00" }), {
+    text: "Rp24.295.000", reason: null,
+  });
+  assert.deepEqual(formatRunningBalance({ ...row, running_balance: "0.00" }), {
+    text: "Rp0", reason: null,
+  });
+});
+
+test("saldo berjalan yang tidak tersedia menampilkan alasan tanpa memakai saldo Excel", async () => {
+  const { formatRunningBalance } = await import("../src/features/explorer/helper/explorerFormat.js");
+  assert.equal(typeof formatRunningBalance, "function");
+  const cases = [
+    ["missing_opening", /saldo awal.*belum/i],
+    ["multiple_openings", /saldo awal.*lebih dari satu/i],
+    ["partial_scope", /akses.*terbatas/i],
+    ["unknown_origin", /asal kop.*belum/i],
+    [undefined, /saldo.*belum/i],
+  ];
+  for (const [status, reason] of cases) {
+    const display = formatRunningBalance({
+      running_balance: null,
+      running_balance_status: status,
+      reported_balance: "14218469.00",
+    });
+    assert.equal(display.text, "—");
+    assert.match(display.reason, reason);
+  }
+});

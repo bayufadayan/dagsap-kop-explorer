@@ -73,7 +73,7 @@ test('commit uses SQL transaction, revision logs, row locks, version and reconci
     /db\.transaction_revisions\.create/,
     /status: "committed"/,
     /masterApprovalKey/,
-    /classifyImportRow\(/,
+    /matchImportCommitRow\(/,
   ])
     assert.match(src, pattern);
 });

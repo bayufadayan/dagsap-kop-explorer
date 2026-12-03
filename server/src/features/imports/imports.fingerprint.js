@@ -144,3 +144,43 @@ export function classifyImportRow(
     },
   };
 }
+
+export function matchImportCommitRow(
+  row,
+  item,
+  { existing, currentHistory, seenInFile, unassignedIndex, sameFileIds, activeOpening }
+) {
+  let match = classifyImportRow(
+    { ...row, issues: [], row_number: item.row_number },
+    row.record_type === 'opening_balance' ? [] : existing,
+    row.record_type === 'opening_balance' ? [] : currentHistory,
+    seenInFile
+  );
+  if (row.record_type !== 'opening_balance')
+    match = flagUnassignedOriginMatch(match, row, unassignedIndex);
+  if (
+    row.record_type === 'opening_balance' &&
+    match.match_status === 'new' &&
+    existing.some(
+      (entry) =>
+        entry.record_type === 'opening_balance' &&
+        sameFileIds.has(entry.origin_import_batch_id)
+    )
+  )
+    match = {
+      match_status: 'ambiguous',
+      matched_transaction_id: null,
+      match_details: { source: 'same_source_file' },
+    };
+  if (
+    row.record_type === 'opening_balance' &&
+    activeOpening &&
+    match.match_status === 'new'
+  )
+    match = {
+      match_status: 'ambiguous',
+      matched_transaction_id: null,
+      match_details: { source: 'existing_opening_balance' },
+    };
+  return match;
+}

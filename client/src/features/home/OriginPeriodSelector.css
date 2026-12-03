@@ -1,0 +1,10 @@
+.origin-period { display: flex; align-items: center; gap: 12px; min-width: 0; margin: -4px 0 18px; }
+.origin-period select, .origin-period-months button { min-height: 36px; border: 1px solid var(--kop-line); background: var(--kop-paper); color: var(--kop-ink); font-size: 12px; font-weight: 700; }
+.origin-period select { flex: none; padding: 0 10px; border-radius: 7px; }
+.origin-period-months { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.origin-period-months button { flex: none; padding: 0 11px; border-right: 0; }
+.origin-period-months button:first-child { border-radius: 7px 0 0 7px; }
+.origin-period-months button:last-child { border-right: 1px solid var(--kop-line); border-radius: 0 7px 7px 0; }
+.origin-period-months button[aria-pressed="true"] { background: var(--kop-green-soft); color: var(--kop-green-dark); }
+.origin-period :focus-visible { outline: 2px solid var(--kop-green); outline-offset: -2px; }
+@media (max-width: 560px) { .origin-period { align-items: stretch; flex-direction: column; gap: 6px; } .origin-period select { align-self: flex-start; } }

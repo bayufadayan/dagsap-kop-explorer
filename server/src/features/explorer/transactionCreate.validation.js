@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { transactionsQuerySchema } from './explorer.validation.js';
+
 const manualTransactionRowSchema = z
   .object({
     transaction_date: z.string().max(30),
@@ -23,6 +25,11 @@ const baseSchema = z
     report_year: z.number().int().min(2000).max(2100),
     report_month: z.number().int().min(1).max(12),
     rows: z.array(manualTransactionRowSchema).min(1).max(200),
+    insertion: z.object({
+      above_id: z.string().uuid(), below_id: z.string().uuid(),
+      above_version: z.number().int().positive(), below_version: z.number().int().positive(),
+      view: transactionsQuerySchema,
+    }).strict().optional(),
   })
   .strict();
 

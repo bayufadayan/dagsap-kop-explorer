@@ -6,6 +6,7 @@ const parsed = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    CLIENT_ORIGIN: z.string().min(1).optional(),
     DATABASE_HOST: z.string().min(1).default('127.0.0.1'),
     DATABASE_PORT: z.coerce.number().int().positive().default(3306),
     DATABASE_NAME: z.string().min(1),

@@ -1,0 +1,40 @@
+.kop-overwrite-comparison {
+  margin-top: 8px;
+  max-width: 680px;
+  white-space: normal;
+}
+.kop-overwrite-comparison summary {
+  color: var(--kop-green-dark);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+.kop-overwrite-comparison p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.kop-overwrite-scroll {
+  overflow-x: auto;
+}
+.kop-overwrite-comparison table {
+  min-width: 420px;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.kop-overwrite-comparison th,
+.kop-overwrite-comparison td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.kop-overwrite-comparison .kop-overwrite-changed > * {
+  background: var(--kop-green-soft);
+}
+.kop-overwrite-changed small {
+  display: block;
+  color: var(--kop-green-dark);
+}
+.kop-overwrite-comparison summary:focus-visible,
+.kop-overwrite-scroll:focus-visible {
+  outline: 2px solid var(--kop-green);
+  outline-offset: 3px;
+}

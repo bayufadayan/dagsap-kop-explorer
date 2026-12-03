@@ -10,6 +10,7 @@ import {
   Download,
   FileSpreadsheet,
   Grid2X2,
+  House,
   LayoutGrid,
   Plus,
   Search,
@@ -22,7 +23,14 @@ import {
 import { useMemo, useState } from "react";
 
 import ExplorerChart from "../../charts/components/ExplorerChart";
+import ActiveFilters from "../../explorer/components/ActiveFilters";
 import ExplorerSummary from "../../explorer/components/ExplorerSummary";
+import {
+  clearFilterGroup,
+  PERIOD_FILTERS,
+  TEMPORARY_DATA_FILTERS,
+  validDateRange,
+} from "../../explorer/helper/filterState";
 import { downloadTemplateExcel } from "../../export/helper/downloadTemplateExcel";
 import ExplorerColumnPicker from "../../home/ExplorerColumnPicker";
 import ExplorerEmptyState from "../../home/ExplorerEmptyState";
@@ -41,9 +49,9 @@ const columnOptions = [
   { key: "row_number", label: "Baris" },
   { key: "transaction_date", label: "Tanggal" },
   { key: "period", label: "Periode" },
-  { key: "depo_cabang", label: "Depo/Cabang" },
+  { key: "depo_cabang", label: "Departemen" },
   { key: "pic_name", label: "PIC" },
-  { key: "department_name", label: "Departemen" },
+  { key: "department_name", label: "Divisi" },
   { key: "account_code", label: "No Akun" },
   { key: "account_name", label: "Nama Akun" },
   { key: "description", label: "Keterangan" },
@@ -92,6 +100,7 @@ export default function TemporaryExplorerPage({
     sort: "row",
   });
   const [draftSearch, setDraftSearch] = useState("");
+  const [dateDraft, setDateDraft] = useState({ date_from: "", date_to: "" });
   const [viewMode, setViewMode] = useState("table");
   const [chartDimension, setChartDimension] = useState("month");
   const [chartMetric, setChartMetric] = useState("compare");
@@ -120,9 +129,8 @@ export default function TemporaryExplorerPage({
         : null,
     [viewMode, results.filteredRows, pivotRowDimension, pivotColumnDimension],
   );
-  const activeFilterCount = Object.entries(filters).filter(
-    ([key, value]) => key !== "sort" && value !== "",
-  ).length;
+  const periodCount = PERIOD_FILTERS.filter((key) => Boolean(filters[key])).length;
+  const dataCount = TEMPORARY_DATA_FILTERS.filter((key) => Boolean(filters[key])).length;
   const columns = useMemo(
     () => columnOptions.filter((column) => visibleColumns.includes(column.key)),
     [visibleColumns],
@@ -131,40 +139,77 @@ export default function TemporaryExplorerPage({
   const totalPages = Math.max(1, Math.ceil(results.total / limit));
   const currentPage = Math.min(page, totalPages);
   const visibleRows = results.filteredRows.slice((currentPage - 1) * limit, currentPage * limit);
+  const filterLabels = {
+    q: "Pencarian",
+    year: "Tahun",
+    month: "Bulan",
+    period: "Periode",
+    department: "Divisi",
+    pic: "PIC",
+    account: "Akun",
+    validity: "Status",
+    record_type: "Jenis record",
+    date_from: "Tanggal dari",
+    date_to: "Tanggal sampai",
+  };
+  const filterItems = Object.entries(filters)
+    .filter(([key, value]) => key !== "sort" && value)
+    .map(([key, value]) => ({
+      key,
+      label: `${filterLabels[key]}: ${key === "month" ? months[Number(value) - 1] : key === "record_type" ? (value === "transaction" ? "Transaksi" : "Saldo awal") : key === "validity" ? (value === "valid" ? "Valid format" : "Bermasalah") : value}`,
+    }));
+
+  function removeActiveFilter(key) {
+    if (key === "q") setDraftSearch("");
+    if (key === "date_from" || key === "date_to")
+      setDateDraft({
+        date_from: key === "date_from" ? "" : filters.date_from,
+        date_to: key === "date_to" ? "" : filters.date_to,
+      });
+    changeFilter(key, "");
+  }
 
   function changeFilter(key, value) {
     setPage(1);
     setFilters((previous) => ({
       ...previous,
       [key]: value,
-      ...(key === "date_from" && previous.date_to && value > previous.date_to
-        ? { date_to: "" }
-        : {}),
     }));
   }
 
-  function resetFilters() {
+  function changeDate(key, value) {
+    const next = { ...dateDraft, [key]: value };
+    setDateDraft(next);
+    if (validDateRange(next)) {
+      setFilters((previous) => ({ ...previous, ...next }));
+      setPage(1);
+    }
+  }
+
+  function resetFilters(group = "all") {
     setPage(1);
-    setFilters({
-      q: "",
-      year: "",
-      month: "",
-      period: "",
-      department: "",
-      pic: "",
-      account: "",
-      validity: "",
-      record_type: "",
-      date_from: "",
-      date_to: "",
-      sort: "row",
-    });
-    setDraftSearch("");
+    const keys =
+      group === "period"
+        ? PERIOD_FILTERS
+        : group === "filters"
+          ? TEMPORARY_DATA_FILTERS
+          : [...PERIOD_FILTERS, ...TEMPORARY_DATA_FILTERS, "q"];
+    setFilters((previous) => ({
+      ...clearFilterGroup(previous, keys),
+      ...(group === "all" ? { sort: "row" } : {}),
+    }));
+    if (group !== "filters") setDateDraft({ date_from: "", date_to: "" });
+    if (group === "all") setDraftSearch("");
   }
 
   function drillInto(selection) {
     setPage(1);
     setFilters((previous) => ({ ...previous, ...selection }));
+    if (selection.date_from || selection.date_to)
+      setDateDraft({
+        date_from: selection.date_from || filters.date_from,
+        date_to: selection.date_to || filters.date_to,
+      });
     setViewMode("table");
   }
 
@@ -206,12 +251,16 @@ export default function TemporaryExplorerPage({
       icon: CalendarDays,
       wide: true,
       disabled: !hasFile,
+      active: periodCount > 0,
+      count: periodCount,
       panel: (
         <TemporaryFilters
           rows={data.rows}
           filters={filters}
           onChange={changeFilter}
           onReset={resetFilters}
+          dateDraft={dateDraft}
+          onDateChange={changeDate}
           section="period"
         />
       ),
@@ -222,14 +271,16 @@ export default function TemporaryExplorerPage({
       icon: SlidersHorizontal,
       wide: true,
       disabled: !hasFile,
-      active: activeFilterCount > 0,
-      count: activeFilterCount,
+      active: dataCount > 0,
+      count: dataCount,
       panel: (
         <TemporaryFilters
           rows={data.rows}
           filters={filters}
           onChange={changeFilter}
           onReset={resetFilters}
+          dateDraft={dateDraft}
+          onDateChange={changeDate}
           section="filters"
         />
       ),
@@ -306,6 +357,11 @@ export default function TemporaryExplorerPage({
     <main className="workspace-canvas">
       <FloatingToolbar
         tools={tools}
+        leadingAction={onWorkspace && (
+          <button type="button" className="floating-home-link" onClick={onWorkspace} aria-label="Kembali ke home">
+            <House size={19} />
+          </button>
+        )}
         accountLabel={onLogin ? "Login" : "Akun dan ruang kerja"}
         accountName={accountName}
         onAccount={onLogin || (!onWorkspace ? onBack : undefined)}
@@ -343,7 +399,7 @@ export default function TemporaryExplorerPage({
                 </p>
               </div>
               <span className="workspace-source">
-                <ShieldCheck size={16} /> Data sementara
+                <ShieldCheck size={16} /> Mode Sementara
               </span>
             </div>
             <form
@@ -365,6 +421,11 @@ export default function TemporaryExplorerPage({
                 Cari
               </button>
             </form>
+            <ActiveFilters
+              items={filterItems}
+              onRemove={removeActiveFilter}
+              onReset={() => resetFilters("all")}
+            />
             {(data.partial || data.warnings?.length > 0) && (
               <div className="kop-temporary-notices">
                 {data.partial && (

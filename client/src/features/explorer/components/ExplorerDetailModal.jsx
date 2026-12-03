@@ -192,7 +192,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                       <strong>{data.pic_name || "-"}</strong>
                     </div>
                     <div>
-                      <span>Departemen</span>
+                      <span>Divisi</span>
                       <strong>{data.department?.name || "-"}</strong>
                     </div>
                     <div>
@@ -214,7 +214,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                       <strong>{data.asal_kop || "Belum diisi"}</strong>
                     </div>
                     <div className="explorer-detail-span">
-                      <span>Depo/Cabang</span>
+                      <span>Departemen</span>
                       <strong>{data.depo_cabang || "-"}</strong>
                     </div>
                   </div>

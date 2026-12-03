@@ -8,6 +8,21 @@ export function formatMoney(value) {
   return `${match[1] ? "−" : ""}Rp${number}${cents === "00" ? "" : `,${cents}`}`;
 }
 
+export function formatRunningBalance({ running_balance, running_balance_status }) {
+  if (running_balance != null) return { text: formatMoney(running_balance), reason: null };
+
+  const reasons = {
+    missing_opening: "Saldo awal belum diisi",
+    multiple_openings: "Saldo awal lebih dari satu",
+    partial_scope: "Akses transaksi terbatas",
+    unknown_origin: "Asal KOP belum diisi",
+  };
+  return {
+    text: "—",
+    reason: reasons[running_balance_status] ?? "Saldo hitung belum tersedia",
+  };
+}
+
 export function parseMoneyInput(value) {
   const source = String(value ?? "").replace(/[^\d.,-]/g, "");
   const negative = source.startsWith("-");

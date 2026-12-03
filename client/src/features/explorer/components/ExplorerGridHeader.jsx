@@ -103,19 +103,21 @@ export default function ExplorerGridHeader({
       ) : (
         <span className="explorer-grid-header-label">{displayName}</span>
       )}
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`explorer-grid-filter-trigger${current.value ? " is-active" : ""}`}
-        aria-label={`Filter ${displayName}${current.value ? ", aktif" : ""}`}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onMouseDown={(event) => event.stopPropagation()}
-        onClick={toggleFilter}
-      >
-        <Filter size={14} />
-      </button>
-      {open &&
+      {onFilter && (
+        <button
+          ref={triggerRef}
+          type="button"
+          className={`explorer-grid-filter-trigger${current.value ? " is-active" : ""}`}
+          aria-label={`Filter ${displayName}${current.value ? ", aktif" : ""}`}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={toggleFilter}
+        >
+          <Filter size={14} />
+        </button>
+      )}
+      {onFilter && open &&
         createPortal(
           <form
             ref={panelRef}
@@ -179,6 +181,8 @@ export default function ExplorerGridHeader({
                     columnKey,
                   )
                     ? 50
+                    : columnKey === "account_name"
+                      ? 180
                     : 150
                 }
                 placeholder={columnKey === "transaction_date" ? "YYYY-MM-DD" : "Masukkan nilai"}

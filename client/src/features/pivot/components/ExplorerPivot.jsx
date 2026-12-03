@@ -26,7 +26,7 @@ export default function ExplorerPivot({
     { value: "date", label: "Tanggal transaksi" },
     { value: "month", label: "Bulan transaksi" },
     { value: "period", label: "Periode" },
-    { value: "department", label: "Departemen" },
+    { value: "department", label: "Divisi" },
     { value: "account", label: "Akun" },
   ];
   const metrics = [
@@ -83,7 +83,7 @@ export default function ExplorerPivot({
           </div>
           <h2>Pivot Data Explorer</h2>
           <p>
-            Kelompokkan transaksi berdasarkan tanggal, departemen atau akun. Buka rincian untuk
+            Kelompokkan transaksi berdasarkan tanggal, divisi atau akun. Buka rincian untuk
             melihat penggunaannya.
           </p>
         </div>

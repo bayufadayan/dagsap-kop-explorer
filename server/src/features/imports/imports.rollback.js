@@ -4,9 +4,10 @@ import { Op } from 'sequelize';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
-import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
+import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import { snapshotTransaction } from '../explorer/transactionEdit.service.js';
-import { normalizeMasterName, snapshotMaster } from '../masters/masters.helper.js';
+import { allocateAppendPosition } from '../explorer/transactionPosition.service.js';
+import { matchesMasterSnapshot, normalizeMasterName, snapshotMaster } from '../masters/masters.helper.js';
 import { assessTransactionRollback } from './imports.rollbackPolicy.js';
 
 const MAX_ROLLBACK_ROWS = 2000;
@@ -64,11 +65,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
   if (!record || record.version !== revision.version)
     return { state: 'blocked', reason: 'Master telah diedit atau tidak ditemukan' };
   const after = snapshotMaster(masterSnapshotType(revision.entity_type), record);
-  if (
-    !Object.keys(after).every(
-      (key) => JSON.stringify(after[key]) === JSON.stringify(revision.after_data?.[key])
-    )
-  )
+  if (!matchesMasterSnapshot(revision.entity_type, after, revision.after_data))
     return { state: 'blocked', reason: 'Isi master berbeda dari snapshot import' };
   if (revision.action === 'create' && !record.is_active)
     return { state: 'blocked', reason: 'Master sudah nonaktif' };
@@ -105,7 +102,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
         transaction,
       }))
     ) {
-      return { state: 'blocked', reason: 'Departemen memiliki transaksi atau PIC aktif' };
+      return { state: 'blocked', reason: 'Divisi memiliki transaksi atau PIC aktif' };
     }
   } else if (revision.entity_type === 'depo_cabang') {
     if (
@@ -114,16 +111,18 @@ async function evaluateMaster(revision, transaction, projected = {}) {
         transaction,
       })
     )
-      return { state: 'blocked', reason: 'Depo/Cabang digunakan transaksi aktif' };
+      return { state: 'blocked', reason: 'Departemen digunakan transaksi aktif' };
   } else if (
-    await db.transactions.count({
+    (await db.transactions.findAll({
       where: {
         ...transactionScope,
         department_id: record.department_id,
         pic_name: { [Op.ne]: null },
       },
+      attributes: ['pic_name'],
       transaction,
-    })
+      ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}),
+    })).some((row) => normalizeMasterName(row.pic_name) === normalizeMasterName(record.name))
   ) {
     return { state: 'blocked', reason: 'PIC berpotensi masih digunakan transaksi aktif' };
   }
@@ -138,7 +137,7 @@ async function evaluateMaster(revision, transaction, projected = {}) {
     if (collision)
       return {
         state: 'blocked',
-        reason: 'Nama lama departemen kini digunakan master lain',
+        reason: 'Nama lama divisi kini digunakan master lain',
       };
   }
   return {
@@ -381,6 +380,10 @@ export async function rollbackImportBatch(actor, id, input) {
               ])
             )
           : { deleted_at: now };
+      if (verdict.operation === 'restore_previous' &&
+          (record.transaction_date !== restore.transaction_date || normalizeOrigin(record.asal_kop) !== normalizeOrigin(restore.asal_kop))) {
+        restore.ledger_position = await allocateAppendPosition({ report_id: record.report_id, asal_kop: restore.asal_kop, transaction_date: restore.transaction_date }, transaction);
+      }
       await record.update(
         { ...restore, version: record.version + 1, updated_at: now },
         { transaction }

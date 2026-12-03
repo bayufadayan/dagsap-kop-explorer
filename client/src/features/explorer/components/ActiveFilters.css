@@ -1,0 +1,50 @@
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  color: #263e2f;
+  font-size: 13px;
+}
+.active-filters-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.active-filters-list button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid #8ca995;
+  border-radius: 7px;
+  background: #eef7f0;
+  color: #17492b;
+  text-align: left;
+}
+.active-filters-list button span {
+  overflow-wrap: anywhere;
+}
+.active-filters-list button:hover {
+  background: #dbeee0;
+}
+.active-filters-reset {
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #145b32;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.filter-date-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #a3261d !important;
+  font-size: 13px;
+  font-weight: 600;
+}

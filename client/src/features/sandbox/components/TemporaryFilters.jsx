@@ -1,6 +1,17 @@
 import "./TemporaryFilters.css";
 
-export default function TemporaryFilters({ rows, filters, onChange, onReset, section }) {
+import DateRangeFields from "../../explorer/components/DateRangeFields";
+import FilterSearchSelect from "../../explorer/components/FilterSearchSelect";
+
+export default function TemporaryFilters({
+  rows,
+  filters,
+  onChange,
+  onReset,
+  section,
+  dateDraft,
+  onDateChange,
+}) {
   const choices = (key) =>
     [...new Set(rows.map((row) => row[key]).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b, "id"),
@@ -58,8 +69,8 @@ export default function TemporaryFilters({ rows, filters, onChange, onReset, sec
       : [
           {
             key: "department",
-            label: "Departemen",
-            empty: "Semua departemen",
+            label: "Divisi",
+            empty: "Semua divisi",
             options: choices("department_name").map((value) => [value, value]),
           },
           {
@@ -108,45 +119,19 @@ export default function TemporaryFilters({ rows, filters, onChange, onReset, sec
     <div className="temporary-filter-form">
       <div className="temporary-filter-grid">
         {fields.map((field) => (
-          <label key={field.key}>
-            {field.label}
-            <select
-              value={filters[field.key]}
-              onChange={(event) => onChange(field.key, event.target.value)}
-            >
-              {field.empty && <option value="">{field.empty}</option>}
-              {field.options.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterSearchSelect
+            key={field.key}
+            label={field.label}
+            value={filters[field.key]}
+            empty={field.empty}
+            options={field.options}
+            onChange={(value) => onChange(field.key, value)}
+          />
         ))}
-        {section === "period" && (
-          <>
-            <label>
-              Tanggal dari
-              <input
-                type="date"
-                value={filters.date_from || ""}
-                onChange={(event) => onChange("date_from", event.target.value)}
-              />
-            </label>
-            <label>
-              Tanggal sampai
-              <input
-                type="date"
-                min={filters.date_from || undefined}
-                value={filters.date_to || ""}
-                onChange={(event) => onChange("date_to", event.target.value)}
-              />
-            </label>
-          </>
-        )}
+        {section === "period" && <DateRangeFields dates={dateDraft} onChange={onDateChange} />}
       </div>
-      <button type="button" className="btn btn-outline-secondary" onClick={onReset}>
-        Reset semua filter
+      <button type="button" className="btn btn-outline-secondary" onClick={() => onReset(section)}>
+        {section === "period" ? "Reset periode" : "Reset filter data"}
       </button>
     </div>
   );

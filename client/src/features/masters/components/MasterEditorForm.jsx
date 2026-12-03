@@ -9,6 +9,12 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
   const [name, setName] = useState(initial?.name || "");
   const [aliases, setAliases] = useState((initial?.aliases || []).join(", "));
   const [code, setCode] = useState(initial?.code || "");
+  const [accountType, setAccountType] = useState(initial?.type || "");
+  const [drCr, setDrCr] = useState(initial?.dr_cr || "");
+  const [notes, setNotes] = useState(initial?.notes || "");
+  const [finaCode, setFinaCode] = useState(initial?.fina_department_code || "");
+  const [finaParentCode, setFinaParentCode] = useState(initial?.fina_parent_department_code || "");
+  const [finaParentName, setFinaParentName] = useState(initial?.parent_department_name || "");
   const [departmentId, setDepartmentId] = useState(initial?.department_id || "");
   const [active, setActive] = useState(initial ? Boolean(initial.is_active) : true);
   const [reason, setReason] = useState("");
@@ -33,12 +39,21 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
     event.preventDefault();
     setError("");
     const payload = { name: name.trim() };
-    if (type === "depo-cabang")
+    if (type === "depo-cabang") {
       payload.aliases = aliases
         .split(",")
         .map((value) => value.trim())
         .filter(Boolean);
-    if (type === "accounts") payload.code = code.trim();
+      payload.fina_department_code = finaCode.trim() || null;
+      payload.fina_parent_department_code = finaParentCode.trim() || null;
+      payload.parent_department_name = finaParentName.trim() || null;
+    }
+    if (type === "accounts") {
+      payload.code = code.trim();
+      payload.type = accountType.trim() || null;
+      payload.dr_cr = drCr.trim() || null;
+      payload.notes = notes.trim() || null;
+    }
     if (type === "pic-mappings") payload.department_id = departmentId;
     if (editing) {
       payload.expected_version = initial.version;
@@ -97,9 +112,9 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
             {type === "accounts"
               ? "Nama Akun"
               : type === "departments"
-                ? "Nama Departemen"
+                ? "Nama Divisi"
                 : type === "depo-cabang"
-                  ? "Nama Depo/Cabang"
+                  ? "Nama Departemen"
                   : type === "kop-origins"
                     ? "Nama Asal KOP"
                     : "Nama PIC"}
@@ -120,7 +135,24 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
             </p>
           )}
         </div>
+        {type === "accounts" && (
+          <>
+            <div>
+              <label className="form-label" htmlFor="account-type">Tipe akun (opsional)</label>
+              <input id="account-type" className="form-control form-control-sm" maxLength={100} value={accountType} onChange={(event) => setAccountType(event.target.value)} placeholder="Contoh: Kas/Bank" />
+            </div>
+            <div>
+              <label className="form-label" htmlFor="account-dr-cr">Dr/Cr (opsional)</label>
+              <input id="account-dr-cr" className="form-control form-control-sm" maxLength={20} value={drCr} onChange={(event) => setDrCr(event.target.value)} placeholder="Contoh: Dr" />
+            </div>
+            <div>
+              <label className="form-label" htmlFor="account-notes">Catatan (opsional)</label>
+              <textarea id="account-notes" className="form-control form-control-sm" rows={3} maxLength={65535} value={notes} onChange={(event) => setNotes(event.target.value)} />
+            </div>
+          </>
+        )}
         {type === "depo-cabang" && (
+          <>
           <div>
             <label className="form-label" htmlFor="master-aliases">
               Nama lain (pisahkan dengan koma)
@@ -133,11 +165,15 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
               placeholder="Contoh: BDG, Bandung Kota"
             />
           </div>
+          <div><label className="form-label" htmlFor="fina-code">Kode FINA (opsional)</label><input id="fina-code" className="form-control form-control-sm" maxLength={150} value={finaCode} onChange={(event) => setFinaCode(event.target.value)} /></div>
+          <div><label className="form-label" htmlFor="fina-parent-code">Kode induk FINA (opsional)</label><input id="fina-parent-code" className="form-control form-control-sm" maxLength={150} value={finaParentCode} onChange={(event) => setFinaParentCode(event.target.value)} /></div>
+          <div><label className="form-label" htmlFor="fina-parent-name">Nama induk (opsional)</label><input id="fina-parent-name" className="form-control form-control-sm" maxLength={150} value={finaParentName} onChange={(event) => setFinaParentName(event.target.value)} /></div>
+          </>
         )}
         {type === "pic-mappings" && (
           <div>
             <label className="form-label" htmlFor="master-department">
-              Departemen PIC
+              Divisi PIC
             </label>
             <select
               id="master-department"
@@ -146,7 +182,7 @@ export default function MasterEditorForm({ type, initial, departments, onClose, 
               onChange={(event) => setDepartmentId(event.target.value)}
               required
             >
-              <option value="">Pilih departemen</option>
+              <option value="">Pilih divisi</option>
               {departments.map((department) => (
                 <option key={department.id} value={department.id} disabled={!department.is_active}>
                   {department.name}

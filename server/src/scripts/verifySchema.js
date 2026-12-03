@@ -8,10 +8,11 @@ try {
   const migrations = (await readdir(folder)).filter((name) =>
     /^\d{14}-create-.+\.(?:cjs|js)$/.test(name)
   );
-  const expected = migrations.map((name) =>
-    name.replace(/^\d{14}-create-/, '').replace(/\.(?:cjs|js)$/, '')
-  );
-  expected.push('depo_cabang_masters');
+  const expected = migrations.map((name) => {
+    const table = name.replace(/^\d{14}-create-/, '').replace(/\.(?:cjs|js)$/, '');
+    return table === 'departments' ? 'divisions' : table;
+  });
+  expected.push('department_masters');
   const tables = (await sequelize.getQueryInterface().showAllTables()).map(String);
   for (const table of expected) {
     if (!tables.includes(table)) throw new Error(`Tabel ${table} tidak ditemukan`);

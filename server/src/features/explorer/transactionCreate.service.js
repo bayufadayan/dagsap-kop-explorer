@@ -10,6 +10,7 @@ import {
   normalizeOrigin,
   originScopeWhere,
 } from '../../shared/originScope.js';
+import { getSessionActor } from '../access/session.service.js';
 import {
   defaultRowDecision,
   validateRowDecision,
@@ -29,7 +30,10 @@ import {
   snapshotMaster,
 } from '../masters/masters.helper.js';
 import { resolveActiveOrigin } from '../masters/originMaster.service.js';
+import { assertInsertionContext } from './explorer.service.js';
 import { snapshotTransaction } from './transactionEdit.service.js';
+import { assertInsertionRows } from './transactionInsertion.service.js';
+import { allocateAppendPosition, reserveInsertionPositions } from './transactionPosition.service.js';
 
 function checkReportScope(actor, report) {
   if (actor.scopeType !== 'report') return;
@@ -222,8 +226,8 @@ async function prepareManualRows(
     }
 
     if (!departmentKey) {
-      row.issues.push('Departemen wajib diisi');
-      row.field_errors.department_name = 'Departemen wajib diisi.';
+      row.issues.push('Divisi wajib diisi');
+      row.field_errors.department_name = 'Divisi wajib diisi.';
       row.master_issue = true;
     } else if (!department) {
       row.master_issue = true;
@@ -236,10 +240,10 @@ async function prepareManualRows(
         }
       );
       row.master_refs.departments.push(departmentKey);
-      row.master_issues.push(`Departemen ${row.department_name} belum terdaftar`);
+      row.master_issues.push(`Divisi ${row.department_name} belum terdaftar`);
     } else if (!department.is_active) {
-      row.issues.push(`Departemen ${row.department_name} nonaktif`);
-      row.field_errors.department_name = 'Departemen ini nonaktif.';
+      row.issues.push(`Divisi ${row.department_name} nonaktif`);
+      row.field_errors.department_name = 'Divisi ini nonaktif.';
       row.master_issue = true;
       row.inactive_master = true;
     } else {
@@ -263,10 +267,10 @@ async function prepareManualRows(
           }
         );
         row.master_refs.pics.push(proposalKey);
-        row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+        row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada divisi ini`);
       } else if (!pic.is_active) {
-        row.issues.push(`PIC ${row.pic_name} nonaktif pada departemen ini`);
-        row.field_errors.pic_name = 'PIC ini nonaktif pada departemen tersebut.';
+        row.issues.push(`PIC ${row.pic_name} nonaktif pada divisi ini`);
+        row.field_errors.pic_name = 'PIC ini nonaktif pada divisi tersebut.';
         row.master_issue = true;
         row.inactive_master = true;
       }
@@ -284,7 +288,7 @@ async function prepareManualRows(
       );
       row.master_refs.pics.push(proposalKey);
       row.master_issue = true;
-      row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+      row.master_issues.push(`PIC ${row.pic_name} belum terdaftar pada divisi ini`);
     }
 
     if (row.depo_cabang) {
@@ -297,10 +301,10 @@ async function prepareManualRows(
           );
       if (matches.length > 1) {
         row.field_errors.depo_cabang =
-          'Nama lain cocok dengan beberapa Depo/Cabang. Pilih nama utama.';
+          'Nama lain cocok dengan beberapa Departemen. Pilih nama utama.';
         row.issues.push(row.field_errors.depo_cabang);
       } else if (matches.length && !matches[0].is_active) {
-        row.field_errors.depo_cabang = 'Depo/Cabang ini nonaktif.';
+        row.field_errors.depo_cabang = 'Departemen ini nonaktif.';
         row.issues.push(row.field_errors.depo_cabang);
         row.inactive_master = true;
       } else if (!matches.length) {
@@ -311,7 +315,7 @@ async function prepareManualRows(
         });
         row.master_refs.branches.push(branchKey);
         row.master_issue = true;
-        row.master_issues.push(`Depo/Cabang ${row.depo_cabang} belum terdaftar`);
+        row.master_issues.push(`Departemen ${row.depo_cabang} belum terdaftar`);
       } else row.depo_cabang = matches[0].name;
     }
 
@@ -438,10 +442,27 @@ export async function validateManualTransactions(actor, input) {
     where: { year: input.report_year, month: input.report_month },
   });
   checkReportScope(actor, report);
-  const { reviewRows, master_proposals } = await prepareManualRows(actor, input, report);
+  const { reviewRows, master_proposals, prepared } = await prepareManualRows(actor, input, report);
+  if (input.insertion) {
+    await sequelize.transaction({ readOnly: true }, async (transaction) => {
+      const context = await assertInsertionContext(actor, input.insertion, report, transaction);
+      for (const row of prepared) {
+        const review = reviewRows[row.row_number - 1];
+        const invalidDate = !row.transaction_date || row.transaction_date < context.gap.min_date || row.transaction_date > context.gap.max_date;
+        const invalidOrigin = normalizeOrigin(row.asal_kop) !== normalizeOrigin(context.above.asal_kop);
+        if (!invalidDate && !invalidOrigin) continue;
+        const message = 'Tanggal atau Asal KOP tidak sesuai posisi sisipan.';
+        review.status = 'invalid';
+        review.default_decision = 'pending';
+        review.issues.push(message);
+        if (invalidDate) review.field_errors.transaction_date = message;
+        if (invalidOrigin) review.field_errors.asal_kop = message;
+      }
+    });
+  }
   return {
     report: { year: input.report_year, month: input.report_month },
-    can_overwrite: actor.permissions.includes('transactions.overwrite'),
+    can_overwrite: !input.insertion && actor.permissions.includes('transactions.overwrite'),
     can_manage_masters:
       actor.permissions.includes('masters.manage') && actor.scopeType !== 'report',
     rows: reviewRows,
@@ -528,8 +549,9 @@ function transactionPayload(row) {
   };
 }
 
-async function logManualCreation(actor, record, now, transaction) {
+async function logManualCreation(actor, record, now, transaction, insertion) {
   const after = snapshotTransaction(record);
+  if (insertion) after.insertion = { above_id: insertion.above_id, below_id: insertion.below_id, ledger_position: record.ledger_position };
   await db.transaction_revisions.create(
     {
       id: randomUUID(),
@@ -709,7 +731,7 @@ async function createRequiredManualMasters(actor, required, proposals, now, tran
         const department = departmentsByName.get(normalizeMasterName(item.department_name));
         if (!department?.is_active)
           throw new AppError(
-            `Departemen untuk PIC ${item.name} belum aktif atau belum disetujui`,
+            `Divisi untuk PIC ${item.name} belum aktif atau belum disetujui`,
             422,
             'MANUAL_PIC_DEPARTMENT_REQUIRED'
           );
@@ -756,6 +778,18 @@ export async function createTransactions(actor, input) {
       lock: transaction.LOCK.UPDATE,
     });
     checkReportScope(actor, report);
+    if (input.insertion && actor.accessType === 'share') {
+      const session = await db.access_sessions.findByPk(actor.accessSessionId, { transaction, lock: transaction.LOCK.UPDATE });
+      const refreshed = await getSessionActor(session, false, transaction);
+      if (!refreshed || refreshed.accessType !== 'share' || refreshed.shareLinkId !== actor.shareLinkId || !refreshed.permissions.includes('transactions.create'))
+        throw new AppError('Posisi sisipan berubah. Muat ulang tabel dan pilih posisi lagi.', 409, 'INSERTION_POSITION_CHANGED');
+      actor = refreshed;
+      checkReportScope(actor, report);
+      for (const row of input.rows) assertOriginScope(actor, row.asal_kop);
+    }
+    const insertionContext = input.insertion ? await assertInsertionContext(actor, input.insertion, report, transaction) : null;
+    if (insertionContext && input.decisions.some((choice) => choice.decision === 'overwrite'))
+      throw new AppError('Sisip transaksi tidak mendukung overwrite.', 422, 'INVALID_INSERTION_DECISION');
     const now = new Date();
     if (!report && hasWriteDecision) {
       report = await db.reports.create(
@@ -771,6 +805,7 @@ export async function createTransactions(actor, input) {
     }
 
     const initialReview = await prepareManualRows(actor, input, report, transaction, true);
+    if (insertionContext) assertInsertionRows(initialReview.prepared.filter((row) => decisions.get(row.row_number)?.decision !== 'skip'), insertionContext.gap, insertionContext.above.asal_kop);
     const initialReviewByRow = new Map(
       initialReview.reviewRows.map((row) => [row.row_number, row])
     );
@@ -806,6 +841,21 @@ export async function createTransactions(actor, input) {
     }
 
     const totals = { inserted: 0, updated: 0, skipped: 0 };
+    const insertedTransactionIds = [];
+    const positions = new Map();
+    if (insertionContext) {
+      const selected = prepared.filter((row) => decisions.get(row.row_number)?.decision !== 'skip');
+      for (const [date, groupRows] of Map.groupBy(selected, (row) => row.transaction_date)) {
+        const group = { report_id: report.id, asal_kop: insertionContext.above.asal_kop, transaction_date: date };
+        const start = date === insertionContext.above.transaction_date
+          ? (BigInt(insertionContext.above.ledger_position) + 1n).toString()
+          : date === insertionContext.below.transaction_date
+            ? insertionContext.below.ledger_position
+            : await allocateAppendPosition(group, transaction);
+        const reserved = await reserveInsertionPositions({ ...group, start_position: start, count: groupRows.length }, transaction);
+        groupRows.forEach((row, index) => positions.set(row.row_number, reserved[index]));
+      }
+    }
     const existingById = new Map(current.map((item) => [item.id, item]));
     for (const row of prepared) {
       const choice = decisions.get(row.row_number);
@@ -824,6 +874,9 @@ export async function createTransactions(actor, input) {
           );
         const before = snapshotTransaction(target);
         const payload = transactionPayload(row);
+        if (target.transaction_date !== payload.transaction_date || normalizeOrigin(target.asal_kop) !== normalizeOrigin(payload.asal_kop)) {
+          payload.ledger_position = await allocateAppendPosition({ report_id: report.id, asal_kop: payload.asal_kop, transaction_date: payload.transaction_date }, transaction);
+        }
         const currentFingerprint = row.exact_fingerprint;
         const nowVersion = target.version + 1;
         await target.update(
@@ -867,6 +920,7 @@ export async function createTransactions(actor, input) {
         {
           id: randomUUID(),
           report_id: report.id,
+          ledger_position: positions.get(row.row_number) ?? await allocateAppendPosition({ report_id: report.id, asal_kop: row.asal_kop, transaction_date: row.transaction_date }, transaction),
           ...transactionPayload(row),
           reported_balance: row.reported_balance,
           initial_fingerprint: row.exact_fingerprint,
@@ -880,12 +934,14 @@ export async function createTransactions(actor, input) {
         },
         { transaction }
       );
-      await logManualCreation(actor, record, now, transaction);
+      await logManualCreation(actor, record, now, transaction, input.insertion);
+      insertedTransactionIds.push(record.id);
       totals.inserted++;
     }
 
     return {
       ...totals,
+      inserted_transaction_ids: insertedTransactionIds,
       masters_created: {
         accounts: requiredMasters.accounts.size,
         departments: requiredMasters.departments.size,

@@ -3,7 +3,10 @@ import "./ExplorerFilters.css";
 import { ChevronDown, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useId } from "react";
 
+import { MULTI_FILTER_KEYS, selectedValues } from "../../home/helper/multiSelectFilters";
 import { formatMonth } from "../helper/explorerFormat";
+import DateRangeFields from "./DateRangeFields";
+import FilterSearchSelect from "./FilterSearchSelect";
 
 export default function ExplorerFilters({
   filters,
@@ -11,6 +14,8 @@ export default function ExplorerFilters({
   onDraftSearch,
   onSearch,
   onChange,
+  dateDraft,
+  onDateChange,
   onReset,
   reports,
   options,
@@ -18,17 +23,13 @@ export default function ExplorerFilters({
   onToggleAdvanced,
   loading,
   section = "all",
+  inlineSearch = false,
 }) {
   const fieldsId = useId();
-  const activeFilterCount = Object.values(filters).filter((value) => value !== "").length;
+  const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "months" && !(key === "month" && filters.months?.length) && (Array.isArray(value) ? value.length : value !== "")).length
+    + (filters.months?.length ? 1 : 0);
   const years = [...new Set(reports.map((report) => report.year))].sort((a, b) => b - a);
-  const availableMonths = [
-    ...new Set(
-      reports
-        .filter((report) => !filters.year || report.year === Number(filters.year))
-        .map((report) => report.month),
-    ),
-  ].sort((a, b) => a - b);
+  const availableMonths = [...new Set(reports.map((report) => report.month))].sort((a, b) => a - b);
   const fields = [
     {
       key: "year",
@@ -53,9 +54,9 @@ export default function ExplorerFilters({
     },
     {
       key: "department_id",
-      label: "Departemen",
+      label: "Divisi",
       group: "filters",
-      empty: "Semua Departemen",
+      empty: "Semua Divisi",
       options: options.departments.map((department) => [department.id, department.name]),
     },
     {
@@ -77,16 +78,14 @@ export default function ExplorerFilters({
     },
     {
       key: "depo_cabang",
-      label: "Depo/Cabang",
+      label: "Departemen",
       group: "filters",
-      empty: "Semua Depo/Cabang",
+      empty: "Semua Departemen",
       options: [
         ...(options.depo_cabang || []).map((value) => [value, value]),
         ...(options.has_unknown_depo_cabang ? [["__belum_diisi__", "Belum diisi"]] : []),
       ],
     },
-    { key: "date_from", label: "Tanggal dari", group: "period", type: "date" },
-    { key: "date_to", label: "Tanggal sampai", group: "period", type: "date" },
     {
       key: "record_type",
       label: "Jenis record",
@@ -99,7 +98,10 @@ export default function ExplorerFilters({
     },
   ];
   return (
-    <section className="explorer-filter-panel" aria-label="Pencarian dan filter">
+    <section
+      className={`explorer-filter-panel${inlineSearch ? " explorer-filter-panel-inline-search" : ""}`}
+      aria-label="Pencarian dan filter"
+    >
       {(section === "all" || section === "search") && (
         <div className="explorer-filter-top">
           <form className="explorer-search" onSubmit={onSearch}>
@@ -138,7 +140,7 @@ export default function ExplorerFilters({
               <button
                 type="button"
                 className="btn btn-sm explorer-filter-btn"
-                onClick={onReset}
+                onClick={() => onReset("all")}
                 title="Reset semua filter"
                 aria-label="Reset semua filter"
                 disabled={activeFilterCount === 0 && !draftSearch}
@@ -159,34 +161,36 @@ export default function ExplorerFilters({
             {fields
               .filter((field) => section === "all" || field.group === section)
               .map((field) => (
-                <label key={field.key}>
-                  <span>{field.label}</span>
-                  {field.type === "date" ? (
-                    <input
-                      type="date"
-                      value={filters[field.key]}
-                      min={field.key === "date_to" ? filters.date_from || undefined : undefined}
-                      onChange={(event) => onChange(field.key, event.target.value)}
-                    />
-                  ) : (
-                    <select
-                      value={filters[field.key]}
-                      onChange={(event) => onChange(field.key, event.target.value)}
-                    >
-                      <option value="">{field.empty}</option>
-                      {field.options.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </label>
+                <FilterSearchSelect
+                  key={field.key}
+                  label={field.label}
+                  value={MULTI_FILTER_KEYS[field.key] ? selectedValues(filters, field.key) : filters[field.key]}
+                  multiple={Boolean(MULTI_FILTER_KEYS[field.key])}
+                  selectedLabel={field.key === "month" && filters.months?.length > 1
+                    ? filters.months.map(formatMonth).join(", ")
+                    : undefined}
+                  empty={field.empty}
+                  options={field.options}
+                  onChange={(value) => onChange(field.key, value)}
+                />
               ))}
+            {(section === "period" || section === "all") && (
+              <DateRangeFields dates={dateDraft} onChange={onDateChange} />
+            )}
           </div>
+          {(section === "period" || section === "all") && (
+            <p className="filter-period-hint">
+              Tahun dan bulan mengikuti laporan; tanggal mengikuti tanggal transaksi. Keduanya
+              diterapkan bersama.
+            </p>
+          )}
           {section !== "all" && (
-            <button type="button" className="btn btn-outline-secondary" onClick={onReset}>
-              Reset semua filter
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => onReset(section)}
+            >
+              {section === "period" ? "Reset periode" : "Reset filter data"}
             </button>
           )}
         </div>

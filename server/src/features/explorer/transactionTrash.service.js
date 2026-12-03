@@ -95,7 +95,7 @@ export async function changeTransactionDeletion(actor, id, input, action) {
       ]);
       if (!account?.is_active || !department?.is_active)
         throw new AppError(
-          'Akun atau departemen transaksi sudah nonaktif. Pulihkan master dahulu.',
+          'Akun atau divisi transaksi sudah nonaktif. Pulihkan master dahulu.',
           409,
           'RESTORE_MASTER_INACTIVE'
         );
@@ -110,7 +110,7 @@ export async function changeTransactionDeletion(actor, id, input, action) {
         });
         if (!pic)
           throw new AppError(
-            'PIC transaksi belum aktif pada departemen tersebut. Pulihkan master dahulu.',
+            'PIC transaksi belum aktif pada divisi tersebut. Pulihkan master dahulu.',
             409,
             'RESTORE_PIC_INACTIVE'
           );

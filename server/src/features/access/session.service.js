@@ -55,17 +55,17 @@ export async function createSession(accessType, subjectId, res) {
   });
   setSessionCookies(res, access, refresh);
 }
-export async function readPermissions(accessType, subjectId) {
+export async function readPermissions(accessType, subjectId, transaction) {
   const where =
     accessType === 'user' ? { user_id: subjectId } : { share_link_id: subjectId };
   const junction = accessType === 'user' ? db.user_permissions : db.share_link_permissions;
-  const entries = await junction.findAll({ where, attributes: ['permission_id'] });
+  const entries = await junction.findAll({ where, attributes: ['permission_id'], transaction, ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) });
   const perms = await db.permissions.findAll({
-    where: { id: entries.map((entry) => entry.permission_id) },
+    where: { id: entries.map((entry) => entry.permission_id) }, transaction,
   });
   return perms.map((item) => item.code);
 }
-export async function getSessionActor(session, allowExpiredAccess = false) {
+export async function getSessionActor(session, allowExpiredAccess = false, transaction) {
   if (
     !session ||
     session.revoked_at ||
@@ -73,9 +73,9 @@ export async function getSessionActor(session, allowExpiredAccess = false) {
   )
     return null;
   if (session.access_type === 'user') {
-    const user = await db.users.findByPk(session.user_id);
+    const user = await db.users.findByPk(session.user_id, { transaction, ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) });
     if (!user?.is_active) return null;
-    const permissions = await readPermissions('user', user.id);
+    const permissions = await readPermissions('user', user.id, transaction);
     return {
       accessSessionId: session.id,
       accessType: 'user',
@@ -87,19 +87,19 @@ export async function getSessionActor(session, allowExpiredAccess = false) {
       originScope: user.origin_scope ?? null,
     };
   }
-  const link = await db.share_links.findByPk(session.share_link_id);
-  let permissions = await readPermissions('share', session.share_link_id);
+  const link = await db.share_links.findByPk(session.share_link_id, { transaction, ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) });
+  let permissions = await readPermissions('share', session.share_link_id, transaction);
   if (!isLinkUsable(link, permissions)) return null;
-  const creator = await db.users.findByPk(link.created_by_user_id);
+  const creator = await db.users.findByPk(link.created_by_user_id, { transaction, ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) });
   if (!creator) return null;
   if (creator.origin_scope !== null) {
-    const creatorPermissions = await readPermissions('user', creator.id);
+    const creatorPermissions = await readPermissions('user', creator.id, transaction);
     permissions = permissions.filter((code) => creatorPermissions.includes(code));
     if (!permissions.includes('explorer.view')) return null;
   }
   let sharedView = null;
   if (link.saved_view_id) {
-    const view = await db.saved_views.findByPk(link.saved_view_id);
+    const view = await db.saved_views.findByPk(link.saved_view_id, { transaction, ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) });
     if (!view || view.deleted_at) return null;
     sharedView = { name: view.name, view_config: view.view_config };
   }

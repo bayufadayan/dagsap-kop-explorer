@@ -1,10 +1,13 @@
-import { cast, col, fn, Op, where as sqlWhere } from 'sequelize';
+import { cast, col, fn, Op, Transaction, where as sqlWhere } from 'sequelize';
 
-import { db } from '../../config/database.js';
+import { db, sequelize } from '../../config/database.js';
 import { assertReportScope } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
-import { canAccessOrigin, originScopeWhere } from '../../shared/originScope.js';
+import { canAccessOrigin, normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 import * as explorerRepository from './explorer.repository.js';
+import { intersectReportMonths } from './reportMonths.js';
+import { findInsertionGaps } from './transactionInsertion.service.js';
+import { compareTransactionOrder, getSourceDateOrderMismatches } from './transactionOrder.js';
 
 function decimalToCents(value) {
   const text = String(value ?? '0');
@@ -90,18 +93,20 @@ function hasDetailFilters(filters = {}) {
       'date_from',
       'date_to',
       'depo_cabang',
-    ].some((key) => filters[key])
+      'department_ids', 'account_ids', 'depo_cabangs', 'record_types',
+    ].some((key) => Array.isArray(filters[key]) ? filters[key].length : filters[key])
   );
 }
 
 async function getReportBalanceSummary(actor, filters) {
   const fixed = viewFilters(actor);
+  if (filters.months?.length > 1) return null;
   if (!filters.asal_kop || filters.asal_kop === '__belum_diisi__') return null;
   if (hasDetailFilters(filters) || hasDetailFilters(fixed || {})) return null;
 
   const reports = filters.report_id
     ? [await getReport(actor, filters.report_id)]
-    : await getReports(actor, { year: filters.year, month: filters.month });
+    : await getReports(actor, { year: filters.year, month: filters.month, months: filters.months });
   if (reports.length !== 1) return null;
 
   const report = reports[0];
@@ -142,7 +147,7 @@ async function getSharedViewReportIds(actor) {
   return new Set(visibleRows.map((row) => row.report_id));
 }
 
-async function resolveReportWhere(actor, filters) {
+async function resolveReportWhere(actor, filters, transaction) {
   const reportWhere = {};
   if (actor.scopeType === 'report') reportWhere.id = actor.scopeReportId;
   if (filters.report_id) {
@@ -150,20 +155,14 @@ async function resolveReportWhere(actor, filters) {
     reportWhere.id = filters.report_id;
   }
   if (filters.year) reportWhere.year = filters.year;
-  if (filters.month) reportWhere.month = filters.month;
   const fixed = viewFilters(actor);
   if (fixed?.year && reportWhere.year && Number(fixed.year) !== Number(reportWhere.year))
     return { report_id: { [Op.in]: [] } };
-  if (
-    fixed?.month &&
-    reportWhere.month &&
-    Number(fixed.month) !== Number(reportWhere.month)
-  )
-    return { report_id: { [Op.in]: [] } };
   if (fixed?.year) reportWhere.year = Number(fixed.year);
-  if (fixed?.month) reportWhere.month = Number(fixed.month);
+  const months = intersectReportMonths(filters, fixed || {});
+  if (months) reportWhere.month = { [Op.in]: months };
   if (Object.keys(reportWhere).length === 0) return {};
-  const reports = await explorerRepository.findReports(reportWhere);
+  const reports = await explorerRepository.findReports(reportWhere, transaction);
   return { report_id: { [Op.in]: reports.map((item) => item.id) } };
 }
 
@@ -175,6 +174,7 @@ function filterConditions(filters) {
     pic_name: 'pic_name',
     department: 'department_name_snapshot',
     account: 'account_code_snapshot',
+    account_name: 'account_name_snapshot',
     description: 'description',
     reference_no: 'reference_no',
     debit: 'debit',
@@ -215,6 +215,21 @@ function filterConditions(filters) {
     where.depo_cabang =
       filters.depo_cabang === '__belum_diisi__' ? null : filters.depo_cabang;
   if (filters.record_type) where.record_type = filters.record_type;
+  for (const [key, column, nullable] of [
+    ['department_ids', 'department_id', false], ['account_ids', 'account_id', false],
+    ['asal_kops', 'asal_kop', true], ['depo_cabangs', 'depo_cabang', true],
+    ['record_types', 'record_type', false],
+  ]) {
+    const values = filters[key];
+    if (!values?.length) continue;
+    const hasNull = nullable && values.includes('__belum_diisi__');
+    const selected = values.filter((value) => value !== '__belum_diisi__');
+    const condition = hasNull ? { [Op.or]: [{ [Op.in]: selected }, { [Op.is]: null }] } : { [Op.in]: selected };
+    if (where[column] !== undefined) {
+      where[Op.and] ||= [];
+      where[Op.and].push({ [column]: condition });
+    } else where[column] = condition;
+  }
   if (filters.date_from || filters.date_to) {
     where.transaction_date = {};
     if (filters.date_from) where.transaction_date[Op.gte] = filters.date_from;
@@ -237,8 +252,8 @@ function filterConditions(filters) {
   return where;
 }
 
-export async function buildTransactionWhere(actor, filters) {
-  const reportScope = await resolveReportWhere(actor, filters);
+export async function buildTransactionWhere(actor, filters, transaction) {
+  const reportScope = await resolveReportWhere(actor, filters, transaction);
   const conditions = [
     { deleted_at: null },
     reportScope,
@@ -255,11 +270,10 @@ export async function getReports(actor, filters) {
   const where = {};
   if (actor.scopeType === 'report') where.id = actor.scopeReportId;
   if (filters.year) where.year = filters.year;
-  if (filters.month) where.month = filters.month;
   if (fixed?.year && where.year && Number(fixed.year) !== Number(where.year)) return [];
-  if (fixed?.month && where.month && Number(fixed.month) !== Number(where.month)) return [];
   if (fixed?.year) where.year = Number(fixed.year);
-  if (fixed?.month) where.month = Number(fixed.month);
+  const months = intersectReportMonths(filters, fixed || {});
+  if (months) where.month = { [Op.in]: months };
   const visibleReports = await getSharedViewReportIds(actor);
   if (visibleReports) {
     if (where.id && !visibleReports.has(where.id)) return [];
@@ -276,6 +290,7 @@ export async function getReport(actor, reportId) {
   if (
     (fixed?.year && Number(fixed.year) !== report.year) ||
     (fixed?.month && Number(fixed.month) !== report.month)
+    || (fixed?.months?.length && !fixed.months.map(Number).includes(report.month))
   ) {
     throw new AppError('Laporan tidak ditemukan', 404, 'REPORT_NOT_FOUND');
   }
@@ -285,17 +300,123 @@ export async function getReport(actor, reportId) {
   return report;
 }
 
-export async function getTransactions(actor, filters) {
-  const where = await buildTransactionWhere(actor, filters);
+function balanceGroupKey(row) {
+  return JSON.stringify([row.report_id, normalizeOrigin(row.asal_kop)]);
+}
+
+async function getRunningBalances(actor, pageRows, transaction) {
+  const balances = new Map();
+  const pageGroups = Map.groupBy(pageRows.filter((row) => row.asal_kop?.trim()), balanceGroupKey);
+  if (pageGroups.size === 0) return balances;
+
+  const fixedFilters = viewFilters(actor);
+  const fixedOrigin = fixedFilters?.asal_kop || (fixedFilters?.asal_kops?.length ? fixedFilters.asal_kops : null);
+  if (fixedOrigin) {
+    const groups = [...pageGroups.values()].map(([row]) => row);
+    const scopeGaps = await explorerRepository.findRunningBalanceScopeGaps(groups, fixedOrigin, transaction);
+    for (const group of scopeGaps) {
+      const key = balanceGroupKey(group);
+      for (const row of pageGroups.get(key) || []) {
+        balances.set(row.id, {
+          running_balance: null,
+          running_balance_status: 'partial_scope',
+          source_date_order_mismatch: null,
+        });
+      }
+      pageGroups.delete(key);
+    }
+    if (pageGroups.size === 0) return balances;
+  }
+
+  const scopeWhere = await buildTransactionWhere(actor, {}, transaction);
+  const groups = [...pageGroups.values()].map(([row]) => row);
+  const history = await explorerRepository.findRunningBalanceRows(scopeWhere, groups, transaction);
+  const historyGroups = Map.groupBy(history, balanceGroupKey);
+  const sourceDateMismatches = getSourceDateOrderMismatches(history);
+
+  for (const [key, visibleRows] of pageGroups) {
+    const group = historyGroups.get(key) || [];
+    const openings = group.filter((row) => row.record_type === 'opening_balance');
+    const opening = openings[0];
+    if (openings.length > 1 || opening?.reported_balance == null) {
+      const status = openings.length > 1 ? 'multiple_openings' : 'missing_opening';
+      for (const row of visibleRows) balances.set(row.id, {
+        running_balance: null, running_balance_status: status,
+        source_date_order_mismatch: sourceDateMismatches.get(row.id) ?? null,
+      });
+      continue;
+    }
+
+    const visibleIds = new Set(visibleRows.map((row) => row.id));
+    let cents = decimalToCents(opening.reported_balance);
+    if (visibleIds.has(opening.id)) {
+      balances.set(opening.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated',
+        source_date_order_mismatch: sourceDateMismatches.get(opening.id) ?? null });
+    }
+    for (const row of group.filter((row) => row.record_type === 'transaction').sort(compareTransactionOrder)) {
+      cents += decimalToCents(row.debit) - decimalToCents(row.credit);
+      if (visibleIds.has(row.id)) {
+        balances.set(row.id, { running_balance: centsToDecimal(cents), running_balance_status: 'calculated',
+          source_date_order_mismatch: sourceDateMismatches.get(row.id) ?? null });
+      }
+    }
+  }
+  return balances;
+}
+
+async function insertionGapsForPage(actor, filters, rows, transaction) {
+  if (!actor.permissions.includes('transactions.create') || hasDetailFilters(viewFilters(actor) || {}) || filters.sort_by !== 'transaction_date' || filters.sort_order !== 'asc' || rows.length < 2) return [];
+  const groups = [...Map.groupBy(rows.filter((row) => row.asal_kop?.trim()), balanceGroupKey).values()].map(([row]) => row);
+  if (!groups.length) return [];
+  const fixedFilters = viewFilters(actor);
+  const fixedOrigin = fixedFilters?.asal_kop || (fixedFilters?.asal_kops?.length ? fixedFilters.asal_kops : null);
+  const scopeGaps = fixedOrigin ? await explorerRepository.findRunningBalanceScopeGaps(groups, fixedOrigin, transaction) : [];
+  const excluded = new Set(scopeGaps.map(balanceGroupKey));
+  const completeGroups = groups.filter((group) => !excluded.has(balanceGroupKey(group)));
+  if (!completeGroups.length) return [];
+  const scopeWhere = await buildTransactionWhere(actor, {}, transaction);
+  const history = await explorerRepository.findRunningBalanceRows(scopeWhere, completeGroups, transaction);
+  return findInsertionGaps(rows, history);
+}
+
+export async function getInsertionPage(actor, filters, transaction) {
+  const where = await buildTransactionWhere(actor, filters, transaction);
   const { count, rows } = await explorerRepository.findTransactions(
-    where,
-    filters.page,
-    filters.limit,
-    filters.sort_by,
-    filters.sort_order
+    where, filters.page, filters.limit, filters.sort_by, filters.sort_order, transaction
+  );
+  return { count, rows, insertGaps: await insertionGapsForPage(actor, filters, rows, transaction) };
+}
+
+export async function assertInsertionContext(actor, insertion, report, transaction) {
+  const conflict = () => new AppError('Posisi sisipan berubah. Muat ulang tabel dan pilih posisi lagi.', 409, 'INSERTION_POSITION_CHANGED');
+  if (!report || !actor.permissions.includes('transactions.create')) throw conflict();
+  const { rows, insertGaps } = await getInsertionPage(actor, insertion.view, transaction);
+  const gap = insertGaps.find((item) => item.above_id === insertion.above_id && item.below_id === insertion.below_id && item.above_version === insertion.above_version && item.below_version === insertion.below_version);
+  const above = rows.find((row) => row.id === insertion.above_id);
+  const below = rows.find((row) => row.id === insertion.below_id);
+  if (!gap || above?.report_id !== report.id || below?.report_id !== report.id) throw conflict();
+  return { gap, above, below };
+}
+
+export async function getTransactions(actor, filters) {
+  const partialScope = hasDetailFilters(viewFilters(actor) || {});
+  const { count, rows, balances, insertGaps } = await sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
+    async (transaction) => {
+      const page = await getInsertionPage(actor, filters, transaction);
+      return { ...page, balances: partialScope ? new Map() : await getRunningBalances(actor, page.rows, transaction) };
+    }
   );
   return {
-    data: rows.map((row) => serializeTransaction(row, actor)),
+    data: rows.map((row) => ({
+      ...serializeTransaction(row, actor),
+      ...(balances.get(row.id) ?? {
+        running_balance: null,
+        running_balance_status: partialScope ? 'partial_scope' : 'unknown_origin',
+        source_date_order_mismatch: null,
+      }),
+    })),
+    insert_gaps: insertGaps,
     pagination: {
       page: filters.page,
       limit: filters.limit,
@@ -303,6 +424,19 @@ export async function getTransactions(actor, filters) {
       total_pages: Math.ceil(count / filters.limit),
     },
   };
+}
+
+export async function getTransactionPosition(actor, id, filters) {
+  return sequelize.transaction(
+    { isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ, readOnly: true },
+    async (transaction) => {
+      const where = await buildTransactionWhere(actor, filters, transaction);
+      const page = await explorerRepository.findTransactionPosition(
+        where, id, filters.limit, filters.sort_by, filters.sort_order, transaction
+      );
+      return { page };
+    }
+  );
 }
 
 export async function getTransaction(actor, transactionId) {

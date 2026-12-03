@@ -113,7 +113,7 @@ export async function prepareOfficialImport(actor, file, fields) {
   for (const item of fields.depo_overrides) {
     if (!rowNumbers.has(item.row_number))
       throw new AppError(
-        'Baris pilihan Depo/Cabang tidak ditemukan',
+        'Baris pilihan Departemen tidak ditemukan',
         422,
         'INVALID_DEPO_ROW'
       );
@@ -133,9 +133,9 @@ export async function prepareOfficialImport(actor, file, fields) {
       continue;
     }
     const matches = branchNames.get(normalizeMasterName(value));
-    if (!matches) row.issues.push(`Depo/Cabang ${value} belum terdaftar`);
+    if (!matches) row.issues.push(`Departemen ${value} belum terdaftar`);
     else if (matches.size !== 1)
-      row.issues.push(`Depo/Cabang ${value} ambigu; pilih dari master`);
+      row.issues.push(`Departemen ${value} ambigu; pilih dari master`);
     else row.depo_cabang = [...matches][0];
   }
   const report = await db.reports.findOne({
@@ -174,11 +174,7 @@ export async function prepareOfficialImport(actor, file, fields) {
   const departmentsByName = new Map(
     departments.map((item) => [item.normalized_name, item])
   );
-  const picNames = new Set(
-    picMappings
-      .filter((item) => item.is_active)
-      .map((item) => `${item.department_id}:${item.normalized_name}`)
-  );
+  const picsByName = new Map(picMappings.map((item) => [`${item.department_id}:${item.normalized_name}`, item]));
   const currentIncludingUnassigned = report
     ? await db.transactions.findAll({
         where: {
@@ -223,15 +219,12 @@ export async function prepareOfficialImport(actor, file, fields) {
         errors.push(`Akun ${row.account_code || '(kosong)'} belum terdaftar`);
       else if (!account.is_active) errors.push(`Akun ${row.account_code} nonaktif`);
       if (!row.department_name || !department)
-        errors.push(`Departemen ${row.department_name || '(kosong)'} belum terdaftar`);
-      else if (!department.is_active)
-        errors.push(`Departemen ${row.department_name} nonaktif`);
-      if (
-        department?.is_active &&
-        row.pic_name &&
-        !picNames.has(`${department.id}:${normalizeMasterName(row.pic_name)}`)
-      )
-        errors.push(`PIC ${row.pic_name} belum terdaftar pada departemen ini`);
+        errors.push(`Divisi ${row.department_name || '(kosong)'} belum terdaftar`);
+      else if (!department.is_active) errors.push(`Divisi ${row.department_name} nonaktif`);
+      const pic = department?.is_active && row.pic_name
+        ? picsByName.get(`${department.id}:${normalizeMasterName(row.pic_name)}`) : null;
+      if (pic && !pic.is_active)
+        errors.push(`PIC ${row.pic_name} nonaktif pada divisi ini`);
       if (
         account &&
         row.account_name &&
@@ -539,6 +532,40 @@ export async function getImportDraftRows(
     limit,
     offset: (page - 1) * limit,
   });
+  const candidateIds = result.rows
+    .filter((item) => ['period_candidate', 'amount_candidate'].includes(item.match_status))
+    .map((item) => item.matched_transaction_id)
+    .filter(Boolean);
+  const candidates =
+    candidateIds.length && batch.report_id
+      ? await db.transactions.findAll({
+          where: {
+            id: { [Op.in]: candidateIds },
+            report_id: batch.report_id,
+            asal_kop: batch.asal_kop,
+            deleted_at: null,
+            [Op.and]: [originScopeWhere(actor)],
+          },
+          attributes: [
+            'id',
+            'report_id',
+            'version',
+            'transaction_date',
+            'period',
+            'description',
+            'debit',
+            'credit',
+            'account_code_snapshot',
+            'department_name_snapshot',
+            'pic_name',
+            'reference_no',
+            'depo_cabang',
+            'asal_kop',
+            'reported_balance',
+          ],
+        })
+      : [];
+  const comparisonById = new Map(candidates.map((item) => [item.id, item]));
   return {
     rows: result.rows.map((item) => ({
       id: item.id,
@@ -548,6 +575,11 @@ export async function getImportDraftRows(
       match_status: item.match_status,
       match_details: item.match_details,
       matched_transaction_id: item.matched_transaction_id,
+      comparison:
+        comparisonById.get(item.matched_transaction_id)?.version ===
+        item.match_details?.expected_transaction_version
+          ? comparisonById.get(item.matched_transaction_id)
+          : null,
       issues: item.validation_issues || [],
     })),
     page,

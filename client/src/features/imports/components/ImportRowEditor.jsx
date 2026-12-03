@@ -10,7 +10,7 @@ const fields = [
   ["transaction_date", "Tanggal (YYYY-MM-DD)"],
   ["period", "Periode"],
   ["pic_name", "PIC"],
-  ["department_name", "Departemen"],
+  ["department_name", "Divisi"],
   ["account_code", "No. akun"],
   ["account_name", "Nama akun"],
   ["description", "Keterangan"],

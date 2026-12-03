@@ -14,12 +14,12 @@
 
 .kop-import-dialog {
   width: min(1180px, 100%);
-  max-height: 94dvh;
+  max-height: calc(100dvh - 48px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--kop-line-strong);
-  border-radius: 24px;
+  border-radius: var(--kop-radius-surface);
   background: var(--kop-paper);
   box-shadow: var(--kop-shadow-dialog);
   color: var(--kop-ink);
@@ -27,30 +27,54 @@
   --kop-muted: #4f5e54;
   --kop-line: #b0bdb4;
   --kop-line-strong: #84948a;
+  --kop-import-control-height: 36px;
 }
 
-.kop-import-dialog button {
-  min-height: 44px;
+.kop-import-dialog .btn {
+  min-height: var(--kop-import-control-height);
+  padding: 7px 12px;
+  border-radius: var(--kop-radius-control);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.kop-import-dialog .btn-success {
+  --bs-btn-bg: var(--kop-green);
+  --bs-btn-border-color: var(--kop-green);
+  --bs-btn-hover-bg: var(--kop-green-dark);
+  --bs-btn-hover-border-color: var(--kop-green-dark);
+  --bs-btn-active-bg: var(--kop-green-dark);
+  --bs-btn-active-border-color: var(--kop-green-dark);
+  --bs-btn-disabled-bg: var(--kop-green);
+  --bs-btn-disabled-border-color: var(--kop-green);
+}
+
+.kop-import-dialog .btn-outline-success {
+  --bs-btn-color: var(--kop-green-dark);
+  --bs-btn-border-color: var(--kop-green);
+  --bs-btn-hover-bg: var(--kop-green-dark);
+  --bs-btn-hover-border-color: var(--kop-green-dark);
 }
 
 .kop-import-header {
   position: relative;
-  padding: 30px 72px 25px;
+  flex: none;
+  padding: 20px 76px 20px 24px;
   border-bottom: 1px solid var(--kop-line);
-  text-align: center;
 }
 
 .kop-import-header h2 {
-  margin: 6px 0 8px;
-  font-size: clamp(28px, 3vw, 38px);
+  margin: 4px 0 6px;
+  font-size: 24px;
   font-weight: 750;
   letter-spacing: -0.045em;
-  line-height: 1.05;
+  line-height: 1.25;
 }
 
 .kop-import-header p {
   max-width: 620px;
-  margin: 0 auto;
+  margin: 0;
   color: var(--kop-muted);
   font-size: 13px;
   line-height: 1.55;
@@ -66,8 +90,8 @@
   position: absolute;
   top: 22px;
   right: 24px;
-  width: 44px;
-  height: 44px;
+  width: var(--kop-import-control-height);
+  height: var(--kop-import-control-height);
   display: grid;
   place-items: center;
   padding: 0;
@@ -84,14 +108,14 @@
 }
 
 .kop-import-body {
-  min-height: 210px;
-  padding: 24px 28px 30px;
+  min-height: 0;
+  padding: 20px 24px 24px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .kop-import-choose {
-  max-width: 760px;
-  margin: 0 auto 12px;
+  margin-bottom: 10px;
 }
 
 .kop-import-file-input {
@@ -105,14 +129,14 @@
 }
 
 .kop-import-file-picker {
-  min-height: 82px;
+  min-height: 72px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 15px;
-  padding: 16px 18px;
+  gap: 12px;
+  padding: 12px 16px;
   border: 1px solid var(--kop-line-strong);
-  border-radius: 14px;
+  border-radius: var(--kop-radius-control);
   background: #fbfcfa;
   color: var(--kop-green-dark);
   cursor: pointer;
@@ -142,28 +166,27 @@
 
 .kop-import-file-copy small {
   color: var(--kop-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .kop-import-browse {
-  min-height: 38px;
+  min-height: var(--kop-import-control-height);
   display: inline-flex;
   align-items: center;
   padding: 0 13px;
-  border-radius: 8px;
+  border-radius: var(--kop-radius-control);
   background: var(--kop-green);
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 750;
 }
 
 .kop-import-alert {
-  max-width: 760px;
-  margin: 0 auto 20px;
+  max-width: 80ch;
+  margin: 0 0 16px;
   color: var(--kop-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
-  text-align: center;
 }
 
 .kop-import-loading {
@@ -261,21 +284,41 @@
 }
 
 .kop-import-controls {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.4fr;
-  gap: 11px;
-  margin: 16px 0 22px;
-  padding: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0 20px;
+  padding: 16px;
   border: 1px solid var(--kop-line);
   border-radius: 12px;
   background: #f3f5f1;
 }
 
+.kop-import-controls > label,
+.kop-import-controls > .filter-search-select {
+  flex: 1 1 240px;
+}
+
+.kop-import-controls > .btn {
+  flex: none;
+}
+
+.kop-import-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) repeat(2, minmax(0, 0.8fr)) minmax(
+      0,
+      1.2fr
+    );
+  align-items: start;
+}
+
 .kop-import-controls label,
-.kop-import-mapping label {
+.kop-import-mapping label,
+.kop-import-editor-fields label {
   min-width: 0;
   color: var(--kop-ink-soft);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -290,20 +333,33 @@
   width: 100%;
 }
 
-.kop-import-controls select,
-.kop-import-controls input,
-.kop-import-mapping select {
-  min-height: 44px;
+.kop-import-controls > label > input,
+.kop-import-editor-fields label > input {
   margin-top: 6px;
-  border-color: var(--kop-line-strong);
-  color: var(--kop-ink);
-  font-size: 12px;
 }
 
 .kop-import-dialog .form-select,
 .kop-import-dialog .form-control {
   border-color: var(--kop-line-strong);
   color: var(--kop-ink);
+  font-size: 13px;
+}
+
+.kop-import-dialog .form-select,
+.kop-import-dialog input.form-control,
+.kop-import-dialog .filter-search-control {
+  min-height: var(--kop-import-control-height);
+}
+
+.kop-import-dialog .filter-search-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.kop-import-dialog .filter-search-control {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .kop-import-map-header {
@@ -341,18 +397,19 @@
   margin-bottom: 12px;
 }
 
-.kop-import-stats span,
+.kop-import-stats > span,
 .kop-official-result .kop-import-stats button {
   padding: 6px 8px;
   border: 1px solid var(--kop-line);
   border-radius: 6px;
   background: #e7ece8;
   color: var(--kop-ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .kop-official-result .kop-import-stats button {
+  min-height: var(--kop-import-control-height);
   appearance: none;
   font-family: inherit;
   line-height: inherit;
@@ -375,7 +432,7 @@
 }
 
 .kop-import-table-wrap {
-  max-height: 340px;
+  max-height: min(420px, 55dvh);
   overflow: auto;
   border: 1px solid var(--kop-line);
   border-radius: 10px;
@@ -441,24 +498,43 @@
 }
 
 .kop-import-footer {
-  min-height: 66px;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 28px;
+  padding: 12px 24px;
   border-top: 1px solid var(--kop-line);
   background: #fafbfa;
 }
 
-.kop-import-footer span {
+.kop-import-footer > span {
+  flex: 1;
+  min-width: 0;
   color: var(--kop-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
-.kop-import-footer button {
-  min-width: 76px;
-  min-height: 44px;
+.kop-import-footer-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.kop-import-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-block: 12px;
+  font-size: 12px;
+}
+
+.kop-import-pagination > div {
+  display: flex;
+  gap: 8px;
 }
 
 .kop-official-result {
@@ -502,7 +578,7 @@
 }
 
 .kop-import-issue-list button {
-  min-height: 40px;
+  min-height: max(40px, var(--kop-import-control-height));
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -618,7 +694,7 @@
 
 .kop-commit-review .form-select {
   min-width: 160px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .kop-review-status-filters button span {
@@ -645,23 +721,17 @@
   width: min(360px, 100%);
 }
 
-.kop-review-bulk-toolbar .btn {
-  min-height: 36px;
-}
-
 @media (max-width: 840px) {
   .kop-import-overlay {
     padding: 8px;
   }
 
   .kop-import-dialog {
-    max-height: 98dvh;
-    border-radius: 18px;
+    max-height: calc(100dvh - 16px);
   }
 
   .kop-import-header {
-    padding: 24px 62px 20px 18px;
-    text-align: left;
+    padding: 20px 72px 16px 16px;
   }
 
   .kop-import-header p {
@@ -678,7 +748,7 @@
     padding-inline: 16px;
   }
 
-  .kop-import-controls,
+  .kop-import-settings,
   .kop-import-mapping {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -689,6 +759,20 @@
 
   .kop-import-issue-list {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px), (pointer: coarse) {
+  .kop-import-dialog {
+    --kop-import-control-height: 44px;
+  }
+}
+
+@media (max-width: 680px) {
+  .kop-import-dialog .form-control,
+  .kop-import-dialog .form-select,
+  .kop-import-manual-table input {
+    font-size: 16px;
   }
 }
 
@@ -734,7 +818,7 @@
     justify-content: center;
   }
 
-  .kop-import-controls,
+  .kop-import-settings,
   .kop-import-mapping {
     grid-template-columns: 1fr;
   }
@@ -752,9 +836,19 @@
   .kop-import-footer {
     align-items: stretch;
     flex-direction: column;
+    gap: 10px;
   }
 
-  .kop-import-footer button {
+  .kop-import-footer-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .kop-import-footer-actions .btn {
+    white-space: normal;
+  }
+
+  .kop-import-controls > .btn {
     width: 100%;
   }
 }
@@ -770,7 +864,9 @@
   gap: 0.75rem;
   margin: 0.75rem 0;
 }
-.kop-import-editor-fields label {
+.kop-import-local-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
   min-width: 0;
-  font-size: 0.85rem;
 }

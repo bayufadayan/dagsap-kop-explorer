@@ -42,3 +42,8 @@ export async function commitOfficialImport(batchId, payload) {
   const response = await api.post(`/imports/${batchId}/commit`, payload);
   return response.data.data;
 }
+
+export async function previewOfficialImport(batchId, payload) {
+  const response = await api.post(`/imports/${batchId}/preview`, payload);
+  return response.data.data;
+}

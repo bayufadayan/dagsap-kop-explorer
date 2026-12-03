@@ -50,7 +50,7 @@
 .kop-import-manual-table input {
   width: 100%;
   min-width: 88px;
-  min-height: 44px;
+  min-height: var(--kop-import-control-height, 44px);
   padding: 7px 8px;
   border: 1px solid var(--kop-line-strong);
   border-radius: 6px;
@@ -70,8 +70,8 @@
 }
 
 .kop-import-manual-remove {
-  width: 44px;
-  height: 44px;
+  width: var(--kop-import-control-height, 44px);
+  height: var(--kop-import-control-height, 44px);
   display: grid;
   place-items: center;
   border: 1px solid var(--kop-line-strong);

@@ -8,7 +8,8 @@ const productionOrigins = [
 const developmentOrigins = ['http://localhost:5173'];
 
 export const clientOrigins =
-  env.NODE_ENV === 'production'
+  env.CLIENT_ORIGIN ? env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim())
+    : env.NODE_ENV === 'production'
     ? productionOrigins
     : [...productionOrigins, ...developmentOrigins];
 

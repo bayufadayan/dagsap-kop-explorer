@@ -1,6 +1,8 @@
-import { col, fn, Op } from 'sequelize';
+import { col, fn, literal, Op, QueryTypes } from 'sequelize';
 
-import { db } from '../../config/database.js';
+import { db, sequelize } from '../../config/database.js';
+import { originScopeWhere } from '../../shared/originScope.js';
+import { transactionOrder, transactionOrderAttributes } from './transactionOrder.js';
 
 const detailIncludes = [
   { model: db.reports, as: 'report', attributes: ['id', 'year', 'month'], required: false },
@@ -19,9 +21,10 @@ const detailIncludes = [
   },
 ];
 
-export function findReports(where = {}) {
+export function findReports(where = {}, transaction) {
   return db.reports.findAll({
     where,
+    transaction,
     attributes: ['id', 'year', 'month'],
     order: [
       ['year', 'DESC'],
@@ -37,11 +40,13 @@ export function findReport(where) {
   });
 }
 
-export function findTransactions(where, page, limit, sortBy, sortOrder) {
+export function findTransactions(where, page, limit, sortBy, sortOrder, transaction) {
   return db.transactions.findAndCountAll({
     where,
+    transaction,
     include: detailIncludes,
     attributes: {
+      include: transactionOrderAttributes(),
       exclude: [
         'initial_fingerprint',
         'current_fingerprint',
@@ -49,13 +54,71 @@ export function findTransactions(where, page, limit, sortBy, sortOrder) {
         'fingerprint_scheme',
       ],
     },
-    order: [
-      [sortBy, sortOrder.toUpperCase()],
-      ['id', 'ASC'],
-    ],
+    order: transactionOrder(sortBy, sortOrder),
     offset: (page - 1) * limit,
     limit,
     distinct: true,
+  });
+}
+
+export async function findTransactionPosition(where, id, limit, sortBy, sortOrder, transaction) {
+  const fields = ['transaction_date', 'period', 'pic_name', 'description', 'reference_no', 'debit', 'credit', 'created_at'];
+  if (!fields.includes(sortBy) || !['asc', 'desc'].includes(sortOrder)) throw new Error('Invalid sort');
+  const direction = sortOrder.toUpperCase();
+  const dateDirection = sortBy === 'transaction_date' ? direction : 'ASC';
+  const order = sortBy === 'transaction_date' ? '' : `transactions.\`${sortBy}\` ${direction}, `;
+  const rank = literal(`ROW_NUMBER() OVER (ORDER BY ${order}transactions.transaction_date ${dateDirection}, transactions.ledger_position ${dateDirection}, transactions.ledger_sequence ${dateDirection})`);
+  const inner = sequelize.dialect.queryGenerator.selectQuery('transactions', {
+    attributes: ['id', [rank, 'position']], where,
+  }, db.transactions).replace(/;$/, '');
+  const rows = await sequelize.query(`SELECT position FROM (${inner}) AS ranked WHERE id = :id`, {
+    replacements: { id }, type: QueryTypes.SELECT, transaction,
+  });
+  return rows.length ? Math.floor((Number(rows[0].position) - 1) / limit) + 1 : null;
+}
+
+function runningBalanceGroupConditions(groups) {
+  return {
+    [Op.or]: groups.map(({ report_id, asal_kop }) => ({
+      report_id,
+      ...originScopeWhere({ originScope: [asal_kop] }),
+    })),
+  };
+}
+
+export function findRunningBalanceScopeGaps(groups, fixedOrigin, transaction) {
+  return db.transactions.findAll({
+    where: {
+      ...runningBalanceGroupConditions(groups),
+      deleted_at: null,
+      asal_kop: Array.isArray(fixedOrigin) ? { [Op.notIn]: fixedOrigin } : { [Op.ne]: fixedOrigin },
+    },
+    attributes: ['report_id', 'asal_kop'],
+    raw: true,
+    transaction,
+  });
+}
+
+export function findRunningBalanceRows(scopeWhere, groups, transaction) {
+  return db.transactions.findAll({
+    where: {
+      [Op.and]: [scopeWhere, runningBalanceGroupConditions(groups)],
+    },
+    attributes: [
+      'id', 'report_id', 'asal_kop', 'transaction_date', 'record_type', 'debit', 'credit',
+      'reported_balance', 'origin_import_batch_id', 'created_at',
+      'ledger_position', 'ledger_sequence',
+      ...transactionOrderAttributes(),
+    ],
+    include: [{
+      model: db.import_batches,
+      as: 'origin_import_batch',
+      attributes: ['committed_at'],
+      required: false,
+    }],
+    raw: true,
+    nest: true,
+    transaction,
   });
 }
 

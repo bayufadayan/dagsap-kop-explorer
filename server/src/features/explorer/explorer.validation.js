@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 const uuid = z.string().uuid();
+const jsonList = (item) => z.string().max(20000).transform((value, ctx) => {
+  try { return z.array(item).min(1).max(100).parse(JSON.parse(value)); }
+  catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Pilihan filter tidak valid' }); return z.NEVER; }
+});
 const columnFilter = (max) =>
   z.union([
     z.string().max(max),
@@ -18,6 +22,7 @@ export const columnFiltersSchema = z
     pic_name: columnFilter(150).optional(),
     department: columnFilter(150).optional(),
     account: columnFilter(150).optional(),
+    account_name: columnFilter(180).optional(),
     description: columnFilter(150).optional(),
     reference_no: columnFilter(150).optional(),
     debit: columnFilter(50).optional(),
@@ -45,6 +50,10 @@ export const reportQuerySchema = z
 
 const baseFiltersSchema = reportQuerySchema
   .extend({
+    months: z.string().regex(/^(?:[1-9]|1[0-2])(?:,(?:[1-9]|1[0-2]))*$/)
+      .max(35)
+      .transform((value) => [...new Set(value.split(',').map(Number))].sort((a, b) => a - b))
+      .optional(),
     report_id: uuid.optional(),
     period: z.string().trim().min(1).max(20).optional(),
     department_id: uuid.optional(),
@@ -52,6 +61,11 @@ const baseFiltersSchema = reportQuerySchema
     asal_kop: z.string().trim().min(1).max(150).optional(),
     depo_cabang: z.string().trim().min(1).max(150).optional(),
     record_type: z.enum(['transaction', 'opening_balance']).optional(),
+    department_ids: jsonList(uuid).optional(),
+    account_ids: jsonList(uuid).optional(),
+    asal_kops: jsonList(z.string().trim().min(1).max(150)).optional(),
+    depo_cabangs: jsonList(z.string().trim().min(1).max(150)).optional(),
+    record_types: jsonList(z.enum(['transaction', 'opening_balance'])).optional(),
     q: z.string().trim().max(150).optional(),
     column_filters: z
       .string()
@@ -75,10 +89,11 @@ const baseFiltersSchema = reportQuerySchema
 
 const datesInOrder = (value) =>
   !value.date_from || !value.date_to || value.date_from <= value.date_to;
+const compatibleMonths = (value) => !(value.month && value.months);
 export const explorerFiltersSchema = baseFiltersSchema.refine(datesInOrder, {
   message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
   path: ['date_to'],
-});
+}).refine(compatibleMonths, { message: 'Gunakan satu format filter bulan', path: ['months'] });
 
 export const chartQuerySchema = baseFiltersSchema
   .extend({
@@ -87,7 +102,7 @@ export const chartQuerySchema = baseFiltersSchema
   .refine(datesInOrder, {
     message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
     path: ['date_to'],
-  });
+  }).refine(compatibleMonths, { message: 'Gunakan satu format filter bulan', path: ['months'] });
 
 const pivotDimensions = ['date', 'month', 'period', 'department', 'account'];
 export const pivotQuerySchema = baseFiltersSchema
@@ -98,7 +113,7 @@ export const pivotQuerySchema = baseFiltersSchema
   .refine(datesInOrder, {
     message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
     path: ['date_to'],
-  })
+  }).refine(compatibleMonths, { message: 'Gunakan satu format filter bulan', path: ['months'] })
   .refine(
     (value) =>
       value.column_dimension === 'none' || value.row_dimension !== value.column_dimension,
@@ -119,7 +134,7 @@ export const pivotDetailsQuerySchema = baseFiltersSchema
   .refine(datesInOrder, {
     message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
     path: ['date_to'],
-  })
+  }).refine(compatibleMonths, { message: 'Gunakan satu format filter bulan', path: ['months'] })
   .refine(
     (value) =>
       value.column_dimension === 'none' || value.row_dimension !== value.column_dimension,
@@ -149,12 +164,12 @@ export const transactionsQuerySchema = baseFiltersSchema
         'created_at',
       ])
       .default('transaction_date'),
-    sort_order: z.enum(['asc', 'desc']).default('desc'),
+    sort_order: z.enum(['asc', 'desc']).default('asc'),
   })
   .refine(datesInOrder, {
     message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
     path: ['date_to'],
-  });
+  }).refine(compatibleMonths, { message: 'Gunakan satu format filter bulan', path: ['months'] });
 
 // Same whitelist of filters/sorting as the transactions list, but no page/limit:
 // an export always covers every matching row (up to the server cap).
@@ -177,6 +192,6 @@ export const exportQuerySchema = baseFiltersSchema
   .refine(datesInOrder, {
     message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
     path: ['date_to'],
-  });
+  }).refine(compatibleMonths, { message: 'Gunakan satu format filter bulan', path: ['months'] });
 
 export const optionsQuerySchema = reportQuerySchema;

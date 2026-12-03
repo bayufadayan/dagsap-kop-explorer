@@ -16,6 +16,7 @@ const filtersSchema = z
   .object({
     year: z.union([z.literal(''), z.string().regex(/^\d{4}$/)]),
     month: z.union([z.literal(''), z.string().regex(/^(?:[1-9]|1[0-2])$/)]),
+    months: z.array(z.number().int().min(1).max(12)).max(12).refine((items) => new Set(items).size === items.length).optional(),
     period: z.string().max(20),
     department_id: z.union([z.literal(''), savedViewIdSchema]),
     account_id: z.union([z.literal(''), savedViewIdSchema]),
@@ -24,6 +25,11 @@ const filtersSchema = z
     date_from: z.union([z.literal(''), date]),
     date_to: z.union([z.literal(''), date]),
     record_type: z.enum(['', 'transaction', 'opening_balance']),
+    department_ids: z.array(savedViewIdSchema).max(100).optional(),
+    account_ids: z.array(savedViewIdSchema).max(100).optional(),
+    asal_kops: z.array(z.string().trim().min(1).max(150)).max(100).optional(),
+    depo_cabangs: z.array(z.string().trim().min(1).max(150)).max(100).optional(),
+    record_types: z.array(z.enum(['transaction', 'opening_balance'])).max(100).optional(),
     q: z.string().max(150),
     column_filters: columnFiltersSchema.optional(),
   })
@@ -34,7 +40,10 @@ const filtersSchema = z
       message: 'Tanggal awal tidak boleh melampaui tanggal akhir',
       path: ['date_to'],
     }
-  );
+  ).refine((value) => !(value.month && value.months?.length), {
+    message: 'Pilih satu format filter bulan',
+    path: ['months'],
+  });
 
 export const VIEW_COLUMNS = [
   'transaction_date',
@@ -42,10 +51,12 @@ export const VIEW_COLUMNS = [
   'pic_name',
   'department',
   'account',
+  'account_name',
   'description',
   'reference_no',
   'debit',
   'credit',
+  'running_balance',
   'reported_balance',
   'depo_cabang',
   'asal_kop',

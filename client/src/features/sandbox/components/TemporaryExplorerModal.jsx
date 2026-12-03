@@ -167,7 +167,7 @@ export default function TemporaryExplorerModal({ onClose, onView }) {
             <span className="kop-sandbox-eyebrow">
               <FlaskConical size={14} /> Mode sementara
             </span>
-            <h2 id="kop-sandbox-title">Periksa File Excel</h2>
+            <h2 id="kop-sandbox-title">Import KOP via Excel</h2>
             <p>Atur sheet dan mapping terlebih dahulu, lalu jelajahi data di halaman penuh.</p>
           </div>
           <button

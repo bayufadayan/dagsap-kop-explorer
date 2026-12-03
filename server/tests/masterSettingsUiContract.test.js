@@ -19,8 +19,9 @@ test('Settings is gated and master editor uses expected_version', async () => {
     new URL('../../client/src/features/home/ExplorerCommandBar.jsx', import.meta.url)
   );
   assert.match(home, /<ExplorerCommandBar/);
-  assert.match(commandBar, /permissions\.includes\("masters\.manage"\) \? \(/);
-  assert.match(commandBar, /onClick=\{onSettings\}/);
+  assert.match(commandBar, /permissions\.includes\("masters\.manage"\)/);
+  assert.match(commandBar, /permission\.startsWith\("masters\.reset\."\)/);
+  assert.match(commandBar, /href="\/master-data"/);
   assert.match(home, /MasterSettingsPanel/);
   assert.match(editor, /expected_version = initial\.version/);
   assert.match(editor, /deactivateRequiresReason/);
