@@ -1,6 +1,6 @@
-# KOP Explorer visual direction
+# Kas Operasional DEE visual direction
 
-KOP Explorer is an internal data workspace for operational staff who inspect, compare, and import financial records.
+Kas Operasional DEE is an internal data workspace for operational staff who inspect, compare, and import financial records.
 
 - Identity: precise, calm, practical, and recognizably tied to spreadsheet work.
 - Personality: confident without feeling corporate or ornamental.

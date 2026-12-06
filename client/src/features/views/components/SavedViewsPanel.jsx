@@ -142,7 +142,7 @@ export default function SavedViewsPanel({
       >
         <header className="saved-views-header">
           <div>
-            <div className="saved-views-eyebrow">KOP EXPLORER</div>
+            <div className="saved-views-eyebrow">KAS OPERASIONAL DEE</div>
             <h2 id="saved-views-heading">
               <BookmarkCheck size={22} /> Saved Views
             </h2>

@@ -135,7 +135,7 @@ export default function ShareLinksPanel({ defaultViewId = "", canManageViews, on
       >
         <header className="share-heading">
           <div>
-            <span className="small text-success fw-semibold">KOP EXPLORER</span>
+            <span className="small text-success fw-semibold">KAS OPERASIONAL DEE</span>
             <h2 id="share-heading">
               <Link2 size={22} /> Share Links
             </h2>

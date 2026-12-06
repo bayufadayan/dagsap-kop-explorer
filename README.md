@@ -1,4 +1,4 @@
-# KOP Explorer — Foundation v1.1
+# Kas Operasional DEE — Foundation v1.1
 
 Scaffold **baru** berdasarkan Technical Design v1.1 (17 tabel). Bukan modifikasi project KOP legacy dan **tidak** berisi transaksi perusahaan, laporan asli, atau password contoh.
 

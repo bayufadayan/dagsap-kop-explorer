@@ -664,7 +664,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
     <main className="workspace-canvas">
       <FloatingToolbar
         tools={tools}
-        workspaceTitle={empty ? undefined : "KOP Explorer"}
+        workspaceTitle={empty ? undefined : "Kas Operasional DEE"}
         accountLabel="Akun"
         accountName={user?.actorLabel}
         accountPanel={

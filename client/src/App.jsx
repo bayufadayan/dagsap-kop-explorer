@@ -78,7 +78,7 @@ export default function App() {
         <div className="kop-app-loading-mark" aria-hidden="true">
           K
         </div>
-        <p>Menyiapkan ruang kerja KOP Explorer</p>
+        <p>Menyiapkan ruang kerja Kas Operasional DEE</p>
       </main>
     );
   if (user && workspaceOpen && path === "/kelola-akses") {

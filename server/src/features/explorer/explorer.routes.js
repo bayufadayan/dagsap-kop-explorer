@@ -130,7 +130,7 @@ explorerRoutes.get('/explorer/export', authorize('explorer.export'), async (req,
     'Content-Type',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   );
-  res.setHeader('Content-Disposition', 'attachment; filename="KOP_Explorer_Export.xlsx"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Kas_Operasional_DEE_Export.xlsx"');
   res.setHeader('Cache-Control', 'private, no-store');
   return res.send(buffer);
 });

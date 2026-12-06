@@ -21,7 +21,7 @@ export default function ManagementPage({ path, user, onBack }) {
   return (
     <main className="management-page workspace-canvas">
       <div className="management-page-inner">
-        <a className="management-page-back" href="/">← Kembali ke KOP Explorer</a>
+        <a className="management-page-back" href="/">← Kembali ke Kas Operasional DEE</a>
         {!allowed ? <p>Akun ini tidak memiliki izin untuk membuka halaman ini.</p> : (
           <>
             {path === "/master-data" && <MasterSettingsPanel page onClose={onBack} />}
