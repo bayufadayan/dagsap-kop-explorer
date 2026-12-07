@@ -57,6 +57,7 @@ test('timestamp mapping preserves legacy dependency order and uses explicit Comm
 
 test('Sequelize CLI migration loader runs all up/down functions in dependency order', async () => {
   const tables = new Map();
+  const indexes = new Map();
   const dropped = [];
   const queryInterface = {
     async createTable(name, columns) {
@@ -67,13 +68,14 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
       }
       tables.set(name, columns);
     },
-    async addIndex(name) {
+    async addIndex(name, _fields, options) {
       assert(tables.has(name));
+      if (options?.name) indexes.set(`${name}:${options.name}`, { name: options.name, unique: Boolean(options.unique) });
     },
     async addColumn(name, column, definition) { tables.get(name)[column] = definition; },
     async removeColumn(name, column) { delete tables.get(name)[column]; },
-    async removeIndex() {},
-    async showIndex() { return []; },
+    async removeIndex(name, index) { indexes.delete(`${name}:${index}`); },
+    async showIndex(name) { return [...indexes.entries()].filter(([key]) => key.startsWith(`${name}:`)).map(([, index]) => index); },
     async describeTable(name) { return tables.get(name); },
     async bulkInsert() {},
     sequelize: {

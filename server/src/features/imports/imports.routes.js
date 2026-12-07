@@ -6,6 +6,7 @@ import { authenticate, authorize } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
 import { commitOfficialImport, getImportReview } from './imports.commit.js';
+import { listImportHistory } from './imports.history.js';
 import { previewImportCommit } from './imports.preview.js';
 import {
   listRollbackBatches,
@@ -36,6 +37,27 @@ const upload = multer({
     fieldSize: 8 * 1024 * 1024,
   },
 }).single('file');
+const importHistoryQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    search: z.string().trim().max(150).default(''),
+    asal_kop: z.string().trim().max(150).optional(),
+    period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
+    status: z
+      .enum([
+        'all',
+        'processing',
+        'review',
+        'committed',
+        'failed',
+        'cancelled',
+        'partially_rolled_back',
+        'rolled_back',
+      ])
+      .default('all'),
+  })
+  .strict();
 function receiveFile(req, res, next) {
   upload(req, res, (error) => {
     if (!error) return next();
@@ -65,6 +87,10 @@ importsRoutes.post(
     return success(res, data, 'Hasil validasi resmi tersedia untuk review', 201);
   }
 );
+importsRoutes.get('/history', authorize('imports.history.view'), async (req, res) => {
+  const query = importHistoryQuerySchema.parse(req.query);
+  return success(res, await listImportHistory(req.actor, query));
+});
 importsRoutes.get('/:id', authorize('imports.create'), async (req, res) => {
   return success(res, await getImportDraft(req.actor, importIdSchema.parse(req.params.id)));
 });

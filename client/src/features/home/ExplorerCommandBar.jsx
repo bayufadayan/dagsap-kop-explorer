@@ -80,6 +80,9 @@ export default function ExplorerCommandBar({
         {section !== "data" && user?.accessType === "user" && permissions.includes("sessions.view") && (
           <a href="/riwayat-sesi"><History size={18} /><span>Riwayat Sesi</span></a>
         )}
+        {section !== "data" && permissions.includes("imports.history.view") && (
+          <a href="/riwayat-upload"><History size={18} /><span>Riwayat Upload</span></a>
+        )}
         {section !== "data" && <span className="kop-command-divider" role="separator" />}
         {section !== "data" && permissions.includes("transactions.restore") && (
           <a href="/transaksi-terhapus">

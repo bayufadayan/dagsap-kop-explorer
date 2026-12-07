@@ -121,7 +121,7 @@ export default function App() {
       />
     );
   }
-  if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi", "/riwayat-sesi"].includes(path)) {
+  if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi", "/riwayat-sesi", "/riwayat-upload"].includes(path)) {
     return <ManagementPage path={path} user={user} onBack={() => navigate("/")} />;
   }
   if (user && workspaceOpen && (path === "/mode-sementara" || path === "/data-sementara")) {

@@ -7,6 +7,7 @@ import ExplorerResetPanel from "../explorer/components/ExplorerResetPanel";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
 import { getResetModes } from "../explorer/helper/resetState";
 import ImportRollbackPanel from "../imports/components/ImportRollbackPanel";
+import ImportHistoryPage from "../imports/ImportHistoryPage";
 import MasterSettingsPanel from "../masters/components/MasterSettingsPanel";
 
 export default function ManagementPage({ path, user, onBack }) {
@@ -18,6 +19,7 @@ export default function ManagementPage({ path, user, onBack }) {
     "/rollback": permissions.includes("imports.rollback"),
     "/reset-transaksi": getResetModes(user).length > 0,
     "/riwayat-sesi": permissions.includes("sessions.view"),
+    "/riwayat-upload": permissions.includes("imports.history.view"),
   }[path];
 
   return (
@@ -33,6 +35,7 @@ export default function ManagementPage({ path, user, onBack }) {
               <ExplorerResetPanel page onClose={onBack} onReset={() => queryClient.invalidateQueries()} />
             )}
             {path === "/riwayat-sesi" && <SessionLogPage onClose={onBack} />}
+            {path === "/riwayat-upload" && <ImportHistoryPage onClose={onBack} />}
           </>
         )}
       </div>
