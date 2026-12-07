@@ -15,8 +15,8 @@ export function noteSessionUnlocked() {
   lockGeneration += 1;
 }
 
-export function getLockStatus() {
-  const request = () => api.get("/auth/lock-status");
+export function getLockStatus({ recordLock = true } = {}) {
+  const request = () => api.get("/auth/lock-status", { params: { record: String(recordLock) } });
   return navigator.locks ? navigator.locks.request("kop-session-refresh", request) : request();
 }
 

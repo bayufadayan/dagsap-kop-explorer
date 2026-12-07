@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   ['masters.reset.depo-cabang', 'Reset Departemen', false],
   ['masters.reset.kop-origins', 'Reset Asal KOP', false],
   ['audit.view', 'Lihat Audit', true],
+  ['sessions.view', 'Lihat Riwayat Sesi', false],
   ['views.manage', 'Kelola Saved View', false],
   ['shares.manage', 'Kelola Share Link', false],
   ['users.permissions.manage', 'Kelola Permission Akun', false],

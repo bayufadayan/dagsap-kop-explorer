@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import api, { getLockStatus, noteSessionUnlocked } from "../../api/client";
 import { useAuthStore } from "../../stores/useAuthStore";
+import { isTemporaryWorkspace } from "./lockPrivacy";
 
 export default function IdleLock({ children }) {
   const user = useAuthStore((state) => state.user);
@@ -34,7 +35,12 @@ export default function IdleLock({ children }) {
   }, [locked, queryClient]);
 
   useEffect(() => {
-    if (user?.accessType !== "user") return undefined;
+    if (
+      user?.accessType !== "user" ||
+      temporaryMode ||
+      isTemporaryWorkspace(true, window.location.pathname)
+    )
+      return undefined;
     const key = `kop-idle-${user.accessSessionId}`;
     let lastActivity = 0;
     let sent = 0;
@@ -182,7 +188,7 @@ export default function IdleLock({ children }) {
       window.removeEventListener("kop-session-unlocked", unlocked);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [user?.accessSessionId, user?.accessType, setLocked, queryClient]);
+  }, [temporaryMode, user?.accessSessionId, user?.accessType, setLocked, queryClient]);
 
   async function unlock(event) {
     event.preventDefault();

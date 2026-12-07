@@ -5,6 +5,7 @@ import {
   Download,
   FileSpreadsheet,
   FlaskConical,
+  History,
   Link2,
   RotateCcw,
   Settings2,
@@ -75,6 +76,9 @@ export default function ExplorerCommandBar({
         ))}
         {section !== "data" && user?.accessType === "user" && permissions.includes("users.permissions.manage") && (
           <a href="/kelola-akses"><ShieldCheck size={18} /><span>Kelola akun dan akses</span></a>
+        )}
+        {section !== "data" && user?.accessType === "user" && permissions.includes("sessions.view") && (
+          <a href="/riwayat-sesi"><History size={18} /><span>Riwayat Sesi</span></a>
         )}
         {section !== "data" && <span className="kop-command-divider" role="separator" />}
         {section !== "data" && permissions.includes("transactions.restore") && (

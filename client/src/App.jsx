@@ -62,13 +62,18 @@ export default function App() {
     async function initialize() {
       try {
         await prepareCsrf();
+        const temporaryWorkspace = isTemporaryWorkspace(true, window.location.pathname);
+        setTemporaryMode(temporaryWorkspace);
         const fragment = new URLSearchParams(window.location.hash.slice(1));
         const secret = fragment.get("token");
         if (secret) {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
           await api.post("/access/redeem", { token: secret });
         }
-        const session = await readCurrentSession(getLockStatus, () => api.get("/auth/me"));
+        const session = await readCurrentSession(
+          () => getLockStatus({ recordLock: !temporaryWorkspace }),
+          () => api.get("/auth/me"),
+        );
         if (active) {
           if (session.locked) useAuthStore.getState().setLocked(true);
           setUser(session.actor);
@@ -85,7 +90,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [clear, setUser]);
+  }, [clear, setTemporaryMode, setUser]);
 
   if (!ready || !initialized)
     return (
@@ -116,7 +121,7 @@ export default function App() {
       />
     );
   }
-  if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi"].includes(path)) {
+  if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi", "/riwayat-sesi"].includes(path)) {
     return <ManagementPage path={path} user={user} onBack={() => navigate("/")} />;
   }
   if (user && workspaceOpen && (path === "/mode-sementara" || path === "/data-sementara")) {

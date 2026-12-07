@@ -20,14 +20,36 @@ test('locked account rejects API, refresh and activity until its password is ver
     async update(values) { Object.assign(this, values); },
   };
   const user = { id: 'user-id', is_active: true, display_name: 'Tester', password_hash: await bcrypt.hash('password benar', 4) };
-  const originals = [db.access_sessions.findOne, db.users.findByPk, db.user_permissions.findAll, db.permissions.findAll, sequelize.transaction];
+  const auditEvents = [];
+  const originals = [
+    db.access_sessions.findOne,
+    db.users.findByPk,
+    db.user_permissions.findAll,
+    db.permissions.findAll,
+    db.access_audit_logs.findOne,
+    db.access_audit_logs.create,
+    sequelize.transaction,
+  ];
   t.after(() => {
-    [db.access_sessions.findOne, db.users.findByPk, db.user_permissions.findAll, db.permissions.findAll, sequelize.transaction] = originals;
+    [
+      db.access_sessions.findOne,
+      db.users.findByPk,
+      db.user_permissions.findAll,
+      db.permissions.findAll,
+      db.access_audit_logs.findOne,
+      db.access_audit_logs.create,
+      sequelize.transaction,
+    ] = originals;
   });
   db.access_sessions.findOne = async () => session;
   db.users.findByPk = async () => user;
   db.user_permissions.findAll = async () => [];
   db.permissions.findAll = async () => [];
+  db.access_audit_logs.findOne = async () => auditEvents.at(-1) || null;
+  db.access_audit_logs.create = async (event) => {
+    auditEvents.push(event);
+    return event;
+  };
   sequelize.transaction = async (callback) => callback({ LOCK: { UPDATE: 'UPDATE' } });
   const req = { cookies: { kop_refresh: 'refresh', kop_access: 'access' } };
   const res = { cookie() {} };

@@ -1,10 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
+import { Op } from 'sequelize';
+
 import { db, sequelize } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { cookieSettings } from '../../middlewares/csrfProtection.js';
 import { AppError } from '../../shared/AppError.js';
 import { ADMIN_ONLY, READ_ONLY } from '../../shared/permissions.js';
+import { recordLockEventOnce, recordSessionEvent } from '../auth/sessionEvents.service.js';
 import { isSessionIdle } from './idleSession.js';
 
 const ACCESS_COOKIE = 'kop_access';
@@ -39,21 +42,37 @@ export function clearSessionCookies(res) {
   for (const name of [ACCESS_COOKIE, REFRESH_COOKIE])
     res.clearCookie(name, { ...cookieSettings, httpOnly: true });
 }
-export async function createSession(accessType, subjectId, res) {
+export async function createSession(accessType, subjectId, res, actorLabel) {
   const access = randomToken();
   const refresh = randomToken();
   const now = new Date();
-  await db.access_sessions.create({
-    id: randomUUID(),
-    access_type: accessType,
-    user_id: accessType === 'user' ? subjectId : null,
-    share_link_id: accessType === 'share' ? subjectId : null,
-    session_token_hash: hashToken(access),
-    refresh_token_hash: hashToken(refresh),
-    expires_at: new Date(now.getTime() + env.SESSION_ACCESS_MINUTES * 60000),
-    refresh_expires_at: new Date(now.getTime() + env.SESSION_REFRESH_DAYS * 86400000),
-    created_at: now,
-    last_activity_at: now,
+  const sessionId = randomUUID();
+  await sequelize.transaction(async (transaction) => {
+    await db.access_sessions.create(
+      {
+        id: sessionId,
+        access_type: accessType,
+        user_id: accessType === 'user' ? subjectId : null,
+        share_link_id: accessType === 'share' ? subjectId : null,
+        session_token_hash: hashToken(access),
+        refresh_token_hash: hashToken(refresh),
+        expires_at: new Date(now.getTime() + env.SESSION_ACCESS_MINUTES * 60000),
+        refresh_expires_at: new Date(now.getTime() + env.SESSION_REFRESH_DAYS * 86400000),
+        created_at: now,
+        last_activity_at: now,
+      },
+      { transaction }
+    );
+    if (accessType === 'user') {
+      await db.users.update(
+        { last_login_at: now, updated_at: now },
+        { where: { id: subjectId }, transaction }
+      );
+      await recordSessionEvent(
+        { eventType: 'auth.login', sessionId, userId: subjectId, actorLabel },
+        transaction
+      );
+    }
   });
   setSessionCookies(res, access, refresh);
 }
@@ -136,7 +155,11 @@ export async function refreshSession(req, res) {
       throw new AppError('Sesi telah kedaluwarsa', 401, 'SESSION_EXPIRED');
     const actor = await getSessionActor(session, true, transaction);
     if (!actor) throw new AppError('Akses sudah dicabut', 401, 'ACCESS_REVOKED');
-    if (isSessionIdle(session)) throw new AppError('Sesi terkunci', 423, 'SESSION_LOCKED');
+    if (isSessionIdle(session)) {
+      await recordLockEventOnce(session, actor, transaction);
+      result = { locked: true };
+      return;
+    }
     const access = randomToken();
     const refresh = randomToken();
     const accessExpiry = new Date(Date.now() + env.SESSION_ACCESS_MINUTES * 60000);
@@ -152,6 +175,7 @@ export async function refreshSession(req, res) {
     );
     result = { access, refresh, actor };
   });
+  if (result.locked) throw new AppError('Sesi terkunci', 423, 'SESSION_LOCKED');
   setSessionCookies(res, result.access, result.refresh);
   return result.actor;
 }
@@ -163,23 +187,44 @@ export async function revokeSession(req, res) {
     ? hashToken(req.cookies[REFRESH_COOKIE])
     : null;
   if (sessionHash || refreshHash) {
-    const { Op } = await import('sequelize');
-    await db.access_sessions.update(
-      { revoked_at: new Date() },
-      {
+    await sequelize.transaction(async (transaction) => {
+      const sessions = await db.access_sessions.findAll({
         where: {
           [Op.or]: [
             { session_token_hash: sessionHash || '' },
             { refresh_token_hash: refreshHash || '' },
           ],
         },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      const now = new Date();
+      for (const session of sessions) {
+        if (session.revoked_at) continue;
+        if (session.access_type === 'user') {
+          const user = await db.users.findByPk(session.user_id, { transaction });
+          if (user)
+            await recordSessionEvent(
+              {
+                eventType: 'auth.logout',
+                sessionId: session.id,
+                userId: user.id,
+                actorLabel: user.display_name,
+              },
+              transaction
+            );
+        }
+        await session.update({ revoked_at: now }, { transaction });
       }
-    );
+    });
   }
   clearSessionCookies(res);
 }
-export async function getSessionByCookie(req) {
+export async function getSessionByCookie(req, transaction) {
   const token = req.cookies?.[ACCESS_COOKIE];
   if (!token) return null;
-  return db.access_sessions.findOne({ where: { session_token_hash: hashToken(token) } });
+  return db.access_sessions.findOne({
+    where: { session_token_hash: hashToken(token) },
+    ...(transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {}),
+  });
 }

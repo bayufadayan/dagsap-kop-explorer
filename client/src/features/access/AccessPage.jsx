@@ -31,6 +31,7 @@ const PERMISSION_LABELS = Object.fromEntries([
   ["masters.reset.depo-cabang", "Reset Departemen"],
   ["masters.reset.kop-origins", "Reset Asal KOP"],
   ["audit.view", "Lihat riwayat perubahan"],
+  ["sessions.view", "Lihat riwayat sesi"],
   ["views.manage", "Kelola tampilan tersimpan"],
   ["shares.manage", "Kelola tautan berbagi"],
   ["users.permissions.manage", "Kelola akun dan akses"],

@@ -5,6 +5,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../shared/AppError.js';
 import { isSessionIdle } from '../access/idleSession.js';
 import { getSessionActor, hashToken, randomToken, setSessionCookies } from '../access/session.service.js';
+import { recordLockEventOnce } from './sessionEvents.service.js';
 
 async function sessionFromRefresh(req, transaction) {
   const token = req.cookies?.kop_refresh;
@@ -20,18 +21,32 @@ async function sessionFromRefresh(req, transaction) {
   return { session, actor };
 }
 
-export async function getLockStatus(req) {
-  const { session, actor } = await sessionFromRefresh(req);
-  return { actor, locked: isSessionIdle(session), last_activity_at: session.last_activity_at || session.created_at, server_time: new Date() };
+export async function getLockStatus(req, { recordLock = true } = {}) {
+  return sequelize.transaction(async (transaction) => {
+    const { session, actor } = await sessionFromRefresh(req, transaction);
+    const locked = isSessionIdle(session);
+    if (locked && recordLock) await recordLockEventOnce(session, actor, transaction);
+    return {
+      actor,
+      locked,
+      last_activity_at: session.last_activity_at || session.created_at,
+      server_time: new Date(),
+    };
+  });
 }
 
 export async function recordActivity(req) {
-  return sequelize.transaction(async (transaction) => {
+  const locked = await sequelize.transaction(async (transaction) => {
     const { session, actor } = await sessionFromRefresh(req, transaction);
     if (actor.accessType !== 'user') return;
-    if (isSessionIdle(session)) throw new AppError('Sesi terkunci', 423, 'SESSION_LOCKED');
+    if (isSessionIdle(session)) {
+      await recordLockEventOnce(session, actor, transaction);
+      return true;
+    }
     await session.update({ last_activity_at: new Date() }, { transaction });
+    return false;
   });
+  if (locked) throw new AppError('Sesi terkunci', 423, 'SESSION_LOCKED');
 }
 
 export async function unlockSession(req, res, password) {

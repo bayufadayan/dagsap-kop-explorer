@@ -2,6 +2,7 @@ import "./ManagementPage.css";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import SessionLogPage from "../access/SessionLogPage";
 import ExplorerResetPanel from "../explorer/components/ExplorerResetPanel";
 import ExplorerTrashPanel from "../explorer/components/ExplorerTrashPanel";
 import { getResetModes } from "../explorer/helper/resetState";
@@ -16,6 +17,7 @@ export default function ManagementPage({ path, user, onBack }) {
     "/transaksi-terhapus": permissions.includes("transactions.restore"),
     "/rollback": permissions.includes("imports.rollback"),
     "/reset-transaksi": getResetModes(user).length > 0,
+    "/riwayat-sesi": permissions.includes("sessions.view"),
   }[path];
 
   return (
@@ -30,6 +32,7 @@ export default function ManagementPage({ path, user, onBack }) {
             {path === "/reset-transaksi" && (
               <ExplorerResetPanel page onClose={onBack} onReset={() => queryClient.invalidateQueries()} />
             )}
+            {path === "/riwayat-sesi" && <SessionLogPage onClose={onBack} />}
           </>
         )}
       </div>
