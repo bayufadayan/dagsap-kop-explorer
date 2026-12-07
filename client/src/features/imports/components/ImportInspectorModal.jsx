@@ -8,6 +8,7 @@ import { useAuthStore } from "../../../stores/useAuthStore";
 import FilterSearchSelect from "../../explorer/components/FilterSearchSelect";
 import TransactionMasterSelect from "../../explorer/components/TransactionMasterSelect";
 import { formatMoney } from "../../explorer/helper/explorerFormat";
+import GuideOverlay from "../../home/GuideOverlay";
 import { createMasterData, getMasterData } from "../../masters/api/mastersApi";
 import { prepareOfficialImport } from "../api/importsApi";
 import {
@@ -21,6 +22,7 @@ import {
   inspectRows,
   textValue,
 } from "../helper/excelInspector";
+import { getImportGuideStage } from "../helper/importGuideStage";
 import ImportManualRows from "./ImportManualRows";
 import ImportRowEditor from "./ImportRowEditor";
 import OfficialImportDraftResults from "./OfficialImportDraftResults";
@@ -41,7 +43,7 @@ function suggestOrigin(filename, names) {
   return matches.length === 1 ? matches[0] : "";
 }
 
-export default function ImportInspectorModal({ onClose }) {
+export default function ImportInspectorModal({ onClose, guideActive = false, onGuideClose }) {
   const queryClient = useQueryClient();
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -60,6 +62,7 @@ export default function ImportInspectorModal({ onClose }) {
   const [serverLoading, setServerLoading] = useState(false);
   const [commitBusy, setCommitBusy] = useState(false);
   const [importSaved, setImportSaved] = useState(false);
+  const [guideReviewOpen, setGuideReviewOpen] = useState(false);
   const [manualRows, setManualRows] = useState([]);
   const [asalKop, setAsalKop] = useState("");
   const [branchOverrides, setBranchOverrides] = useState({});
@@ -207,7 +210,7 @@ export default function ImportInspectorModal({ onClose }) {
       )
     )
       return;
-    onClose();
+    onClose(importSaved);
   }
 
   useEffect(() => {
@@ -218,6 +221,7 @@ export default function ImportInspectorModal({ onClose }) {
     }
     function escape(event) {
       if (event.key !== "Escape" || serverLoading || commitBusy) return;
+      if (guideActive) return;
       if (
         !importSaved &&
         workbook &&
@@ -226,7 +230,7 @@ export default function ImportInspectorModal({ onClose }) {
         )
       )
         return;
-      onClose();
+      onClose(importSaved);
     }
     window.addEventListener("beforeunload", confirmLeave);
     document.addEventListener("keydown", escape);
@@ -234,7 +238,7 @@ export default function ImportInspectorModal({ onClose }) {
       window.removeEventListener("beforeunload", confirmLeave);
       document.removeEventListener("keydown", escape);
     };
-  }, [workbook, importSaved, serverLoading, commitBusy, onClose]);
+  }, [workbook, importSaved, serverLoading, commitBusy, onClose, guideActive]);
 
   async function handleFile(event) {
     if (
@@ -426,6 +430,13 @@ export default function ImportInspectorModal({ onClose }) {
         aria-modal="true"
         aria-labelledby="kop-import-heading"
       >
+        {guideActive && (
+          <GuideOverlay
+            mode="import"
+            stage={getImportGuideStage({ workbook, serverDraft, reviewOpen: guideReviewOpen, importSaved })}
+            onClose={onGuideClose}
+          />
+        )}
         <header className="kop-import-header">
           <div>
             <span className="kop-import-eyebrow">Excel inspector</span>
@@ -987,6 +998,8 @@ export default function ImportInspectorModal({ onClose }) {
                 <OfficialImportDraftResults
                   key={serverDraft.batch_id}
                   draft={serverDraft}
+                  onGuideReviewChange={setGuideReviewOpen}
+                  onGuideCancel={guideActive ? onGuideClose : undefined}
                   onCommitBusyChange={setCommitBusy}
                   onCommitted={() => {
                     setImportSaved(true);
@@ -1005,6 +1018,7 @@ export default function ImportInspectorModal({ onClose }) {
                     )
                       return;
                     setImportSaved(false);
+                    setGuideReviewOpen(false);
                     setServerDraft(null);
                     setError("");
                   }}
