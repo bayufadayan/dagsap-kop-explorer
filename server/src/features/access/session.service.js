@@ -5,6 +5,7 @@ import { env } from '../../config/env.js';
 import { cookieSettings } from '../../middlewares/csrfProtection.js';
 import { AppError } from '../../shared/AppError.js';
 import { ADMIN_ONLY, READ_ONLY } from '../../shared/permissions.js';
+import { isSessionIdle } from './idleSession.js';
 
 const ACCESS_COOKIE = 'kop_access';
 const REFRESH_COOKIE = 'kop_refresh';
@@ -52,6 +53,7 @@ export async function createSession(accessType, subjectId, res) {
     expires_at: new Date(now.getTime() + env.SESSION_ACCESS_MINUTES * 60000),
     refresh_expires_at: new Date(now.getTime() + env.SESSION_REFRESH_DAYS * 86400000),
     created_at: now,
+    last_activity_at: now,
   });
   setSessionCookies(res, access, refresh);
 }
@@ -132,8 +134,9 @@ export async function refreshSession(req, res) {
       new Date(session.refresh_expires_at) <= new Date()
     )
       throw new AppError('Sesi telah kedaluwarsa', 401, 'SESSION_EXPIRED');
-    const actor = await getSessionActor(session, true);
+    const actor = await getSessionActor(session, true, transaction);
     if (!actor) throw new AppError('Akses sudah dicabut', 401, 'ACCESS_REVOKED');
+    if (isSessionIdle(session)) throw new AppError('Sesi terkunci', 423, 'SESSION_LOCKED');
     const access = randomToken();
     const refresh = randomToken();
     const accessExpiry = new Date(Date.now() + env.SESSION_ACCESS_MINUTES * 60000);

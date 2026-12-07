@@ -66,6 +66,13 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api/v1/auth/login', loginLimiter);
+app.use('/api/v1/auth/unlock', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+}));
 app.use('/api/v1/access/redeem', loginLimiter);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/access', accessRoutes);

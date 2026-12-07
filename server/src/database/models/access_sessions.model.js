@@ -12,6 +12,7 @@ export default function defineAccessSessions(sequelize, DataTypes) {
       expires_at: { type: DataTypes.DATE(3), allowNull: false },
       refresh_expires_at: { type: DataTypes.DATE(3), allowNull: true },
       last_seen_at: { type: DataTypes.DATE(3), allowNull: true },
+      last_activity_at: { type: DataTypes.DATE(3), allowNull: true },
       revoked_at: { type: DataTypes.DATE(3), allowNull: true },
       created_at: { type: DataTypes.DATE(3), allowNull: false },
     },

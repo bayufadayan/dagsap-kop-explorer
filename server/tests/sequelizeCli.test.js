@@ -134,6 +134,8 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
   assert.equal((await migrator.pending()).length, 0);
   await migrator.down();
   assert.deepEqual(dropped, []);
+  assert(!tables.get('access_sessions').last_activity_at);
+  await migrator.down();
   assert(tables.has('divisions'));
   assert(!tables.get('department_masters').fina_department_code);
   await migrator.down();

@@ -1,3 +1,4 @@
+import { isSessionIdle } from '../features/access/idleSession.js';
 import { getSessionActor, getSessionByCookie } from '../features/access/session.service.js';
 import { AppError } from '../shared/AppError.js';
 
@@ -7,6 +8,7 @@ export async function authenticate(req, res, next) {
     const actor = await getSessionActor(session);
     if (!actor)
       throw new AppError('Sesi tidak valid atau akses dicabut', 401, 'UNAUTHENTICATED');
+    if (isSessionIdle(session)) throw new AppError('Sesi terkunci', 423, 'SESSION_LOCKED');
     req.actor = actor;
     next();
   } catch (error) {

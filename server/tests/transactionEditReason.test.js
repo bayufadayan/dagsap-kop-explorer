@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { editTransactionSchema } from '../src/features/explorer/transactionEdit.validation.js';
 
 test('edit reason requires five non-whitespace characters', () => {
