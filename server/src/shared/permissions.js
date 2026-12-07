@@ -4,6 +4,7 @@ export const PERMISSIONS = [
   ['explorer.export', 'Export Data', true],
   ['imports.create', 'Import Excel', true],
   ['imports.history.view', 'Lihat Riwayat Import', true],
+  ['imports.upload_history.view', 'Lihat Riwayat Upload', false],
   ['imports.rollback', 'Batalkan Import', false],
   ['imports.validation.override', 'Override Validasi Import', false],
   ['transactions.create', 'Buat Transaksi', true],

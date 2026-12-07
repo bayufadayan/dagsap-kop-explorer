@@ -172,7 +172,7 @@ export default function IdleLock({ children }) {
     window.addEventListener("kop-session-unlocked", unlocked);
     document.addEventListener("visibilitychange", visibility);
     const timer = window.setInterval(() => {
-      if (!useAuthStore.getState().locked && lastActivity && Date.now() - lastActivity >= 60000) {
+      if (!useAuthStore.getState().locked && lastActivity && Date.now() - lastActivity >= 10 * 60 * 1000) {
         checkStatus();
       }
       if (connectionBlocked && useAuthStore.getState().locked) checkStatus();

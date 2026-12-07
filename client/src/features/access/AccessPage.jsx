@@ -14,6 +14,7 @@ const PERMISSION_LABELS = Object.fromEntries([
   ["explorer.export", "Ekspor data"],
   ["imports.create", "Import Excel"],
   ["imports.history.view", "Lihat riwayat import"],
+  ["imports.upload_history.view", "Lihat riwayat upload"],
   ["imports.rollback", "Batalkan import"],
   ["imports.validation.override", "Lanjutkan import dengan pengecualian"],
   ["transactions.create", "Tambah transaksi"],

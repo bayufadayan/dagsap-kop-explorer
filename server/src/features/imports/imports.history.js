@@ -6,7 +6,7 @@ import { normalizeOrigin, originScopeWhere } from '../../shared/originScope.js';
 export async function listImportHistory(actor, { page, limit, search, asal_kop, period, status }) {
   const conditions = [];
   const originScope = originScopeWhere(actor, 'import_batches');
-  if (Object.keys(originScope).length) conditions.push(originScope);
+  if (Reflect.ownKeys(originScope).length) conditions.push(originScope);
   if (actor.scopeType === 'report') conditions.push({ report_id: actor.scopeReportId });
   if (actor.accessType === 'share') {
     conditions.push({

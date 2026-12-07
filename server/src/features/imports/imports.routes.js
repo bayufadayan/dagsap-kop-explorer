@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 
-import { authenticate, authorize } from '../../middlewares/authenticate.js';
+import { authenticate, authorize, requireLoginAccount } from '../../middlewares/authenticate.js';
 import { AppError } from '../../shared/AppError.js';
 import { success } from '../../shared/http.js';
 import { commitOfficialImport, getImportReview } from './imports.commit.js';
@@ -87,7 +87,7 @@ importsRoutes.post(
     return success(res, data, 'Hasil validasi resmi tersedia untuk review', 201);
   }
 );
-importsRoutes.get('/history', authorize('imports.history.view'), async (req, res) => {
+importsRoutes.get('/history', requireLoginAccount, authorize('imports.upload_history.view'), async (req, res) => {
   const query = importHistoryQuerySchema.parse(req.query);
   return success(res, await listImportHistory(req.actor, query));
 });

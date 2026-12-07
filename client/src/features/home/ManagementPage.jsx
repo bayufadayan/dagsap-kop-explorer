@@ -19,7 +19,7 @@ export default function ManagementPage({ path, user, onBack }) {
     "/rollback": permissions.includes("imports.rollback"),
     "/reset-transaksi": getResetModes(user).length > 0,
     "/riwayat-sesi": permissions.includes("sessions.view"),
-    "/riwayat-upload": permissions.includes("imports.history.view"),
+    "/riwayat-upload": user?.accessType === "user" && permissions.includes("imports.upload_history.view"),
   }[path];
 
   return (
