@@ -343,6 +343,10 @@
   background-size: 32px 32px;
   color: var(--kop-ink);
 }
+/* Keep the scroll range above the 24px auto-collapse threshold on short pages. */
+.workspace-canvas:has(.explorer-table-panel.is-compact) {
+  min-height: calc(100dvh + 32px);
+}
 .workspace-content {
   width: 100%;
   margin: 0 auto;
