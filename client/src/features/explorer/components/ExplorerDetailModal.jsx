@@ -280,7 +280,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                   <History size={15} className="me-1" /> Riwayat
                 </button>
               )}
-              {canEdit && data.record_type === "transaction" && (
+              {canEdit && ["transaction", "opening_balance"].includes(data.record_type) && (
                 <button
                   type="button"
                   className="btn btn-sm btn-kop"

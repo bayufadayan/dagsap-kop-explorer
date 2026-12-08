@@ -1,4 +1,4 @@
-# KOP Explorer — Foundation v1.1
+# Kas Operasional DEE — Foundation v1.1
 
 Scaffold **baru** berdasarkan Technical Design v1.1 (17 tabel). Bukan modifikasi project KOP legacy dan **tidak** berisi transaksi perusahaan, laporan asli, atau password contoh.
 
@@ -73,6 +73,20 @@ Perintah `db:migrate` memakai Sequelize CLI dengan konfigurasi `server/.sequeliz
 **Database dari runner lama:** sebelum menjalankan migrate atau undo, baca [panduan perpindahan ke Sequelize CLI](docs/SEQUELIZE_CLI_MIGRATIONS.md), lalu jalankan `npm run db:migrate:adopt` sekali untuk menyesuaikan nama pada `SequelizeMeta`. Jangan menjalankan ulang migration awal pada database yang sudah berisi tabel.
 
 **Perhatian MySQL:** DDL dapat auto-commit. Jika suatu migration gagal di tengah (misalnya CHECK/index tidak kompatibel), jangan asal rerun pada schema setengah jadi. Periksa error dan gunakan database development kosong untuk mengulang pengujian. Gunakan `npm run db:migrate:status` untuk status, `npm run db:migrate:undo` untuk membatalkan migration terakhir, atau `npm run db:migrate:undo:all` untuk semuanya. Undo migration pembuat tabel akan menghapus tabel beserta datanya; uji di database dummy.
+
+**Saldo awal di hosting:** jalankan migration saat aplikasi tidak melakukan penulisan transaksi. Untuk database yang sudah ada atau migration yang gagal di tengah, periksa struktur dan riwayat terlebih dahulu; migration berhenti jika kolom atau trigger yang belum dikenali sudah ada. Perubahan file migration yang sudah tercatat tidak dijalankan ulang otomatis. Jangan hapus kolom, trigger, indeks, atau riwayat untuk memaksa migration berjalan.
+
+Pemeriksaan berikut hanya membaca keadaan database yang dipilih:
+
+```sql
+SELECT VERSION() AS versi, @@lower_case_table_names AS nama_tabel;
+SHOW TABLES LIKE '%equelizemeta%';
+SHOW FULL COLUMNS FROM transactions LIKE 'active_opening%';
+SHOW INDEX FROM transactions;
+SHOW TRIGGERS WHERE `Table` = 'transactions';
+```
+
+Periksa juga izin membuat trigger dan isi tabel riwayat migration yang benar sebelum memutuskan langkah pemulihan. Nama `SequelizeMeta` dan `sequelizemeta` dapat berbeda tergantung pengaturan server.
 
 ## 4. Seeder Admin pertama
 

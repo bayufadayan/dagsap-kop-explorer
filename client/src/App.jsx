@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
 import api from "./api/client";
-import { prepareCsrf } from "./api/client";
+import { getLockStatus, prepareCsrf } from "./api/client";
 import AccessPage from "./features/access/AccessPage";
+import { isTemporaryWorkspace } from "./features/auth/lockPrivacy";
+import { readCurrentSession } from "./features/auth/sessionBootstrap";
 import ExplorerHome from "./features/home/ExplorerHome";
 import ManagementPage from "./features/home/ManagementPage";
 import PublicExplorer from "./features/sandbox/components/PublicExplorer";
+import { useTemporaryStore } from "./features/sandbox/temporaryStore";
 import { useAuthStore } from "./stores/useAuthStore";
 
 export default function App() {
-  const [temporaryData, setTemporaryData] = useState(null);
+  const temporaryData = useTemporaryStore((state) => state.data);
+  const setTemporaryData = useTemporaryStore((state) => state.setData);
+  const [initialized, setInitialized] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
   const [guestReminderDismissed, setGuestReminderDismissed] = useState(false);
   const [path, setPath] = useState(window.location.pathname);
@@ -18,6 +23,7 @@ export default function App() {
   const ready = useAuthStore((state) => state.ready);
   const setUser = useAuthStore((state) => state.setUser);
   const clear = useAuthStore((state) => state.clear);
+  const setTemporaryMode = useAuthStore((state) => state.setTemporaryMode);
 
   useEffect(() => {
     function onPopState() {
@@ -26,6 +32,7 @@ export default function App() {
         return;
       }
       accessDirty.current = false;
+      setTemporaryMode(isTemporaryWorkspace(workspaceOpen, window.location.pathname));
       setPath(window.location.pathname);
     }
     function onBeforeUnload(event) {
@@ -39,12 +46,13 @@ export default function App() {
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, []);
+  }, [setTemporaryMode, workspaceOpen]);
 
   function navigate(nextPath) {
     if (accessDirty.current && !window.confirm("Perubahan belum disimpan. Tinggalkan halaman?"))
       return;
     accessDirty.current = false;
+    setTemporaryMode(isTemporaryWorkspace(workspaceOpen, nextPath));
     window.history.pushState(null, "", nextPath);
     setPath(nextPath);
   }
@@ -54,31 +62,43 @@ export default function App() {
     async function initialize() {
       try {
         await prepareCsrf();
+        const temporaryWorkspace = isTemporaryWorkspace(true, window.location.pathname);
+        setTemporaryMode(temporaryWorkspace);
         const fragment = new URLSearchParams(window.location.hash.slice(1));
         const secret = fragment.get("token");
         if (secret) {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
           await api.post("/access/redeem", { token: secret });
         }
-        const response = await api.get("/auth/me");
-        if (active) setUser(response.data.data);
+        const session = await readCurrentSession(
+          () => getLockStatus({ recordLock: !temporaryWorkspace }),
+          () => api.get("/auth/me"),
+        );
+        if (active) {
+          if (session.locked) useAuthStore.getState().setLocked(true);
+          setUser(session.actor);
+          setInitialized(true);
+        }
       } catch {
-        if (active) clear();
+        if (active) {
+          if (!useAuthStore.getState().locked) clear();
+          setInitialized(true);
+        }
       }
     }
     initialize();
     return () => {
       active = false;
     };
-  }, [clear, setUser]);
+  }, [clear, setTemporaryMode, setUser]);
 
-  if (!ready)
+  if (!ready || !initialized)
     return (
       <main className="kop-app-loading" aria-live="polite" aria-busy="true">
         <div className="kop-app-loading-mark" aria-hidden="true">
           K
         </div>
-        <p>Menyiapkan ruang kerja KOP Explorer</p>
+        <p>Menyiapkan ruang kerja Kas Operasional DEE</p>
       </main>
     );
   if (user && workspaceOpen && path === "/kelola-akses") {
@@ -101,7 +121,7 @@ export default function App() {
       />
     );
   }
-  if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi"].includes(path)) {
+  if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi", "/riwayat-sesi", "/riwayat-upload"].includes(path)) {
     return <ManagementPage path={path} user={user} onBack={() => navigate("/")} />;
   }
   if (user && workspaceOpen && (path === "/mode-sementara" || path === "/data-sementara")) {
@@ -112,7 +132,7 @@ export default function App() {
   }
   return user && workspaceOpen ? (
     <ExplorerHome
-      onTemporary={() => setWorkspaceOpen(false)}
+      onTemporary={() => { setTemporaryMode(true); setWorkspaceOpen(false); }}
       onAccess={() => navigate("/kelola-akses")}
     />
   ) : (
@@ -120,8 +140,8 @@ export default function App() {
       data={temporaryData}
       onDataChange={setTemporaryData}
       user={user}
-      onWorkspace={() => setWorkspaceOpen(true)}
-      onAuthenticated={() => setWorkspaceOpen(!temporaryData)}
+      onWorkspace={() => { setTemporaryMode(isTemporaryWorkspace(true, path)); setWorkspaceOpen(true); }}
+      onAuthenticated={() => { setTemporaryMode(isTemporaryWorkspace(!temporaryData, path)); setWorkspaceOpen(!temporaryData); }}
       showReminder={!user && !guestReminderDismissed}
       onDismissReminder={() => setGuestReminderDismissed(true)}
     />

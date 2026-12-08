@@ -66,7 +66,7 @@ export default function LoginModal({ onClose, onSuccess }) {
         <header>
           <div>
             <h2 id="login-heading">Masuk ke ruang kerja</h2>
-            <p>Gunakan akun KOP Explorer untuk mengelola data tersimpan.</p>
+            <p>Gunakan akun Kas Operasional DEE untuk mengelola data tersimpan.</p>
           </div>
           <button type="button" onClick={onClose} disabled={loading} aria-label="Tutup login">
             <X size={20} />
@@ -109,7 +109,7 @@ export default function LoginModal({ onClose, onSuccess }) {
             </div>
           )}
           <button type="submit" disabled={loading} className="btn btn-kop">
-            {loading ? "Memeriksa akun..." : "Masuk ke KOP Explorer"}
+            {loading ? "Memeriksa akun..." : "Masuk ke Kas Operasional DEE"}
           </button>
         </form>
         <p className="login-modal-note">

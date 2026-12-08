@@ -8,13 +8,14 @@
 }
 .explorer-empty-state h1 {
   font-family: var(--kop-font-heading);
-  font-size: clamp(48px, 9vw, 132px);
+  font-size: clamp(25px, 7vw, 100px);
   font-weight: 750;
   letter-spacing: -0.045em;
   line-height: 1.1;
   margin: 0 0 26px;
 }
 .explorer-empty-state h1 span {
+  display: block;
   color: var(--kop-green);
 }
 .explorer-empty-state p {
@@ -48,8 +49,5 @@
 @media (max-width: 680px) {
   .explorer-empty-state {
     min-height: calc(100dvh - 128px);
-  }
-  .explorer-empty-state h1 {
-    font-size: clamp(46px, 10vw, 72px);
   }
 }

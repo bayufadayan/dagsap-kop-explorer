@@ -81,11 +81,11 @@ export async function editTransaction(actor, id, input) {
     if (!record || record.deleted_at || record.report_id !== report.id)
       throw new AppError('Transaksi tidak ditemukan', 404, 'TRANSACTION_NOT_FOUND');
     assertOriginScope(actor, record.asal_kop);
-    if (record.record_type !== 'transaction')
+    if (!['transaction', 'opening_balance'].includes(record.record_type))
       throw new AppError(
-        'Saldo awal belum dapat diedit dari formulir ini',
+        'Jenis data ini belum dapat diedit',
         422,
-        'OPENING_BALANCE_EDIT_UNAVAILABLE'
+        'TRANSACTION_EDIT_UNAVAILABLE'
       );
     if (record.version !== input.expected_version)
       throw new AppError(

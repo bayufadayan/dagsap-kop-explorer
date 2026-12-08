@@ -46,7 +46,7 @@ export const editTransactionSchema = z
         (changes) => Object.keys(changes).length > 0,
         'Minimal satu perubahan wajib disertakan'
       ),
-    reason: z.string().trim().min(3, 'Alasan perubahan minimal 3 karakter').max(1000),
+    reason: z.string().trim().regex(/(?:\S\s*){5}/u, 'Alasan perubahan minimal 5 karakter selain spasi').max(1000),
   })
   .strict();
 

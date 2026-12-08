@@ -26,7 +26,7 @@ export async function exportAccounts(accounts) {
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = "akun-kop-explorer.xlsx";
+  link.download = "akun-kas-operasional-dee.xlsx";
   link.click();
   URL.revokeObjectURL(url);
 }

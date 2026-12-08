@@ -1,0 +1,16 @@
+.kop-guide-popover {
+  --driver-popover-font-family: var(--kop-font-body, Manrope, sans-serif);
+  border: 1px solid var(--kop-line-strong);
+  border-radius: 12px;
+  box-shadow: var(--kop-shadow-dialog);
+}
+
+.kop-guide-popover .driver-popover-title { color: var(--kop-ink); }
+.kop-guide-popover .driver-popover-description { color: var(--kop-ink-soft); line-height: 1.5; }
+.kop-guide-popover .driver-popover-footer button { font-family: inherit; text-shadow: none; }
+.kop-guide-popover .driver-popover-next-btn { background: var(--kop-green); border-color: var(--kop-green); color: white; }
+.kop-guide-popover .driver-popover-close-btn { color: var(--kop-ink-soft); }
+
+@media (max-width: 520px) {
+  .kop-guide-popover { max-width: min(300px, calc(100vw - 32px)); }
+}

@@ -89,7 +89,7 @@ export default function FloatingToolbar({
               {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
             </button>
             {scrolled && !workspaceTitle && (
-              <span className="floating-toolbar-brand">KOP Explorer</span>
+              <span className="floating-toolbar-brand">Kas Operasional DEE</span>
             )}
             {!collapsed &&
               tools.map(

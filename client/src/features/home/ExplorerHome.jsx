@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   Bookmark,
+  BookOpen,
   CalendarDays,
   Columns3,
   Download,
@@ -66,6 +67,7 @@ import ExplorerCommandBar from "./ExplorerCommandBar";
 import ExplorerEmptyState from "./ExplorerEmptyState";
 import FloatingToolbar from "./FloatingToolbar";
 import FloatingToolPanel from "./FloatingToolPanel";
+import GuideOverlay from "./GuideOverlay";
 import { MULTI_FILTER_KEYS, selectedValues, updateMultiFilter } from "./helper/multiSelectFilters";
 import { readOriginPeriod, serializePeriodFilters, writeOriginPeriod } from "./helper/originPeriod";
 import OriginPeriodSelector from "./OriginPeriodSelector";
@@ -109,6 +111,7 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const [highlightId, setHighlightId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [guideMode, setGuideMode] = useState(null);
   const [showManualEntry, setShowManualEntry] = useState(false);
   const [insertionContext, setInsertionContext] = useState(null);
   const [showTrash, setShowTrash] = useState(false);
@@ -577,6 +580,22 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
   const tools = [
     { key: "data", label: "Data dan ruang kerja", icon: Plus, target: "workspace-data-tools" },
     {
+      key: "guide",
+      label: "Panduan",
+      icon: BookOpen,
+      closeOnAction: true,
+      panel: (
+        <div className="floating-menu">
+          <button type="button" onClick={() => setGuideMode("tour")}>Take a tour</button>
+          {user?.permissions?.includes("imports.create") && (
+            <button type="button" onClick={() => { setGuideMode("import"); setShowImport(true); }}>
+              Panduan Import Excel
+            </button>
+          )}
+        </div>
+      ),
+    },
+    {
       key: "period",
       label: "Periode data",
       icon: CalendarDays,
@@ -662,9 +681,10 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
 
   return (
     <main className="workspace-canvas">
+      {(guideMode === "tour" || guideMode === "complete") && <GuideOverlay mode={guideMode} onClose={() => setGuideMode(null)} />}
       <FloatingToolbar
         tools={tools}
-        workspaceTitle={empty ? undefined : "KOP Explorer"}
+        workspaceTitle={empty ? undefined : "Kas Operasional DEE"}
         accountLabel="Akun"
         accountName={user?.actorLabel}
         accountPanel={
@@ -1028,7 +1048,13 @@ export default function ExplorerHome({ onTemporary, onAccess }) {
           onSaved={() => setInsertionContext(null)}
         />
       )}
-      {showImport && <ImportInspectorModal onClose={() => setShowImport(false)} />}
+      {showImport && (
+        <ImportInspectorModal
+          guideActive={guideMode === "import"}
+          onGuideClose={() => setGuideMode(null)}
+          onClose={(saved) => { setShowImport(false); setGuideMode(saved && guideMode === "import" ? "complete" : null); }}
+        />
+      )}
       {showSandbox && (
         <TemporaryExplorerModal
           onClose={() => setShowSandbox(false)}

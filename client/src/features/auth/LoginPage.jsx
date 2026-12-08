@@ -36,14 +36,14 @@ export default function LoginPage() {
           <div className="brand-symbol" aria-hidden="true">
             K
           </div>
-          <span>KOP Explorer</span>
+          <span>Kas Operasional DEE</span>
         </div>
         <span className="login-workspace-label">Workspace internal</span>
       </header>
       <div className="login-layout">
         <section className="login-intro" aria-labelledby="login-product-name">
           <h1 className="login-wordmark" id="login-product-name">
-            KOP <span>Explorer</span>
+            Kas Operasional <span>DEE</span>
           </h1>
           <p>
             Telusuri laporan kas, periksa transaksi, dan validasi file Excel dalam satu ruang kerja.
@@ -57,7 +57,7 @@ export default function LoginPage() {
           <div className="login-panel-inner">
             <div className="login-panel-index">Akses pengelola</div>
             <h2 id="login-heading">Masuk ke ruang kerja</h2>
-            <p>Gunakan akun KOP Explorer yang sudah diberikan kepada kamu.</p>
+            <p>Gunakan akun Kas Operasional DEE yang sudah diberikan kepada kamu.</p>
             <form onSubmit={handleSubmit}>
               <label htmlFor="username" className="form-label">
                 Username
@@ -88,7 +88,7 @@ export default function LoginPage() {
                 </div>
               )}
               <button type="submit" disabled={loading} className="btn btn-kop login-submit">
-                {loading ? "Memeriksa akun..." : "Masuk ke KOP Explorer"}
+                {loading ? "Memeriksa akun..." : "Masuk ke Kas Operasional DEE"}
               </button>
             </form>
             <p className="login-security">

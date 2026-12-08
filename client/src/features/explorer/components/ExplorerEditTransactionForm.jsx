@@ -73,6 +73,10 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
       className="explorer-edit-form"
       onSubmit={(event) => {
         event.preventDefault();
+        if (!/(?:\S\s*){5}/u.test(form.reason)) {
+          setErrorMessage("Alasan perubahan minimal 5 karakter selain spasi.");
+          return;
+        }
         save.mutate();
       }}
     >
@@ -204,10 +208,10 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
           />
         </label>
         <label className="explorer-edit-full">
-          Alasan perubahan
+          Alasan perubahan (minimal 5 karakter selain spasi)
           <textarea
             rows={2}
-            minLength={3}
+            minLength={5}
             maxLength={1000}
             required
             value={form.reason}

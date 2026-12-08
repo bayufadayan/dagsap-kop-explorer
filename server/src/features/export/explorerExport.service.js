@@ -31,7 +31,7 @@ const headers = [
 export async function exportExplorerWorkbook(actor, filters, requestId) {
   const records = await collectExportRows(actor, filters, getTransactions);
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'KOP Explorer';
+  workbook.creator = 'Kas Operasional DEE';
   workbook.subject = 'Export Data Explorer (data live)';
   workbook.created = new Date();
   const info = workbook.addWorksheet('Info');
@@ -59,7 +59,7 @@ export async function exportExplorerWorkbook(actor, filters, requestId) {
     { width: 38 },
   ];
   sheet.mergeCells(1, 1, 1, headers.length);
-  sheet.getCell('A1').value = 'KOP EXPLORER — EXPORT TRANSAKSI';
+  sheet.getCell('A1').value = 'KAS OPERASIONAL DEE — EXPORT TRANSAKSI';
   sheet.getCell('A1').font = {
     name: 'Calibri',
     size: 15,
@@ -104,7 +104,7 @@ export async function exportExplorerWorkbook(actor, filters, requestId) {
   info.getColumn(1).width = 30;
   info.getColumn(2).width = 76;
   info.addRows([
-    ['KOP Explorer', 'Export Data Explorer'],
+    ['Kas Operasional DEE', 'Export Data Explorer'],
     ['Waktu export (UTC)', new Date().toISOString()],
     ['Penerima/aktor', safeExcelText(actor.actorLabel)],
     ['Jumlah record', records.length],

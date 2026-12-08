@@ -47,3 +47,17 @@ export async function previewOfficialImport(batchId, payload) {
   const response = await api.post(`/imports/${batchId}/preview`, payload);
   return response.data.data;
 }
+
+export async function getImportHistory({ page, limit, search, asal_kop, period, status }) {
+  const response = await api.get('/imports/history', {
+    params: {
+      page,
+      limit,
+      search,
+      ...(asal_kop ? { asal_kop } : {}),
+      ...(period ? { period } : {}),
+      status,
+    },
+  });
+  return response.data.data;
+}

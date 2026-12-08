@@ -1,0 +1,156 @@
+.session-log-surface {
+  overflow: hidden;
+}
+
+.session-log-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.session-log-heading h2 {
+  margin: 0 0 4px;
+}
+
+.session-log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--kop-line);
+  background: var(--kop-paper);
+}
+
+.session-log-search {
+  position: relative;
+  flex: 1 1 230px;
+}
+
+.session-log-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--kop-ink-soft);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.session-log-search .form-control {
+  min-height: 40px;
+  padding-left: 36px;
+  border-color: var(--kop-line-strong);
+  background: var(--kop-paper);
+}
+
+.session-log-search-button {
+  min-height: 40px;
+}
+
+.session-log-control {
+  display: grid;
+  flex: 0 1 170px;
+  gap: 4px;
+  color: var(--kop-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.session-log-control .form-select {
+  min-height: 40px;
+  border-color: var(--kop-line-strong);
+  color: var(--kop-ink);
+  font-size: 0.875rem;
+}
+
+.session-log-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 4px;
+  color: var(--kop-green-dark);
+  text-decoration: none;
+}
+
+.session-log-reset:hover {
+  color: var(--kop-green);
+  text-decoration: underline;
+}
+
+.session-log-table th,
+.session-log-table td {
+  padding: 11px 20px;
+}
+
+.session-log-table tbody tr:hover {
+  background: #fafcf9;
+}
+
+.session-log-time {
+  color: var(--kop-ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.session-log-event {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.session-log-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--kop-ink-soft);
+}
+
+.session-log-event--login .session-log-dot {
+  background: var(--kop-green);
+}
+
+.session-log-event--lock .session-log-dot {
+  background: #9a7429;
+}
+
+.session-log-empty {
+  margin: 0;
+  color: var(--kop-ink-soft);
+  text-align: center;
+}
+
+.session-log-page :focus-visible {
+  outline: 3px solid var(--kop-green);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .session-log-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+    padding: 18px 16px;
+  }
+
+  .session-log-filters {
+    padding: 12px 16px;
+  }
+
+  .session-log-search {
+    flex-basis: calc(100% - 74px);
+  }
+
+  .session-log-control {
+    flex: 1 1 140px;
+  }
+
+  .session-log-table th,
+  .session-log-table td {
+    padding: 11px 14px;
+  }
+}

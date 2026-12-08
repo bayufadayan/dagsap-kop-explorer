@@ -9,6 +9,8 @@ export default function OfficialImportDraftResults({
   onReset,
   onCommitted,
   onCommitBusyChange,
+  onGuideReviewChange,
+  onGuideCancel,
 }) {
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
@@ -110,6 +112,7 @@ export default function OfficialImportDraftResults({
     try {
       await cancelOfficialImport(draft.batch_id);
       setCancelled(true);
+      onGuideCancel?.();
     } catch (err) {
       setError(err.response?.data?.error?.message || "Gagal membatalkan draft");
     } finally {
@@ -300,9 +303,11 @@ export default function OfficialImportDraftResults({
             <button
               type="button"
               className="btn btn-success btn-sm"
+              data-guide="import-review-toggle"
               disabled={busy || commitBusy}
               onClick={() => {
                 setReviewOpened(true);
+                onGuideReviewChange?.(!showCommitReview);
                 setShowCommitReview((value) => !value);
               }}
             >
