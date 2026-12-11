@@ -6,6 +6,13 @@ import { db } from '../src/config/database.js';
 import { commitOfficialImport } from '../src/features/imports/imports.commit.js';
 import { fixture } from './helpers/importCommitFixture.js';
 
+test('commit rejects an old draft whose transaction date is outside the current report period', async (t) => {
+  const state = fixture(t);
+  state.row.normalized_data.transaction_date = '2026-11-29';
+  await assert.rejects(commitOfficialImport(state.actor, state.batch.id, state.input), { code: 'IMPORT_INVALID_ROW' });
+  assert.deepEqual(state.writes.transactions, []);
+});
+
 test('commit creates a new PIC for an importer without master permission', async (t) => {
   const state = fixture(t);
   state.actor.permissions = ['imports.create'];

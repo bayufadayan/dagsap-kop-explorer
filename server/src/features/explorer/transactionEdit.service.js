@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
+import { Op } from 'sequelize';
+
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
 import { assertOriginScope, canAccessOrigin, normalizeOrigin } from '../../shared/originScope.js';
 import { transactionFingerprint } from '../imports/imports.fingerprint.js';
+import { nextKasbonNumber } from '../kasbon/kasbonNumber.js';
 import { normalizeMasterName } from '../masters/masters.helper.js';
 import { resolveActiveOrigin } from '../masters/originMaster.service.js';
 import { getTransaction } from './explorer.service.js';
@@ -110,14 +113,27 @@ export async function editTransaction(actor, id, input) {
       credit: String(record.credit),
       ...input.changes,
     };
+    const kasbon = await db.kasbons.findOne({ where: { transaction_id: record.id, deleted_at: null }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!kasbon && updated.transaction_date !== record.transaction_date && record.record_type !== 'opening_balance') {
+      const first = new Date(Date.UTC(report.year, report.month - 2, 29)).toISOString().slice(0, 10);
+      const last = new Date(Date.UTC(report.year, report.month - 1, 28)).toISOString().slice(0, 10);
+      if (updated.transaction_date < first || updated.transaction_date > last)
+        throw new AppError('Tanggal harus sesuai rentang laporan.', 422, 'INVALID_REPORT_DATE');
+    }
     assertOriginScope(actor, updated.asal_kop);
     if (updated.asal_kop !== record.asal_kop) {
       updated.asal_kop = await resolveActiveOrigin(actor, updated.asal_kop, transaction);
     }
-    if (
+    if (kasbon && !kasbon.realized_at && (updated.debit !== '0.00' || updated.credit !== '0.00' || updated.reference_no))
+      throw new AppError('Rilis kasbon dari halaman kasbon.', 422, 'KASBON_NOT_RELEASED');
+    if (kasbon?.realized_at && (updated.debit !== '0.00' || !updated.reference_no?.trim()))
+      throw new AppError('Kasbon memerlukan kredit dan nomor voucher.', 422, 'INVALID_KASBON_TRANSACTION');
+    if (kasbon?.realized_at && updated.transaction_date > kasbon.realized_at)
+      throw new AppError('Tanggal kasbon tidak boleh melewati tanggal realisasi.', 422, 'INVALID_REALIZATION_DATE');
+    if (!kasbon && (
       (updated.debit === '0.00' && updated.credit === '0.00') ||
       (updated.debit !== '0.00' && updated.credit !== '0.00')
-    ) {
+    )) {
       throw new AppError(
         'Hanya salah satu nominal Debet atau Kredit yang boleh lebih dari nol',
         422,
@@ -152,6 +168,7 @@ export async function editTransaction(actor, id, input) {
     }
 
     const before = snapshotTransaction(record);
+    const previousKasbonSequence = kasbon?.sequence;
     const payload = {
       transaction_date: updated.transaction_date,
       period: updated.period,
@@ -173,6 +190,26 @@ export async function editTransaction(actor, id, input) {
       debit: updated.debit,
       credit: updated.credit,
     };
+    let targetReport = report;
+    if (kasbon) {
+      const [year, month, day] = updated.transaction_date.split('-').map(Number);
+      const reportDate = new Date(Date.UTC(year, month - 1 + (day >= 29 ? 1 : 0), 1));
+      const targetYear = reportDate.getUTCFullYear();
+      const targetMonth = reportDate.getUTCMonth() + 1;
+      if (targetYear !== report.year || targetMonth !== report.month) {
+        if (actor.scopeType === 'report') throw new AppError('Laporan tujuan di luar cakupan akses.', 403, 'TRANSACTION_OUT_OF_SCOPE');
+        const [destination] = await db.reports.findOrCreate({ where: { year: targetYear, month: targetMonth }, defaults: { id: randomUUID(), created_at: new Date(), updated_at: new Date() }, transaction });
+        targetReport = await db.reports.findByPk(destination.id, { transaction, lock: transaction.LOCK.UPDATE });
+        payload.report_id = targetReport.id;
+      }
+      if (targetReport.id !== report.id || normalizeOrigin(record.asal_kop) !== normalizeOrigin(updated.asal_kop)) {
+        const transactions = await db.transactions.findAll({ where: { report_id: targetReport.id, deleted_at: null }, attributes: ['id', 'asal_kop'], transaction, lock: transaction.LOCK.UPDATE });
+        const ids = transactions.filter((item) => item.id !== record.id && normalizeOrigin(item.asal_kop) === normalizeOrigin(updated.asal_kop)).map((item) => item.id);
+        const existing = await db.kasbons.findAll({ where: { deleted_at: null, transaction_id: { [Op.in]: ids } }, transaction, lock: transaction.LOCK.UPDATE });
+        const sequences = existing.map((item) => item.sequence);
+        await kasbon.update({ sequence: nextKasbonNumber(targetYear, targetMonth, sequences).sequence, updated_at: new Date() }, { transaction });
+      }
+    }
     // Keep the Excel-reported balance as an original-source snapshot.
     // Editing a movement does not revalidate the original workbook or its running balance.
     const changed = Object.entries(payload).some(
@@ -181,20 +218,20 @@ export async function editTransaction(actor, id, input) {
     if (!changed) return { changed: false, id: record.id, version: record.version };
 
     if (record.transaction_date !== payload.transaction_date || normalizeOrigin(record.asal_kop) !== normalizeOrigin(payload.asal_kop)) {
-      payload.ledger_position = await allocateAppendPosition({ report_id: report.id, asal_kop: payload.asal_kop, transaction_date: payload.transaction_date }, transaction);
+      payload.ledger_position = await allocateAppendPosition({ report_id: targetReport.id, asal_kop: payload.asal_kop, transaction_date: payload.transaction_date }, transaction);
     }
 
     const base = { ...before, ...payload };
     const fingerprintData = toFingerprintPayload(base);
     const currentFingerprint = transactionFingerprint(
       fingerprintData,
-      report.year,
-      report.month
+      targetReport.year,
+      targetReport.month
     );
     const revisionFingerprint = transactionFingerprint(
       fingerprintData,
-      report.year,
-      report.month,
+      targetReport.year,
+      targetReport.month,
       true
     );
     const now = new Date();
@@ -209,6 +246,12 @@ export async function editTransaction(actor, id, input) {
       { transaction }
     );
     const after = snapshotTransaction(record);
+    if (kasbon) {
+      before.kasbon_sequence = previousKasbonSequence;
+      after.kasbon_sequence = kasbon.sequence;
+      before.kasbon_number = `${String(report.year).slice(-2)}${String(report.month).padStart(2, '0')}${String(previousKasbonSequence).padStart(3, '0')}`;
+      after.kasbon_number = `${String(targetReport.year).slice(-2)}${String(targetReport.month).padStart(2, '0')}${String(kasbon.sequence).padStart(3, '0')}`;
+    }
     await db.transaction_revisions.create(
       {
         id: randomUUID(),

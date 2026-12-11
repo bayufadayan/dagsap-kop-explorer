@@ -17,7 +17,7 @@ test('only adjacent visible rows from complete history yield a gap', () => {
   assert.deepEqual(findInsertionGaps([a, { ...b, asal_kop: 'Cabang' }], [a, b]), []);
 });
 
-test('legacy origin variants share a group; insertion after opening balance starts in report month', () => {
+test('legacy origin variants share a group; insertion after opening balance stays in report period', () => {
   const a = row('a', '2026-04-09', 1, { asal_kop: ' PUSAT ' });
   const b = row('b', '2026-04-11', 2);
   assert.deepEqual(findInsertionGaps([a, b], [a, b])[0], {
@@ -27,6 +27,6 @@ test('legacy origin variants share a group; insertion after opening balance star
   const opening = row('opening', '2026-03-31', 1, { record_type: 'opening_balance' });
   assert.deepEqual(findInsertionGaps([opening, b], [opening, b]), [{
     above_id: 'opening', below_id: 'b', above_version: 1, below_version: 1,
-    default_date: '2026-04-01', min_date: '2026-04-01', max_date: '2026-04-11',
+    default_date: '2026-03-31', min_date: '2026-03-31', max_date: '2026-04-11',
   }]);
 });

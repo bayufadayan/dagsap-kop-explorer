@@ -685,6 +685,10 @@ export async function commitOfficialImport(actor, id, input) {
             422,
             'IMPORT_INVALID_ROW'
           );
+        const firstDate = new Date(Date.UTC(expectedYear, expectedMonth - 2, row.record_type === 'opening_balance' ? 28 : 29)).toISOString().slice(0, 10);
+        const lastDate = new Date(Date.UTC(expectedYear, expectedMonth - 1, 28)).toISOString().slice(0, 10);
+        if (row.transaction_date < firstDate || row.transaction_date > lastDate)
+          throw new AppError(`Baris ${item.row_number}: tanggal di luar rentang laporan`, 422, 'IMPORT_INVALID_ROW');
         const rawIssues = (item.validation_issues || []).filter(
           (issue) => !/belum terdaftar|nonaktif/.test(issue)
         );
@@ -788,6 +792,8 @@ export async function commitOfficialImport(actor, id, input) {
             );
           }
           const before = snapshotTransaction(tx);
+          if (await db.kasbons.findOne({ where: { transaction_id: tx.id, deleted_at: null }, transaction }))
+            throw new AppError('Transaksi kasbon tidak dapat ditimpa; edit melalui detail transaksi.', 422, 'KASBON_OVERWRITE_FORBIDDEN');
           const ledgerPosition = tx.transaction_date !== row.transaction_date || normalizeOrigin(tx.asal_kop) !== normalizeOrigin(batch.asal_kop)
             ? await allocateAppendPosition({ report_id: report.id, asal_kop: batch.asal_kop, transaction_date: row.transaction_date }, transaction)
             : tx.ledger_position;

@@ -52,6 +52,8 @@ function blankRow(insertionContext) {
     reported_balance: "",
     depo_cabang: "",
     asal_kop: "",
+    is_kasbon: false,
+    kasbon_amount: "",
     ...insertionRowDefaults(insertionContext),
   };
 }
@@ -209,7 +211,11 @@ export default function ExplorerManualEntry({
   }
 
   function payloadRows() {
-    return rows.map((row) => Object.fromEntries(FIELDS.map(([field]) => [field, row[field]])));
+    return rows.map((row) => ({
+      ...Object.fromEntries(FIELDS.map(([field]) => [field, row.is_kasbon && ["debit", "credit"].includes(field) ? "0" : row.is_kasbon && field === "reference_no" ? "" : row[field]])),
+      is_kasbon: row.is_kasbon,
+      kasbon_amount: row.kasbon_amount,
+    }));
   }
 
   function requestPayload() {
@@ -462,6 +468,21 @@ export default function ExplorerManualEntry({
                       Transaksi {index + 1}
                     </legend>
                     <div className="explorer-manual-field-sections">
+                      <section className="explorer-manual-field-section" aria-label="Jenis transaksi">
+                        <h4>Jenis transaksi</h4>
+                        <label>
+                          <input type="checkbox" checked={row.is_kasbon} disabled={busy} onChange={(event) => {
+                            setRows((current) => current.map((item) => item.key === row.key ? { ...item, is_kasbon: event.target.checked } : item));
+                            resetReview();
+                          }} /> Kasbon
+                        </label>
+                        {row.is_kasbon && <label className="d-block mt-2">Jumlah kasbon
+                          <input className="form-control form-control-sm" type="text" inputMode="decimal" required value={formatMoneyInput(row.kasbon_amount)} onChange={(event) => {
+                            setRows((current) => current.map((item) => item.key === row.key ? { ...item, kasbon_amount: parseMoneyInput(event.target.value) } : item));
+                            resetReview();
+                          }} />
+                        </label>}
+                      </section>
                       {fieldSections.map((section) => (
                         <section
                           className={`explorer-manual-field-section ${section.className}`}
@@ -471,6 +492,7 @@ export default function ExplorerManualEntry({
                           <h4>{section.title}</h4>
                           <div className="explorer-manual-fields">
                             {section.fields.map(([field, label, type]) => {
+                              if (row.is_kasbon && ["debit", "credit", "reference_no"].includes(field)) return null;
                               const fieldId = `explorer-manual-field-${index + 1}-${field}`;
                               const isOptional =
                                 field === "pic_name" || field === "reported_balance";

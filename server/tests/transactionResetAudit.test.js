@@ -69,6 +69,7 @@ function fixture(t) {
       return count;
     });
   }
+  t.mock.method(db.kasbons, 'destroy', async () => 0);
   t.mock.method(db.access_audit_logs, 'create', async (values) => {
     audit.set(values.id, structuredClone(values));
     return values;

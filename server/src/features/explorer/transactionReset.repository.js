@@ -126,6 +126,7 @@ export async function deleteResetTargets(targets, transaction) {
   );
   await db.transaction_revisions.destroy({ where: ids(targets.revisions), transaction });
   await db.import_rows.destroy({ where: ids(targets.rows), transaction });
+  await db.kasbons.destroy({ where: { transaction_id: { [Op.in]: targets.transactions.map((row) => row.id) } }, transaction });
   await db.transactions.destroy({ where: ids(targets.transactions), transaction });
   await db.import_batches.destroy({ where: ids(targets.batches), transaction });
 }

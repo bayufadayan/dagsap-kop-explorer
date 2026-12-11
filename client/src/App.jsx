@@ -7,6 +7,7 @@ import { isTemporaryWorkspace } from "./features/auth/lockPrivacy";
 import { readCurrentSession } from "./features/auth/sessionBootstrap";
 import ExplorerHome from "./features/home/ExplorerHome";
 import ManagementPage from "./features/home/ManagementPage";
+import KasbonPage from "./features/kasbon/KasbonPage";
 import PublicExplorer from "./features/sandbox/components/PublicExplorer";
 import { useTemporaryStore } from "./features/sandbox/temporaryStore";
 import { useAuthStore } from "./stores/useAuthStore";
@@ -123,6 +124,9 @@ export default function App() {
   }
   if (user && workspaceOpen && ["/master-data", "/transaksi-terhapus", "/rollback", "/reset-transaksi", "/riwayat-sesi", "/riwayat-upload"].includes(path)) {
     return <ManagementPage path={path} user={user} onBack={() => navigate("/")} />;
+  }
+  if (user && workspaceOpen && path === "/kasbon") {
+    return user.permissions?.includes("explorer.view") ? <KasbonPage user={user} /> : <main className="container py-5"><p>Akun ini tidak memiliki izin untuk membuka halaman ini.</p><a href="/">Kembali</a></main>;
   }
   if (user && workspaceOpen && (path === "/mode-sementara" || path === "/data-sementara")) {
     if (!user.permissions?.includes("explorer.sandbox")) {

@@ -145,6 +145,8 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
           Nomor referensi
           <input
             maxLength={120}
+            disabled={Boolean(transaction.kasbon && !transaction.kasbon.realized_at)}
+            required={Boolean(transaction.kasbon?.realized_at)}
             value={form.reference_no}
             onChange={(event) => setField("reference_no", event.target.value)}
           />
@@ -191,6 +193,7 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             type="text"
             inputMode="decimal"
             required
+            disabled={Boolean(transaction.kasbon)}
             value={formatMoneyInput(form.debit)}
             onChange={(event) => updateAmount("debit", event)}
             placeholder="0"
@@ -202,6 +205,7 @@ export default function ExplorerEditTransactionForm({ transaction, onCancel, onS
             type="text"
             inputMode="decimal"
             required
+            disabled={Boolean(transaction.kasbon && !transaction.kasbon.realized_at)}
             value={formatMoneyInput(form.credit)}
             onChange={(event) => updateAmount("credit", event)}
             placeholder="0"

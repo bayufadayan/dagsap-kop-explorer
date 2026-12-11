@@ -24,8 +24,8 @@ export function findInsertionGaps(pageRows, history) {
     const year = Number(above.report?.year);
     const month = Number(above.report?.month);
     if (!year || !month) continue;
-    const first = `${year}-${String(month).padStart(2, '0')}-01`;
-    const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    const first = new Date(Date.UTC(year, month - 2, 29)).toISOString().slice(0, 10);
+    const last = new Date(Date.UTC(year, month - 1, 28)).toISOString().slice(0, 10);
     const min = above.record_type === 'opening_balance' && above.transaction_date < first
       ? first
       : above.transaction_date;

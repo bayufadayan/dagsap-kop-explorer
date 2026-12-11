@@ -6,6 +6,8 @@ import { db } from '../../config/database.js';
 import { authenticate, authorize } from '../../middlewares/authenticate.js';
 import { success } from '../../shared/http.js';
 import { exportExplorerWorkbook } from '../export/explorerExport.service.js';
+import { editKasbonAmount, editRealization, listKasbons, releaseKasbon } from '../kasbon/kasbon.service.js';
+import { editKasbonAmountSchema, releaseKasbonSchema } from '../kasbon/kasbon.validation.js';
 import { getExplorerChart } from './explorer.charts.js';
 import { getExplorerPivot, getExplorerPivotDetails } from './explorer.pivot.js';
 import {
@@ -71,6 +73,23 @@ explorerRoutes.use(async (req, res, next) => {
     next(error);
   }
 });
+
+explorerRoutes.get('/kasbons', async (req, res) => {
+  const query = transactionsQuerySchema.parse(req.query);
+  return success(res, await listKasbons(req.actor, query));
+});
+
+explorerRoutes.post('/kasbons/:id/release', authorize('transactions.edit'), async (req, res) =>
+  success(res, await releaseKasbon(req.actor, reportIdSchema.parse(req.params.id), releaseKasbonSchema.parse(req.body)), 'Kasbon berhasil dirilis')
+);
+
+explorerRoutes.patch('/kasbons/:id/realization', authorize('transactions.edit'), async (req, res) =>
+  success(res, await editRealization(req.actor, reportIdSchema.parse(req.params.id), releaseKasbonSchema.parse(req.body)), 'Realisasi berhasil diperbarui')
+);
+
+explorerRoutes.patch('/kasbons/:id/amount', authorize('transactions.edit'), async (req, res) =>
+  success(res, await editKasbonAmount(req.actor, reportIdSchema.parse(req.params.id), editKasbonAmountSchema.parse(req.body)), 'Jumlah kasbon berhasil diperbarui')
+);
 
 explorerRoutes.get('/reports', async (req, res) => {
   const data = await getReports(req.actor, reportQuerySchema.parse(req.query));
@@ -226,16 +245,13 @@ explorerRoutes.post(
   '/transactions/:id/delete',
   authorize('transactions.delete'),
   async (req, res) => {
-    return success(
-      res,
-      await changeTransactionDeletion(
+    const result = await changeTransactionDeletion(
         req.actor,
         reportIdSchema.parse(req.params.id),
         transactionTrashActionSchema.parse(req.body),
         'soft_delete'
-      ),
-      'Transaksi dipindahkan ke Trash'
-    );
+      );
+    return success(res, result, result.is_kasbon ? 'Kasbon dan transaksi dihapus' : 'Transaksi dipindahkan ke Trash');
   }
 );
 

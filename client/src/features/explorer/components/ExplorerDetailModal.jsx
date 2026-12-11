@@ -97,7 +97,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                 : mode === "history"
                   ? "Riwayat Transaksi"
                   : mode === "delete"
-                    ? "Hapus Sementara"
+                    ? data?.kasbon ? "Hapus Kasbon" : "Hapus Sementara"
                     : "Detail Transaksi"}
             </h2>
           </div>
@@ -124,8 +124,9 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
               {mode === "delete" ? (
                 <div className="explorer-modal-body">
                   <div className="alert alert-warning small">
-                    Transaksi hanya akan dipindahkan ke Deleted Transactions, bukan dihapus
-                    permanen. Perubahan tersimpan dalam audit.
+                    {data.kasbon
+                      ? "Kasbon dan transaksi KOP akan dihapus dan tidak dapat dipulihkan. Perubahan tersimpan dalam audit."
+                      : "Transaksi hanya akan dipindahkan ke Deleted Transactions, bukan dihapus permanen. Perubahan tersimpan dalam audit."}
                   </div>
                   <p className="small">
                     <strong>{data.description}</strong> · Versi {data.version}
@@ -155,7 +156,7 @@ export default function ExplorerDetailModal({ transactionId, onClose }) {
                     disabled={deleting || deleteReason.trim().length < 3}
                     onClick={handleDelete}
                   >
-                    {deleting ? "Memindahkan..." : "Konfirmasi Hapus Sementara"}
+                    {deleting ? "Menghapus..." : data.kasbon ? "Konfirmasi Hapus Kasbon" : "Konfirmasi Hapus Sementara"}
                   </button>
                 </div>
               ) : mode === "edit" ? (

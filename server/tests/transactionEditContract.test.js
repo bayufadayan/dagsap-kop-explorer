@@ -41,7 +41,7 @@ test('edit requires expected version and immutable record identity', () => {
   assert.match(validation, /changes: editableFieldsSchema\.partial\(\)/);
   assert.match(service, /record\.version !== input\.expected_version/);
   assert.match(service, /TRANSACTION_VERSION_CONFLICT/);
-  assert.match(service, /record\.record_type !== "transaction"/);
+  assert.match(service, /\["transaction", "opening_balance"\]\.includes\(record\.record_type\)/);
   assert.doesNotMatch(validation, /report_id:/);
   assert.doesNotMatch(validation, /record_type:/);
   assert.match(service, /\.\.\.input\.changes/);
@@ -108,5 +108,5 @@ test('fingerprints change on relevant edits and remain independent of Excel bala
 test('frontend gates edit and history actions based on actor permissions', () => {
   assert.match(detail, /permissions\?\.includes\("transactions\.edit"\)/);
   assert.match(detail, /permissions\?\.includes\("audit\.view"\)/);
-  assert.match(detail, /canEdit && data\.record_type === "transaction"/);
+  assert.match(detail, /canEdit && \["transaction", "opening_balance"\]\.includes\(data\.record_type\)/);
 });

@@ -7,6 +7,7 @@ import defineDepartments from './departments.model.js';
 import defineDepoCabangMasters from './depo_cabang_masters.model.js';
 import defineImportBatches from './import_batches.model.js';
 import defineImportRows from './import_rows.model.js';
+import defineKasbons from './kasbons.model.js';
 import defineKopOriginMasters from './kop_origin_masters.model.js';
 import defineMasterRevisions from './master_revisions.model.js';
 import definePermissions from './permissions.model.js';
@@ -38,6 +39,7 @@ export function initModels(sequelize) {
     access_audit_logs: defineAccessAuditLogs(sequelize, DataTypes),
     import_batches: defineImportBatches(sequelize, DataTypes),
     transactions: defineTransactions(sequelize, DataTypes),
+    kasbons: defineKasbons(sequelize, DataTypes),
     import_rows: defineImportRows(sequelize, DataTypes),
     transaction_revisions: defineTransactionRevisions(sequelize, DataTypes),
     master_revisions: defineMasterRevisions(sequelize, DataTypes),
@@ -148,6 +150,8 @@ export function initModels(sequelize) {
     as: 'report',
     constraints: false,
   });
+  db.kasbons.belongsTo(db.transactions, { foreignKey: 'transaction_id', as: 'transaction', constraints: false });
+  db.transactions.hasOne(db.kasbons, { foreignKey: 'transaction_id', as: 'kasbon', constraints: false });
   db.transactions.belongsTo(db.departments, {
     foreignKey: 'department_id',
     as: 'department',

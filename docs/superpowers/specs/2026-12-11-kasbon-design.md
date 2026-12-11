@@ -12,9 +12,9 @@ Mencatat kasbon sebagai uang muka sementara yang terhubung dengan transaksi KOP,
 ## Periode dan nomor
 
 - Semua lokasi memakai periode dari tanggal 29 bulan sebelumnya sampai tanggal 28 bulan laporan, termasuk kedua batas. Contoh: laporan Oktober mencakup 29 September–28 Oktober. Terapkan aturan secara menyeluruh pada alur yang menggunakan batas periode, termasuk transaksi baru dan import; tidak ada pemindahan atau pemeriksaan ulang data lama.
-- Nomor kasbon berbentuk dua digit tahun, dua digit bulan laporan, dan nomor urut tiga digit, misalnya `2610001`. Urutan terpisah per lokasi dan bulan laporan; dua lokasi dapat memiliki nomor yang sama.
+- Nomor kasbon berbentuk dua digit tahun, dua digit bulan laporan, dan nomor urut tiga digit, misalnya `2610001`. Urutan terpisah per Asal KOP dan bulan laporan; transaksi dengan Asal KOP sama berbagi urutan walaupun Departemen berbeda. Dua Asal KOP dapat memiliki nomor yang sama.
 - Nomor aktif terkecil yang kosong digunakan lebih dulu. Nomor kasbon yang dihapus tersedia kembali; nomor lain tidak berubah.
-- Jika tanggal transaksi dikoreksi hingga pindah periode, pindahkan transaksi ke KOP yang sesuai dan beri nomor kasbon yang tersedia dalam periode baru. Jika lokasi diubah, nomor juga harus mengikuti urutan lokasi tujuan.
+- Jika tanggal transaksi dikoreksi hingga pindah periode, pindahkan transaksi ke KOP yang sesuai dan beri nomor kasbon yang tersedia dalam periode baru. Jika Asal KOP diubah, nomor juga harus mengikuti urutan Asal KOP tujuan.
 
 ## Membuat dan melihat kasbon
 

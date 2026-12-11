@@ -22,7 +22,8 @@ import {
   normalizeText,
   transactionFingerprint,
 } from '../imports/imports.fingerprint.js';
-import { parseManualImportRows } from '../imports/imports.parser.js';
+import { parseAmount, parseManualImportRows } from '../imports/imports.parser.js';
+import { nextKasbonNumber } from '../kasbon/kasbonNumber.js';
 import {
   cleanMasterName,
   normalizeAccountCode,
@@ -93,6 +94,16 @@ async function prepareManualRows(
   const origins = new Map();
 
   for (const row of prepared) {
+    const original = input.rows[row.row_number - 1];
+    row.is_kasbon = original.is_kasbon || false;
+    row.kasbon_amount = row.is_kasbon ? parseAmount(original.kasbon_amount) : null;
+    if (row.is_kasbon) {
+      row.issues = row.issues.filter((issue) => issue !== 'Debet dan kredit sama-sama nol');
+      if (!original.kasbon_amount.trim() || row.kasbon_amount === null || row.kasbon_amount.startsWith('-'))
+        row.issues.push('Jumlah kasbon tidak valid');
+      if (row.debit !== '0.00' || row.credit !== '0.00' || row.reference_no)
+        row.issues.push('Kasbon belum rilis harus bernilai nol dan tanpa nomor referensi');
+    }
     row.master_issue = false;
     row.inactive_master = false;
     row.master_issues = [];
@@ -147,8 +158,8 @@ async function prepareManualRows(
       row.field_errors.credit = 'Kredit tidak boleh negatif.';
     if (row.issues.includes('Tanggal tidak valid'))
       row.field_errors.transaction_date = 'Tanggal tidak valid.';
-    if (row.issues.includes('Tanggal di luar laporan'))
-      row.field_errors.transaction_date = 'Tanggal harus sesuai bulan laporan.';
+    if (row.issues.includes('Tanggal di luar rentang laporan'))
+      row.field_errors.transaction_date = 'Tanggal harus sesuai rentang laporan.';
     if (row.issues.includes('Periode wajib diisi'))
       row.field_errors.period = 'Periode wajib diisi.';
     if (row.issues.includes('Keterangan wajib diisi'))
@@ -386,13 +397,13 @@ async function prepareManualRows(
     const sameOrigin = current.filter((item) => normalizeText(item.asal_kop) === origin);
     const originIds = new Set(sameOrigin.map((item) => item.id));
     if (!seenByOrigin.has(origin)) seenByOrigin.set(origin, new Map());
-    let match = classifyImportRow(
+    let match = row.is_kasbon && !row.issues.length ? { match_status: 'new', matched_transaction_id: null, match_details: null } : classifyImportRow(
       row,
       sameOrigin,
       history.filter((item) => originIds.has(item.transaction_id)),
       seenByOrigin.get(origin)
     );
-    if (origin) match = flagUnassignedOriginMatch(match, row, unassignedIndex);
+    if (origin && !row.is_kasbon) match = flagUnassignedOriginMatch(match, row, unassignedIndex);
     const matched = current.find((item) => item.id === match.matched_transaction_id);
     const status = match.match_status;
     const defaultDecision =
@@ -549,8 +560,14 @@ function transactionPayload(row) {
   };
 }
 
-async function logManualCreation(actor, record, now, transaction, insertion) {
+async function logManualCreation(actor, record, now, transaction, insertion, kasbon) {
   const after = snapshotTransaction(record);
+  if (kasbon) {
+    after.kasbon_amount = kasbon.amount;
+    after.kasbon_sequence = kasbon.sequence;
+    after.kasbon_number = kasbon.number;
+    after.kasbon_realized_at = kasbon.realized_at;
+  }
   if (insertion) after.insertion = { above_id: insertion.above_id, below_id: insertion.below_id, ledger_position: record.ledger_position };
   await db.transaction_revisions.create(
     {
@@ -865,6 +882,7 @@ export async function createTransactions(actor, input) {
         continue;
       }
       if (choice.decision === 'overwrite') {
+        if (row.is_kasbon) throw new AppError('Kasbon tidak dapat menimpa transaksi.', 422, 'KASBON_OVERWRITE_FORBIDDEN');
         const target = existingById.get(review.matched_transaction?.id);
         if (!target || target.version !== choice.expected_transaction_version)
           throw new AppError(
@@ -872,6 +890,8 @@ export async function createTransactions(actor, input) {
             409,
             'TRANSACTION_VERSION_CONFLICT'
           );
+        if (await db.kasbons.findOne({ where: { transaction_id: target.id, deleted_at: null }, transaction }))
+          throw new AppError('Transaksi kasbon tidak dapat ditimpa; edit melalui detail transaksi.', 422, 'KASBON_OVERWRITE_FORBIDDEN');
         const before = snapshotTransaction(target);
         const payload = transactionPayload(row);
         if (target.transaction_date !== payload.transaction_date || normalizeOrigin(target.asal_kop) !== normalizeOrigin(payload.asal_kop)) {
@@ -934,7 +954,17 @@ export async function createTransactions(actor, input) {
         },
         { transaction }
       );
-      await logManualCreation(actor, record, now, transaction, input.insertion);
+      let kasbonAudit = null;
+      if (row.is_kasbon) {
+        const transactions = await db.transactions.findAll({ where: { report_id: report.id, deleted_at: null }, attributes: ['id', 'asal_kop'], transaction, lock: transaction.LOCK.UPDATE });
+        const ids = transactions.filter((item) => normalizeOrigin(item.asal_kop) === normalizeOrigin(row.asal_kop)).map((item) => item.id);
+        const active = await db.kasbons.findAll({ where: { deleted_at: null, transaction_id: { [Op.in]: ids } }, transaction, lock: transaction.LOCK.UPDATE });
+        const sequences = active.map((item) => item.sequence);
+        const { sequence, number } = nextKasbonNumber(report.year, report.month, sequences);
+        await db.kasbons.create({ id: randomUUID(), transaction_id: record.id, sequence, amount: row.kasbon_amount, created_at: now, updated_at: now }, { transaction });
+        kasbonAudit = { sequence, number, amount: row.kasbon_amount, realized_at: null };
+      }
+      await logManualCreation(actor, record, now, transaction, input.insertion, kasbonAudit);
       insertedTransactionIds.push(record.id);
       totals.inserted++;
     }

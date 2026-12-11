@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { Op } from 'sequelize';
+import { literal, Op } from 'sequelize';
 
 import { db, sequelize } from '../../config/database.js';
 import { AppError } from '../../shared/AppError.js';
@@ -9,7 +9,7 @@ import { normalizeMasterName } from '../masters/masters.helper.js';
 import { snapshotTransaction } from './transactionEdit.service.js';
 
 export async function getDeletedTransactions(actor, query) {
-  const where = { deleted_at: { [Op.ne]: null }, ...originScopeWhere(actor) };
+  const where = { deleted_at: { [Op.ne]: null }, id: { [Op.notIn]: literal('(SELECT transaction_id FROM kasbons)') }, ...originScopeWhere(actor) };
   if (actor.scopeType === 'report') where.report_id = actor.scopeReportId;
   const { count, rows } = await db.transactions.findAndCountAll({
     where,
@@ -73,6 +73,9 @@ export async function changeTransactionDeletion(actor, id, input, action) {
     });
     if (!record || record.report_id !== report.id)
       throw new AppError('Transaksi tidak ditemukan', 404, 'TRANSACTION_NOT_FOUND');
+    const kasbon = await db.kasbons.findOne({ where: { transaction_id: record.id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (kasbon && action === 'restore')
+      throw new AppError('Kasbon yang dihapus tidak dapat dipulihkan.', 422, 'KASBON_RESTORE_FORBIDDEN');
     assertOriginScope(actor, record.asal_kop);
     if (record.version !== input.expected_version)
       throw new AppError(
@@ -136,6 +139,7 @@ export async function changeTransactionDeletion(actor, id, input, action) {
     }
     const before = snapshotTransaction(record);
     const now = new Date();
+    if (kasbon) await kasbon.update({ deleted_at: now, updated_at: now }, { transaction });
     await record.update(
       {
         deleted_at: action === 'soft_delete' ? now : null,
@@ -163,6 +167,6 @@ export async function changeTransactionDeletion(actor, id, input, action) {
       },
       { transaction }
     );
-    return { id, version: after.version, deleted: Boolean(after.deleted_at) };
+    return { id, version: after.version, deleted: Boolean(after.deleted_at), is_kasbon: Boolean(kasbon) };
   });
 }

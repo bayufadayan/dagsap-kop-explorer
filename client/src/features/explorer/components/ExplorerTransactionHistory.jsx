@@ -25,14 +25,17 @@ export default function ExplorerTransactionHistory({ transactionId }) {
     ["asal_kop", "Asal KOP"],
     ["debit", "Debet"],
     ["credit", "Kredit"],
+    ["kasbon_number", "Nomor kasbon"],
+    ["kasbon_amount", "Jumlah kasbon"],
+    ["kasbon_realized_at", "Tanggal realisasi"],
     ["deleted_at", "Status penghapusan"],
   ];
   function display(field, value) {
     if (field === "deleted_at")
       return value ? `Trash (${new Date(value).toLocaleString("id-ID")})` : "Aktif";
     if (value == null || value === "") return "-";
-    if (["debit", "credit"].includes(field)) return formatMoney(value);
-    if (field === "transaction_date") return formatDate(value);
+    if (["debit", "credit", "kasbon_amount"].includes(field)) return formatMoney(value);
+    if (["transaction_date", "kasbon_realized_at"].includes(field)) return formatDate(value);
     return String(value);
   }
 

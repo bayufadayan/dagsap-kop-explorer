@@ -1,0 +1,14 @@
+.kasbon-page header { margin: 1.5rem 0; }
+.kasbon-page header p { color: #63756a; margin-bottom: 0; }
+.kasbon-table-wrap { overflow-x: auto; background: #fff; border: 1px solid #d6e2d8; }
+.kasbon-table { min-width: 1250px; margin: 0; }
+.kasbon-table th { white-space: nowrap; color: #284d39; font-size: .78rem; }
+.kasbon-table td { font-size: .82rem; }
+.kasbon-actions, .kasbon-pagination { display: flex; align-items: center; gap: .4rem; }
+.kasbon-actions { flex-wrap: wrap; }
+.kasbon-pagination { justify-content: flex-end; margin-top: 1rem; }
+.kasbon-dialog-backdrop { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; background: #13251cb3; z-index: 1100; }
+.kasbon-dialog { background: #fff; border-radius: .6rem; padding: 1.25rem; width: min(100%, 28rem); max-height: 90vh; overflow-y: auto; box-shadow: 0 1rem 3rem #0003; }
+.kasbon-dialog h2 { font-size: 1.3rem; }
+.kasbon-dialog label { display: block; margin-bottom: .75rem; }
+.kasbon-dialog .kasbon-actions { justify-content: flex-end; }

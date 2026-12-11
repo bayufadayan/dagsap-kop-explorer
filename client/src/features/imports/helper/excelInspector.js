@@ -267,10 +267,10 @@ export function inspectRows(worksheet, headerRow, mapping, year, month, adjustme
   const validPeriod =
     Number(year) >= 2000 && Number(year) <= 2100 && Number(month) >= 1 && Number(month) <= 12;
   const start = validPeriod
-    ? new Date(Date.UTC(Number(year), Number(month) - 2, 27)).toISOString().slice(0, 10)
+    ? new Date(Date.UTC(Number(year), Number(month) - 2, 29)).toISOString().slice(0, 10)
     : null;
   const end = validPeriod
-    ? new Date(Date.UTC(Number(year), Number(month), 0)).toISOString().slice(0, 10)
+    ? new Date(Date.UTC(Number(year), Number(month) - 1, 28)).toISOString().slice(0, 10)
     : null;
   const missing = IMPORT_FIELDS.filter((field) => field.required && !mapping[field.key]).map(
     (field) => field.label,
@@ -392,7 +392,8 @@ export function inspectRows(worksheet, headerRow, mapping, year, month, adjustme
       issues.push("Debet dan Kredit tidak boleh sama-sama nol");
     if (!opening && debit !== "0.00" && credit !== "0.00")
       issues.push("Debet dan Kredit tidak boleh sama-sama terisi");
-    if (date && validPeriod && (date < start || date > end))
+    const openingStart = validPeriod ? new Date(Date.UTC(Number(year), Number(month) - 2, 28)).toISOString().slice(0, 10) : "";
+    if (date && validPeriod && (date < (opening ? openingStart : start) || date > end))
       issues.push("Tanggal di luar rentang laporan yang dipilih");
     rows.push({
       row_number: line,
@@ -444,7 +445,9 @@ export function inferReportPeriod(worksheet, headerRow, mapping) {
     if (row.record_type !== "transaction") continue;
     const date = parseDate(row.transaction_date);
     if (!date) continue;
-    const key = date.slice(0, 7);
+    const [year, month, day] = date.split("-").map(Number);
+    const reportDate = new Date(Date.UTC(year, month - 1 + (day >= 29 ? 1 : 0), 1));
+    const key = reportDate.toISOString().slice(0, 7);
     counts.set(key, (counts.get(key) || 0) + 1);
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);

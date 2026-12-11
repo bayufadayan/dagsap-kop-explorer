@@ -167,11 +167,9 @@ function normalizeRowData(
     issues.push('Debet dan kredit sama-sama terisi');
   if (
     date &&
-    (importRange
-      ? date < new Date(Date.UTC(year, month - 2, 28)).toISOString().slice(0, 10) ||
-        date > new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
-      : !opening &&
-        (Number(date.slice(0, 4)) !== year || Number(date.slice(5, 7)) !== month))
+    (importRange || !opening) &&
+    (date < new Date(Date.UTC(year, month - 2, opening ? 28 : 29)).toISOString().slice(0, 10) ||
+      date > new Date(Date.UTC(year, month - 1, 28)).toISOString().slice(0, 10))
   )
     issues.push('Tanggal di luar rentang laporan');
   return {

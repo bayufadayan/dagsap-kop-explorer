@@ -97,6 +97,7 @@ export function fixture(t) {
   }));
   t.mock.method(db.reports, 'findOne', async () => ({ id: 'report' }));
   t.mock.method(db.transactions, 'findAll', async () => existing);
+  t.mock.method(db.kasbons, 'findOne', async () => null);
   t.mock.method(db.transaction_revisions, 'findAll', async () => []);
   t.mock.method(db.transaction_revisions, 'create', async (values, options) => {
     assert.equal(options.transaction, transaction);

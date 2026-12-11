@@ -130,12 +130,14 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
   const migrationCount = (await readdir(folder)).filter((name) => /^\d{14}-.*\.cjs$/.test(name)).length;
   assert.equal((await migrator.pending()).length, migrationCount);
   await migrator.up();
-  assert.equal(tables.size, 19);
+  assert.equal(tables.size, 20);
   assert(tables.has('divisions'));
   assert(tables.has('department_masters'));
   assert.equal((await migrator.pending()).length, 0);
   await migrator.down();
-  assert.deepEqual(dropped, []);
+  assert.deepEqual(dropped, ['kasbons']);
+  assert(!tables.has('kasbons'));
+  await migrator.down();
   assert(!tables.get('access_sessions').last_activity_at);
   await migrator.down();
   assert(tables.has('divisions'));
@@ -150,7 +152,7 @@ test('Sequelize CLI migration loader runs all up/down functions in dependency or
   assert(tables.has('departments'));
   assert(tables.has('depo_cabang_masters'));
   await migrator.down({ to: 0 });
-  assert.equal(dropped.length, 19);
+  assert.equal(dropped.length, 20);
   assert.equal(tables.size, 0);
   assert.equal((await migrator.executed()).length, 0);
 });

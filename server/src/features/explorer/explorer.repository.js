@@ -5,6 +5,7 @@ import { originScopeWhere } from '../../shared/originScope.js';
 import { transactionOrder, transactionOrderAttributes } from './transactionOrder.js';
 
 const detailIncludes = [
+  { model: db.kasbons, as: 'kasbon', required: false, where: { deleted_at: null } },
   { model: db.reports, as: 'report', attributes: ['id', 'year', 'month'], required: false },
   {
     model: db.accounts,

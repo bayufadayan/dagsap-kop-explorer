@@ -7,6 +7,7 @@ import {
   FlaskConical,
   History,
   Link2,
+  NotebookPen,
   RotateCcw,
   Settings2,
   ShieldCheck,
@@ -63,6 +64,7 @@ export default function ExplorerCommandBar({
             <span>Saved view</span>
           </button>
         )}
+        {section !== "settings" && permissions.includes("explorer.view") && <a href="/kasbon"><NotebookPen size={18} /><span>Kasbon</span></a>}
         {section !== "settings" && permissions.includes("shares.manage") && user?.accessType === "user" && (
           <button type="button" onClick={onShares}>
             <Link2 size={18} />

@@ -73,6 +73,11 @@ test("infer report month from transaction, not previous-month opening balance", 
   assert.equal(parsed.counts.invalid, 1);
 });
 
+test("report period inference treats 29 December as January", () => {
+  const sheet = { rowCount: 2, getRow(line) { const values = line === 1 ? ["Tanggal", "Keterangan", "Debet", "Kredit", "Periode"] : ["29-Dec-25", "Solar", 0, 100, "I"]; return { cellCount: values.length, getCell(index) { return { value: values[index - 1] ?? null }; } }; } };
+  assert.deepEqual(inferReportPeriod(sheet, 1, { transaction_date: "A", description: "B", debit: "C", credit: "D", period: "E" }), { year: 2026, month: 1 });
+});
+
 test("filtered totals only include valid transactions and exclude opening balance", () => {
   const result = exploreTemporaryRows(parsed.rows);
   assert.equal(result.total, 4);

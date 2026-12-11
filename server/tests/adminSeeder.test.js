@@ -77,7 +77,7 @@ function database({ users = [], missingPermission = false, failAudit = false } =
     state,
     sequelize: {
       define(name) {
-        return { belongsTo() {}, ...models[name] };
+        return { belongsTo() {}, hasOne() {}, ...models[name] };
       },
       async transaction(callback) {
         const before = structuredClone(state);

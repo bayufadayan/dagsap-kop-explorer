@@ -18,7 +18,7 @@ test('create migrations have unique tables, ordered FK targets, and reversible f
   const migrations = (await readdir(folder))
     .filter((name) => /^\d{14}-create-.*\.cjs$/.test(name))
     .sort();
-  assert.equal(migrations.length, 18);
+  assert.equal(migrations.length, 19);
   const created = new Set();
   for (const name of migrations) {
     const { default: migration } = await import(

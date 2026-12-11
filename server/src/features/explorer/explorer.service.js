@@ -53,6 +53,7 @@ export function serializeTransaction(model, actor) {
       : null,
     description: row.description,
     reference_no: row.reference_no,
+    kasbon: row.kasbon ? { id: row.kasbon.id, realized_at: row.kasbon.realized_at } : null,
     depo_cabang: row.depo_cabang,
     asal_kop: row.asal_kop,
     debit: String(row.debit),

@@ -49,6 +49,20 @@ const headings = [
   "Periode",
 ];
 
+test("rentang inspector Oktober adalah 29 September sampai 28 Oktober", () => {
+  const dates = ["28-Sep-26", "29-Sep-26", "28-Oct-26", "29-Oct-26"];
+  const ws = worksheet("KOP", [headings, ...dates.map((date) => [date, "Wahyu", "Driver", "6100", "BBM", "Solar", "", 0, 100, "", "I"])]);
+  const result = inspectRows(ws, 1, getMapping(ws, 1), 2026, 10);
+  assert.deepEqual(result.rows.map((row) => row.issues.includes("Tanggal di luar rentang laporan yang dipilih")), [true, false, false, true]);
+});
+
+test("saldo awal pada 28 September dapat masuk laporan Oktober", () => {
+  const ws = worksheet("KOP", [headings, ["28-Sep-26", "", "", "0", "Saldo Awal", "Saldo Awal", "", 0, 0, 1000, ""]]);
+  const result = inspectRows(ws, 1, getMapping(ws, 1), 2026, 10);
+  assert.equal(result.rows[0].record_type, "opening_balance");
+  assert.equal(result.rows[0].issues.includes("Tanggal di luar rentang laporan yang dipilih"), false);
+});
+
 test("kolom Divisi dan Departemen dipetakan terpisah, termasuk header lama", () => {
   assert.deepEqual(getMapping(worksheet("KOP", [["Divisi", "Departemen"]]), 1), {
     department_name: "A",
