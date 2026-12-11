@@ -16,3 +16,4 @@ dist/
 anti-slop/
 .chrome-dashboard-state-qa/
 .VSCodeCounter/*
+.superpowers/*
